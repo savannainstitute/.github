@@ -1,0 +1,3 @@
+# Coverage is reported unless a reviewed repository policy sets targets.
+floor_percent: null
+changed_lines_percent: null

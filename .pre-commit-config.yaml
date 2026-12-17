@@ -1,9 +1,37 @@
+# This repository checks itself with its own hooks from the working copy.
 repos:
-  - repo: https://github.com/savannainstitute/standards
-    rev: ec7bf81e1095bfa8e9190a145b1c649b9c622e5d
+  - repo: local
     hooks:
       - id: rules-check
+        name: rules in the rule list
+        entry: rules-check --repo savannainstitute/.github --standards-root .
+        language: system
+        pass_filenames: false
+        always_run: true
       - id: ruff-check
+        name: ruff check
+        entry: standards-ruff check --fix
+        language: system
+        types_or: [python, pyi]
       - id: ruff-format
+        name: ruff format
+        entry: standards-ruff format
+        language: system
+        types_or: [python, pyi]
       - id: yamllint
-      - id: markdown-format
+        name: yamllint
+        entry: standards-yamllint
+        language: system
+        types: [yaml]
+      - id: render-rules
+        name: docs/RULES.md is current
+        entry: render-rules --check
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: render-agent
+        name: the agent files are current
+        entry: render-agent --check
+        language: system
+        pass_filenames: false
+        always_run: true

@@ -119,7 +119,7 @@ jobs:
         working-directory: repo
         run: |
           if git ls-files -- '.markdownlint*' '*/.markdownlint*' | grep .; then
-            echo "Remove the files above: the Markdown settings live in the standards repository."
+            echo "Remove the files above: the Markdown settings live in savannainstitute/.github."
             exit 1
           fi
           if git ls-files -- '*.md' | grep -q .; then
@@ -208,7 +208,7 @@ jobs:
               echo "This repository has Python code and tests but no pyproject.toml or"
               echo "environment.yml at its top, so the check cannot install what the code"
               echo "imports. Add one that lists those packages; the Python pipeline"
-              echo "template in the standards repository has both."
+              echo "template in savannainstitute/.github has both."
               exit 1
             fi
             pytest_args="-p standards.pytest_needs --no-needs --strict-markers tests"

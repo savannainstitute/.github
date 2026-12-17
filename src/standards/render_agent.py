@@ -31,7 +31,7 @@ BEFORE_COMMIT = [
     "Run `pre-commit run --all-files`. It runs the same check on this "
     "computer. Fix each finding it prints; do not silence it.",
     "This repository holds no linter settings. They live in the "
-    "organization's standards repository, and a settings file added here is "
+    "organization's .github repository, and a settings file added here is "
     "ignored.",
     "Write commit messages and pull request text that say what the change "
     "does. Add no tool attribution: no co-author trailer and no "

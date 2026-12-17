@@ -42,7 +42,7 @@ any numeric targets based on the project's intended use, consequences of failure
 tests. Record the behavior and failure cases that need testing in the project documentation,
 including scientific reference cases where applicable. A percentage does not replace that evidence.
 
-To enforce targets, add `overrides/<repository>/coverage.yaml` in this standards repository:
+To enforce targets, add `overrides/<repository>/coverage.yaml` in this repository:
 
 ```yaml
 floor_percent: 60

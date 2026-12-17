@@ -9,8 +9,8 @@ same ids its findings print. The full list with every shape the check looks for 
 
 - Run `pre-commit run --all-files`. It runs the same check on this computer. Fix each finding it
   prints; do not silence it.
-- This repository holds no linter settings. They live in the organization's standards repository,
-  and a settings file added here is ignored.
+- This repository holds no linter settings. They live in the organization's .github repository, and
+  a settings file added here is ignored.
 - Write commit messages and pull request text that say what the change does. Add no tool
   attribution: no co-author trailer and no generated-with line.
 - The pull request text is read by the check. A new dependency is named on a `Dependencies:` line. A
@@ -142,8 +142,8 @@ same ids its findings print. The full list with every shape the check looks for 
 
 - `secret-literal`: A string assigned to a name like password, token, secret or api_key is not
   committed unless the line says it is a public fixture and the repo's entry under overrides/ in the
-  standards repo cites where it is published. To fix it: Read the value from the environment or a
-  file outside the repo. For a public test fixture, add the comment and the cited allowlist entry.
+  .github repository cites where it is published. To fix it: Read the value from the environment or
+  a file outside the repo. For a public test fixture, add the comment and the cited allowlist entry.
 
 - `standards-copy`: The caller workflow and local hooks must reference the same full commit SHA.
   Shared coding-agent files must match that release. The hosted check verifies the executing

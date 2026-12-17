@@ -1,7 +1,7 @@
 """Compare a repository's copies of the shared files with this package's.
 
 A repository carries the caller workflow and the agent files copied from the
-standards repository, and a pre-commit configuration that runs the standards
+.github repository, and a pre-commit configuration that runs the standards
 hooks at the same immutable commit as the workflow. findings() names each one
 that is missing or out of date and says how to bring it back in line.
 """
@@ -69,7 +69,7 @@ def findings(repo_dir, revision=None):
             (
                 CALLER_PATH,
                 f"Copy {CALLER_PATH} from the template for this kind of "
-                "project in the standards repository, unchanged.",
+                "project in the .github repository, unchanged.",
             )
         )
     if pre_commit_rev(repo_dir) != expected:
@@ -84,7 +84,7 @@ def findings(repo_dir, revision=None):
         (
             path,
             f"Copy {path} from the template for this kind of project in "
-            "the standards repository; text below the marker line in "
+            "the .github repository; text below the marker line in "
             "AGENTS.md and CLAUDE.md is yours to keep.",
         )
         for path in agent_files.compare(repo_dir)

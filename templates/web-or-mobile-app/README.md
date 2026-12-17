@@ -79,8 +79,8 @@ pip install pre-commit
 pre-commit install
 ```
 
-To run the lint and the formatter yourself, clone the standards repository into the folder next to
-this one, install its tools once, and use the two commands from this folder:
+To run the lint and the formatter yourself, clone the organization's .github repository into the
+folder next to this one, install its tools once, and use the two commands from this folder:
 
 ```text
 git clone https://github.com/savannainstitute/.github ../standards

@@ -204,13 +204,13 @@ directories. Correct the path or remove the invalid reference.
 Scope: code files.
 
 A string assigned to a name like password, token, secret or api_key is not committed unless the line
-says it is a public fixture and the repo's entry under overrides/ in the standards repo cites where
-it is published. Read the value from the environment or a file outside the repo. For a public test
-fixture, add the comment and the cited allowlist entry.
+says it is a public fixture and the repo's entry under overrides/ in the .github repository cites
+where it is published. Read the value from the environment or a file outside the repo. For a public
+test fixture, add the comment and the cited allowlist entry.
 
 ### standards-copy
 
-Scope: the files copied from the standards repository.
+Scope: the files copied from the .github repository.
 
 The caller workflow and local hooks must reference the same full commit SHA. Shared coding-agent
 files must match that release. The hosted check verifies the executing workflow revision.

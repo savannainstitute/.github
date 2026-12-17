@@ -58,8 +58,8 @@ commands or procedures used to evaluate them in the repository.
 
 Coverage reports identify untested lines. Numeric targets are set per repository when justified by
 its testing needs; coverage otherwise reports without a percentage gate. Failed tests still block
-merging. Any targets and their rationale are reviewed in the standards repository and take effect
-when the project adopts that release. Test the intended pass/fail behavior before enabling required
+merging. Any targets and their rationale are reviewed in the .github repository and take effect when
+the project adopts that release. Test the intended pass/fail behavior before enabling required
 checks. The
 [coverage policy reference](https://github.com/savannainstitute/.github/blob/main/overrides/README.md#coverage-targets)
 describes configuration and missing-report handling. Scientific validation requires the evidence and

@@ -11,7 +11,7 @@ Claude Code, Codex or Gemini ends its turn: it runs pre-commit on every file
 changed in the working tree when pre-commit is installed, reads those files
 and, when pre-commit fails or the check would report a line, sends the agent
 back once with the list. The patterns come from rules_hook.json beside this
-file, which the organization's standards repository renders from the same
+file, which the organization's .github repository renders from the same
 list its check uses.
 """
 

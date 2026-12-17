@@ -13,11 +13,11 @@ from standards import rules_check
     "line",
     [
         "Line length is 79 (Dana, 2026-10-12).",
-        "The threshold of 0.4 was approved by Kevin.",
+        "The threshold of 0.4 was approved by Robin.",
         "Decided on 2026-09-30: outputs go under data/derived.",
-        "Monika asked that the map keep county lines.",
-        "Kept as a list per Scott's request.",
-        "The ordinal-scale slider, per Scott 2026-08-07.",
+        "Casey asked that the map keep county lines.",
+        "Kept as a list per Jordan's request.",
+        "The ordinal-scale slider, per Jordan 2026-08-07.",
     ],
 )
 def test_reported(line):

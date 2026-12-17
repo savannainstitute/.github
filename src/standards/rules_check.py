@@ -1208,7 +1208,7 @@ def main(argv=None):
     )
     parser.add_argument(
         "--standards-root",
-        help="checkout of the standards repo holding overrides/",
+        help="checkout of the .github repository, which holds overrides/",
     )
     args = parser.parse_args(argv)
     body = ""

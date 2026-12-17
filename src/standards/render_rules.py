@@ -109,7 +109,7 @@ def main(argv=None):
         "--check", action="store_true", help="exit 1 if docs/RULES.md is stale"
     )
     parser.add_argument(
-        "--root", default=".", help="the standards repo checkout"
+        "--root", default=".", help="the checkout of the .github repository"
     )
     args = parser.parse_args(argv)
     path = target(args.root)

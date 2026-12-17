@@ -84,8 +84,8 @@ template carries it in its tests folder as well. Each template's README shows ho
 
 ## Files for coding agents
 
-Every repository carries the same seven files for people who work with a coding agent such as Claude
-Code, Codex or Gemini:
+Every repository that runs the check carries the same seven files for people who work with a coding
+agent such as Claude Code, Codex or Gemini:
 
 - AGENTS.md: the rules, written as instructions. Codex reads it on its own.
 - CLAUDE.md: one line that makes Claude Code read AGENTS.md.
@@ -101,8 +101,8 @@ Code, Codex or Gemini:
   outside the project. It never refuses a write. The hook needs Python on your computer, as
   `python`.
 
-Their source is `src/standards/agent/`, and each template holds a copy. This repository carries none
-at its root.
+Their source is `src/standards/agent/`, and each template holds a copy. This repository is the one
+exception: it has none at its root.
 
 Without pre-commit, the hook covers only the writing rules and `decision-attribution`, which it can
 read with Python alone. With pre-commit installed, the agent also gets Ruff's fixes and findings and
@@ -118,8 +118,7 @@ establish Antigravity support. Run pre-commit explicitly if hooks are unavailabl
 optional; required pull-request checks provide enforcement.
 
 A repository may add its own notes to AGENTS.md and CLAUDE.md below the marker line; everything
-above it, and the other five files, must match the copies here, and the check says so when they do
-not.
+above it, and the other five files, must match that source, and the check says so when they do not.
 
 ## Layout of this repository
 
@@ -160,9 +159,10 @@ agent files must match the selected release. Do not update hooks independently w
 
 ## Adopting and rolling back a release
 
-The standards maintainer validates a release on representative Python, R, and application projects
-before recommending its full commit SHA. With that commit available in a local standards checkout,
-prepare the consumer's update on a branch:
+No release is recommended while the check and the templates are being revised. A release is
+validated on representative Python, R, and application projects before its full commit SHA is
+recommended. With that commit available in a local checkout of this repository, prepare the
+consumer's update on a branch:
 
 ```sh
 standards-adopt --repo-dir PROJECT --standards-root STANDARDS --revision FULL_COMMIT_SHA

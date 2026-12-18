@@ -23,6 +23,7 @@
   ],
   "glued_before": "._-\"'",
   "glued_after": "._-(\"'",
+  "license_file": "LICENSE\\.md",
   "contrast": [
     "\\bnot\\b[^.;\\n]{1,60},\\s*but\\b",
     "\\bisn'?t\\b[^.;\\n]{1,60},\\s*it'?s\\b",

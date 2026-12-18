@@ -9,7 +9,7 @@ import pytest
 from standards import agent_files, render_agent, rules, rules_check
 
 ROOT = Path(__file__).parents[1]
-DESTINATIONS = sorted((ROOT / "templates").iterdir())
+DESTINATIONS = render_agent.destinations(ROOT)
 
 
 def test_agents_file_is_current():

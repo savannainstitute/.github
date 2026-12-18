@@ -111,7 +111,7 @@ def has_caps_emphasis(text, patterns):
 def typography_lines(path, text, kind, patterns):
     """Return the numbers of the lines the typography rule reports.
 
-    A license is a fixed legal text, so it is not read for capitals.
+    A LICENSE.md is not read for capitals.
     """
     with_caps = not re.fullmatch(patterns["license_file"], Path(path).name)
     found = set()

@@ -311,17 +311,17 @@ UNTESTED_EXEMPT_DIR = re.compile(r"(^|/)(docs|data|raw_data|notebooks)/")
 CONFIG_NAME = re.compile(r"\.config\.[cm]?[jt]s$|\.d\.ts$")
 # Files a language reserves for package setup and test fixtures.
 CONVENTION_FILES = {"__init__.py", "__main__.py", "conftest.py"}
+# The license file the project layouts name.
+LICENSE_FILE = "LICENSE.md"
 # The root documents each project layout names besides README.md.
 ROOT_DOCUMENTS = {
     "AGENTS.md",
     "CLAUDE.md",
     "CHANGELOG.md",
     "NEWS.md",
-    "LICENSE.md",
+    LICENSE_FILE,
     "HOSTING.md",
 }
-# The license among ROOT_DOCUMENTS.
-LICENSE_FILE = "LICENSE.md"
 REMOVED_TEST = re.compile(r"^\s*(def test_|test_that\(|(it|test)\()")
 ATTRIBUTION = re.compile(
     r"Co-authored-by:.*(claude|anthropic)|Generated (with|by) \[?Claude"
@@ -630,7 +630,7 @@ def check_code_file(report, path, text, suffix, allowlist):
 def check_markdown_file(report, repo_dir, path, text):
     """Apply the prose rules to a Markdown file, skipping fenced code.
 
-    A license is a fixed legal text, so it is not read for capitals.
+    A LICENSE.md is not read for capitals.
     """
     lines = text.splitlines()
     with_caps = PurePosixPath(path).name != LICENSE_FILE

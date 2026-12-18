@@ -238,8 +238,8 @@ same ids its findings print. The full list with every shape the check looks for 
   ```
 
 - `typography`: No em dashes or emoji anywhere; no bold in Markdown; none of the words below written
-  in capitals for emphasis in a comment or Markdown. A capitalized identifier or acronym is fine. To
-  fix it: Use a comma, a period or a plain word.
+  in capitals for emphasis in a comment or Markdown. A capitalized identifier or acronym is fine,
+  and a LICENSE.md is not read for capitals. To fix it: Use a comma, a period or a plain word.
 
   ```text
   NOT

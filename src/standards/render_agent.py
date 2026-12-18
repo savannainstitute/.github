@@ -10,6 +10,7 @@ any file is stale.
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -85,6 +86,7 @@ def render_patterns():
         "emphasis_words": sorted(rules_check.EMPHASIS_WORDS),
         "glued_before": rules_check.GLUED_BEFORE,
         "glued_after": rules_check.GLUED_AFTER,
+        "license_file": re.escape(rules_check.LICENSE_FILE),
         "contrast": [p.pattern for p in rules_check.CONTRAST],
         "sales": rules_check.SALES.pattern,
         "british": rules_check.BRITISH.pattern,

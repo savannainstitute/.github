@@ -132,7 +132,8 @@ above it, and the other five files, must match that source, and the check says s
 - `.github/workflows/checks.yml`: the reusable workflow every repository calls.
   `.github/workflows/self-checks.yml` runs it on this one.
 - `.pre-commit-hooks.yaml`: the hooks a repository's `.pre-commit-config.yaml` points at.
-- `templates/`: one folder per kind of project.
+- `templates/`: one folder per kind of project. `templates/review-environment.yml` is the conda
+  environment that runs the check's R and Node steps on them by hand.
 - `overrides/`: per-repository exceptions, each in a folder named for the repository.
 - `tests/`: the self-test. Every rule is planted in a fixture and caught.
 

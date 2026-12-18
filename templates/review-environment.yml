@@ -1,0 +1,19 @@
+# The conda-forge tools of the check's R and Node steps, to run them on each template by hand.
+name: savannainstitute-templates
+# gitleaks is installed beside it from its GitHub release, at the version checks.yml pins.
+channels:
+  - conda-forge
+# roxygen2 goes beside it at r-package's DESCRIPTION version, from the Posit Package Manager
+# snapshot https://packagemanager.posit.co/cran/2026-11-16.
+dependencies:
+  # The R version renv.lock records in r-analysis and shiny-app.
+  - r-base=4.6.1
+  # What the R steps of checks.yml install, less roxygen2.
+  - r-lintr
+  - r-pkgload
+  - r-testthat
+  - r-covr
+  # The node-version of actions/setup-node in checks.yml.
+  - nodejs=24
+  # The version of posit-dev/setup-air in checks.yml.
+  - air=0.12.0

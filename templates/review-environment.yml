@@ -3,7 +3,8 @@ name: savannainstitute-templates
 # gitleaks is installed beside it from its GitHub release, at the version checks.yml pins.
 channels:
   - conda-forge
-# roxygen2 goes beside it from a Posit Package Manager snapshot, at r-package's DESCRIPTION version.
+# roxygen2 goes beside it at r-package's DESCRIPTION version, from the Posit Package Manager
+# snapshot https://packagemanager.posit.co/cran/2026-11-16.
 dependencies:
   # The R version renv.lock records in r-analysis and shiny-app.
   - r-base=4.6.1

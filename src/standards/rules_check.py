@@ -320,6 +320,8 @@ ROOT_DOCUMENTS = {
     "LICENSE.md",
     "HOSTING.md",
 }
+# The license among ROOT_DOCUMENTS.
+LICENSE_FILE = "LICENSE.md"
 REMOVED_TEST = re.compile(r"^\s*(def test_|test_that\(|(it|test)\()")
 ATTRIBUTION = re.compile(
     r"Co-authored-by:.*(claude|anthropic)|Generated (with|by) \[?Claude"
@@ -626,8 +628,12 @@ def check_code_file(report, path, text, suffix, allowlist):
 
 
 def check_markdown_file(report, repo_dir, path, text):
-    """Apply the prose rules to a Markdown file, skipping fenced code."""
+    """Apply the prose rules to a Markdown file, skipping fenced code.
+
+    A license is a fixed legal text, so it is not read for capitals.
+    """
     lines = text.splitlines()
+    with_caps = PurePosixPath(path).name != LICENSE_FILE
     in_fence = False
     for n, line in enumerate(lines, 1):
         check_typography_line(report, path, n, line)
@@ -636,7 +642,7 @@ def check_markdown_file(report, repo_dir, path, text):
             continue
         if in_fence:
             continue
-        check_prose_line(report, path, n, line, False, True)
+        check_prose_line(report, path, n, line, False, with_caps)
         for pattern in CHAT_PROSE:
             if pattern.search(line):
                 report.add("chat-residue", path, n)

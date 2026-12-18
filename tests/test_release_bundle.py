@@ -169,7 +169,11 @@ def test_adopted_yaml_passes_shared_lint(releases, tmp_path):
 
 @pytest.mark.parametrize(
     "template",
-    sorted((Path(__file__).parents[1] / "templates").iterdir()),
+    sorted(
+        p
+        for p in (Path(__file__).parents[1] / "templates").iterdir()
+        if p.is_dir()
+    ),
     ids=lambda path: path.name,
 )
 def test_template_checkout_keeps_yaml_lf_with_autocrlf(tmp_path, template):

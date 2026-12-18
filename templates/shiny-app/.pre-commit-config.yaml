@@ -1,0 +1,7 @@
+repos:
+  - repo: https://github.com/savannainstitute/.github
+    rev: 049d382a82f39372474d45310f682ab6170c0f0c
+    hooks:
+      - id: rules-check
+      - id: yamllint
+      - id: markdown-format

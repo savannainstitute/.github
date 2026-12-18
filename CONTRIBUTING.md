@@ -1,12 +1,9 @@
-﻿# Contributing to Savanna Institute repositories
+# Contributing to Savanna Institute repositories
 
-This guide is a draft for review, including the requirements and adoption schedule. Initial feedback
-is due November 13, 2026. The schedule starts the contribution policy and staged migration on
-December 4, 2026, with March 5, 2027 as the target for active repositories to meet the agreed
-standards. Feedback continues during migration and afterward.
+This guide says how Savanna Institute repositories are kept. Active repositories meet it by March
+5, 2027.
 
-The
-[automated check reference](https://github.com/savannainstitute/standards/blob/main/docs/RULES.md)
+The [automated check reference](https://github.com/savannainstitute/.github/blob/main/docs/RULES.md)
 describes the available checks. Each project's adoption includes validation and coordination with
 its owner. Scientific validation requires the evidence and review described below.
 
@@ -15,22 +12,19 @@ its owner. Scientific validation requires the evidence and review described belo
 Each repository has a designated owner responsible for its contributors, maintenance, and merges.
 Owners and designated contributors work on branches within the repository. Other contributors use
 forks where access and forking permissions allow. If private repository access or forking
-restrictions prevent a contribution, contact the owner to arrange access. Contact Zack if ownership
-is unclear. The draft schedule includes two-factor authentication by November 20, 2026 for members
-and outside collaborators.
+restrictions prevent a contribution, contact the owner to arrange access. If ownership is unclear,
+open an [issue](https://github.com/savannainstitute/.github/issues/new). Two-factor sign-in becomes
+required of members and outside collaborators by March 5, 2027.
 
-From December 4, changes to the default branch go through pull requests, including the owner's work.
-Only the owner merges. Owners may merge their own pull requests once required checks pass; a second
-GitHub approval is not generally required. Scientific review below is a separate responsibility.
-Direct pushes, force pushes, and deletion of the default branch are prohibited under the proposed
-policy. Repository-specific enforcement is activated during migration after verification with the
-owner.
+Changes to the default branch go through pull requests, including the owner's work. Only the owner
+merges. Owners may merge their own pull requests once required checks pass; a second GitHub approval
+is not generally required. Scientific review below is a separate responsibility. The default branch
+is never pushed to directly, force pushed, or deleted. Each repository's protections are turned on
+with its owner, once the check has passed there.
 
-New organization repositories use the repository request form and project templates. Repositories
-are public by default unless their owner identifies a reason for privacy, such as personal data,
-unpublished results, sensitive locations, or partner restrictions. Existing private repositories
-require owner confirmation and a review of their full history for secrets before becoming public. A
-successful secret scan alone does not establish that publication is appropriate.
+A new repository starts private. An organization owner makes it public after a look at its full
+history for secrets, personal data, unpublished results, sensitive locations, and partner
+restrictions. A successful secret scan alone does not establish that publication is appropriate.
 
 ## Contributions and checks
 
@@ -54,7 +48,7 @@ the project's supported test markers, rather than silently skipping.
 Continuous integration (CI) runs formatting, static analysis, tests, coverage where supported,
 secret detection, and organization rules. Failed checks link to logs with the findings. Correct
 failures on the same branch and push to rerun the checks. Warnings do not block merging. Report
-incorrect findings or requirements that prevent valid work through the feedback process below.
+incorrect findings or requirements that prevent valid work as the last section says.
 
 Tests should demonstrate the behavior affected by a change, including consequential calculations,
 data preservation, and relevant failure cases. Expected results need an independent basis, and tests
@@ -64,10 +58,10 @@ commands or procedures used to evaluate them in the repository.
 
 Coverage reports identify untested lines. Numeric targets are set per repository when justified by
 its testing needs; coverage otherwise reports without a percentage gate. Failed tests still block
-merging. Any targets and their rationale are reviewed in the standards repository and take effect
-when the project adopts that release. Test the intended pass/fail behavior before enabling required
+merging. Any targets and their rationale are reviewed in the .github repository and take effect when
+the project adopts that release. Test the intended pass/fail behavior before enabling required
 checks. The
-[coverage policy reference](https://github.com/savannainstitute/standards/blob/main/overrides/README.md#coverage-targets)
+[coverage policy reference](https://github.com/savannainstitute/.github/blob/main/overrides/README.md#coverage-targets)
 describes configuration and missing-report handling. Scientific validation requires the evidence and
 review described below, regardless of the coverage percentage.
 
@@ -114,9 +108,8 @@ alone is not an independent expected result. Changes to reference values or tole
 scientific justification and review as the method. For data-collection software, test preservation
 of records, identifiers, units, and missing values through storage and export as applicable.
 
-This proposed human review procedure adds no automated approval gate. Its usefulness and workload
-will be assessed in the pilot. The distinction between scientific and technical expertise is
-consistent with
+This review is made by a person, and no automated check replaces it. The distinction between
+scientific and technical expertise is consistent with
 [Ten simple rules for scientific code review](https://doi.org/10.1371/journal.pcbi.1012375).
 
 ## Writing consistency and coding agents
@@ -159,79 +152,42 @@ maintain the service and recover access.
 ## Standards updates and compute
 
 Use the
-[scientific review record](https://github.com/savannainstitute/standards/blob/main/docs/scientific-review.md)
-to document method checks and expected results. The
-[adoption and recovery procedure](https://github.com/savannainstitute/standards/blob/main/docs/adoption-review.md)
-provides the installation, pilot, rollback, compute, and backup-administration records. These
-records make the proposed process reviewable before project migration; they do not certify existing
-work.
+[scientific review record](https://github.com/savannainstitute/.github/blob/main/docs/scientific-review.md)
+to document method checks and expected results.
 
-Under the proposed update process, repositories adopt a tested standards version. An update pull
-request changes the workflow commit reference, local hooks, and agent instructions together. The
-standards maintainer tests representative Python, R, and application projects, checks that later
-central changes leave earlier versions unaffected, and verifies rollback before recommending an
-update. Owners review the effect on their project before merging; a failed update leaves the
-previous version in place. Rollback restores the complete previous bundle and reruns the checks.
+A repository names the version of the check it uses. An update pull request changes the workflow
+commit reference, local hooks, and agent instructions together, and the hosted check verifies that
+they match. Owners review the effect on their project before merging; a failed update leaves the
+previous version in place.
 
-Existing installations may follow the standards main branch with separately selected local hook
-revisions. The release adoption tool updates workflow and hook references together with agent files.
-The hosted check verifies that they match the executing release, and repository creation installs
-the selected bundle. Coordinate release validation and migration before use. GitHub supports
-[commit references for reusable workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#calling-a-reusable-workflow).
-
-Routine checks will use hosted Linux runners and small representative datasets. Cancel superseded
-runs, set timeouts, cache dependencies, and limit artifact retention. Assess long analyses,
-training, specialized hardware, and platform tests separately with the owner. A self-hosted runner
-requires an identified maintainer and an isolation and recovery plan.
-
-Use existing billing and repository activity to establish the compute baseline, then measure the
-additional cost of pilot checks. Review usage by repository and workflow; distinguish compute from
-storage, and usage before discounts from actual charges. No workflow activity does not establish
-that a repository is inactive. Disabled workflows can make recent usage unrepresentative.
-
-The compute budget is shared across the organization. Before setting a spending limit, identify the
-billing administrator and backup, notification recipients, spending authority, and recovery
-procedure. Review measured usage and pilot costs to select the amount. GitHub
-[budget alerts and stop-usage controls](https://docs.github.com/en/billing/how-tos/set-up-budgets)
-are different settings; a spending stop can prevent required checks from running. The reporting job
-records usage and repository drift. Validate its planned report and state writes in a dry run and
-assign responsibility for reviewing reports before enabling the schedule.
+Routine checks use hosted Linux runners and small representative datasets. Cancel superseded runs,
+set timeouts, cache dependencies, and limit artifact retention. Assess long analyses, training,
+specialized hardware, and platform tests separately with the owner. A self-hosted runner requires an
+identified maintainer and an isolation and recovery plan.
 
 ## Migration and maintenance
 
-Initial feedback closes November 13. Revise the proposal and communicate material changes before
-migration begins December 4. Start with representative Python, R, and application projects. For each
-repository, the owner and coordinator identify required cleanup, scientific reference cases where
-applicable, compute needs, and any access or deployment constraints.
-
-Install the tested checks and instructions, resolve blocking findings or document reviewed
-exceptions, and run a real pull request. Activate required checks only after they work and the owner
-can complete the contribution process. A pilot succeeds when the owner can make a normal change,
-interpret the results, and merge without Zack troubleshooting. Record friction and support time
-before extending the approach to more repositories.
+A repository is cleaned first. The owner identifies the cleanup it needs, scientific reference cases
+where applicable, compute needs, and any access or deployment constraints. Then it adopts the check
+in a pull request that its owner merges. It has adopted it when the owner can make a normal change,
+read the result, and merge without help.
 
 Current rules check the whole repository unless their scope explicitly limits them to changed files.
 Staging does not exempt old files automatically. Coordinate renaming, restructuring, data
-relocation, history cleanup, and hosting changes separately within the migration schedule. Record a
-temporary exception's scope, reason, responsible owner, and review date; test any check
-configuration needed to implement it. Raise deadline risks early. The target for active repositories
-is March 5, 2027; inactive repositories may be archived, with compliance required before work
-resumes.
+relocation, history cleanup, and hosting changes separately. Record a temporary exception's scope,
+reason, responsible owner, and review date; test any check configuration needed to implement it.
+Raise deadline risks early. The target for active repositories is March 5, 2027; inactive
+repositories may be archived, with compliance required before work resumes.
 
-The standards coordinator maintains the shared checks and operating instructions. Identify a backup
-administrator during migration. Review recurring failures and contributor feedback periodically;
-responses may include clearer instructions, a template change, correcting or removing a check, or
-adding a tested rule. Publish material requirements changes and provide an adoption period.
+The standards coordinator maintains the shared checks and operating instructions. Review recurring
+failures and contributor feedback periodically; responses may include clearer instructions, a
+template change, correcting or removing a check, or adding a tested rule. Publish material
+requirements changes and provide an adoption period.
 
 ## Feedback on the standards
 
-Submit initial feedback by November 13, 2026 through a
-[standards issue](https://github.com/savannainstitute/standards/issues/new) or contact Zack
-directly. Continue reporting problems during migration and after March 5, 2027.
-
-Identify the requirement or rule ID, the work affected, and the practical effect. Include
-requirements worth retaining, unclear instructions, unnecessary effort, incorrect findings, and
-steps that block research or collaboration. Give an example and a suggested alternative where
-possible. State whether work is blocked and any relevant deadline. Send sensitive examples directly
-rather than posting them in a public issue. The coordinator records the disposition and communicates
-resulting changes.
+Report a problem with the standards as an
+[issue](https://github.com/savannainstitute/.github/issues/new). Give the requirement or rule ID,
+the work affected, and the practical effect, with an example and a suggested alternative where
+possible. Say whether work is blocked and any deadline. The issue is public: keep private examples
+out of it.

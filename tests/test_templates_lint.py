@@ -1,12 +1,12 @@
 """Each template passes the checks a repository made from it would meet.
 
-Each test copies a template into a new git repository. ruff reads its
-Python. The rule check reads its tree with no standards checkout and no base:
-the standards copies are tested in test_shared_files.py, and the diff rules
-need a base that a template's first commit does not have. A template with
-Python tests runs them in a fresh virtual environment, with the template
-installed as the hosted check's pip install -e . does, which fetches the build
-backend from the package index.
+Each test copies a template into a new folder. ruff reads its Python. The
+rule check reads its tree as a new git repository, with no standards checkout
+and no base: the standards copies are tested in test_shared_files.py, and the
+diff rules need a base that a template's first commit does not have. A
+template with Python tests runs them in a fresh virtual environment, with the
+template installed as the hosted check's pip install -e . does, which fetches
+the build backend from the package index.
 """
 
 import os
@@ -20,12 +20,39 @@ import pytest
 from standards import rules_check, tools
 
 ROOT = Path(__file__).parents[1]
-TEMPLATES = sorted(p for p in (ROOT / "templates").iterdir() if p.is_dir())
-PYTHON_TEMPLATES = [p for p in TEMPLATES if any(p.rglob("*.py"))]
-PYTHON_TESTED = [p for p in TEMPLATES if any(p.glob("tests/*.py"))]
+TEMPLATES = sorted(
+    p
+    for p in (ROOT / "templates").iterdir()
+    if p.is_dir() and any(p.rglob("*.py"))
+)
+ALL_TEMPLATES = sorted(p for p in (ROOT / "templates").iterdir() if p.is_dir())
+PYTHON_TESTED = [p for p in ALL_TEMPLATES if any(p.glob("tests/*.py"))]
+# The pytest_args of the Python tests step in .github/workflows/checks.yml.
 PYTEST_ARGS = "-p standards.pytest_needs --no-needs --strict-markers".split()
 # A gate's PYTHONPATH holds each template's src too, which would shadow a copy.
 CHILD_ENV = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
+
+
+@pytest.mark.parametrize("template", TEMPLATES, ids=lambda p: p.name)
+@pytest.mark.parametrize("command", [["check"], ["format", "--check"]])
+def test_template_passes_ruff_on_its_own(tmp_path, template, command):
+    copy = tmp_path / template.name
+    shutil.copytree(template, copy)
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "ruff",
+            *command,
+            "--config",
+            tools.config_path("ruff.toml"),
+            ".",
+        ],
+        cwd=copy,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def new_repository(template, tmp_path):
@@ -44,26 +71,7 @@ def run(command, cwd):
     )
 
 
-@pytest.mark.parametrize("template", PYTHON_TEMPLATES, ids=lambda p: p.name)
-@pytest.mark.parametrize("command", [["check"], ["format", "--check"]])
-def test_template_passes_ruff_on_its_own(tmp_path, template, command):
-    copy = new_repository(template, tmp_path)
-    result = run(
-        [
-            sys.executable,
-            "-m",
-            "ruff",
-            *command,
-            "--config",
-            tools.config_path("ruff.toml"),
-            ".",
-        ],
-        copy,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
-
-
-@pytest.mark.parametrize("template", TEMPLATES, ids=lambda p: p.name)
+@pytest.mark.parametrize("template", ALL_TEMPLATES, ids=lambda p: p.name)
 def test_template_passes_the_rule_check_on_its_own(tmp_path, template):
     findings = rules_check.run(new_repository(template, tmp_path))
     assert findings == [], "\n".join(

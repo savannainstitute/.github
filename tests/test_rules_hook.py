@@ -76,6 +76,7 @@ def test_hook_spelling_preserves_literals(tmp_path, content, warns):
         ("a.py", "text = '**kept**'\n"),
         ("README.md", "The API_KEY is read when NOT_SET is absent.\n"),
         ("blob.bin", f"left {EM_DASH} right\n"),
+        ("LICENSE.md", "PROVIDED WITHOUT WARRANTY OF ANY KIND, NOT LIMITED\n"),
     ],
 )
 def test_post_write_is_silent_on_text_typography_allows(
@@ -94,6 +95,8 @@ def test_post_write_is_silent_on_text_typography_allows(
         ("a.py", f"x = 1  # left {EM_DASH} right\n"),
         ("README.md", "This is **bold** text.\n"),
         ("README.md", "This is IMPORTANT to read.\n"),
+        ("README.md", "PROVIDED WITHOUT WARRANTY OF ANY KIND, NOT LIMITED\n"),
+        ("LICENSE.md", "This is **bold** text.\n"),
         ("a.py", "# This is IMPORTANT to read.\nx = 1\n"),
         ("a.yaml", f"key: {EMOJI}\n"),
     ],

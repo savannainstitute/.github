@@ -109,7 +109,11 @@ def has_caps_emphasis(text, patterns):
 
 
 def typography_lines(path, text, kind, patterns):
-    """Return the numbers of the lines the typography rule reports."""
+    """Return the numbers of the lines the typography rule reports.
+
+    A LICENSE.md is not read for capitals.
+    """
+    with_caps = not re.fullmatch(patterns["license_file"], Path(path).name)
     found = set()
     for n, line in enumerate(text.splitlines(), 1):
         if re.search(patterns["characters"], line) or re.search(
@@ -118,7 +122,7 @@ def typography_lines(path, text, kind, patterns):
             found.add(n)
     for n, prose in prose_lines(path, text, kind, patterns):
         bold = kind == "markdown" and re.search(patterns["bold"], prose)
-        if bold or has_caps_emphasis(prose, patterns):
+        if bold or (with_caps and has_caps_emphasis(prose, patterns)):
             found.add(n)
     return found
 

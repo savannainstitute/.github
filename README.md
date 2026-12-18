@@ -9,8 +9,9 @@ organization that has no copy of its own.
 
 To start a repository, copy a template folder from this repository's `main`. Its caller and its
 pre-commit configuration name the release a new repository starts on. A caller that names the former
-standards repository no longer runs, since that repository is gone; it adopts a release as described
-below.
+standards repository no longer runs, since that repository is gone. To adopt a release there, first
+set the `repo:` of the standards entry in its `.pre-commit-config.yaml` to
+<https://github.com/savannainstitute/.github>, then run the command below.
 
 ## What the check does
 

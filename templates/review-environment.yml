@@ -1,12 +1,13 @@
-# The tools of the hosted check's R and Node steps, to run them on each template by hand.
+# The conda-forge tools of the check's R and Node steps, to run them on each template by hand.
 name: savannainstitute-templates
+# gitleaks is installed beside it from its GitHub release, at the version checks.yml pins.
 channels:
   - conda-forge
-# gitleaks is installed beside it, from its release at the version checks.yml pins.
+# roxygen2 goes beside it from a Posit Package Manager snapshot, at r-package's DESCRIPTION version.
 dependencies:
   # The R version renv.lock records in r-analysis and shiny-app.
   - r-base=4.6.1
-  # What the R steps of checks.yml install; roxygen2 goes beside it at DESCRIPTION's version.
+  # What the R steps of checks.yml install, less roxygen2.
   - r-lintr
   - r-pkgload
   - r-testthat

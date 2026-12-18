@@ -214,7 +214,7 @@ jobs:
             pytest_args="-p standards.pytest_needs --no-needs --strict-markers tests"
             if git ls-files -- '*.py' | grep -v -E '(^|/)(tests/|\.)' | grep -q .; then
               # shellcheck disable=SC2086 # pytest_args is several words on purpose
-              python -m coverage run --source=. --omit='tests/*,*/tests/*,.*/*,*/.*/*' \
+              python -m coverage run --source=. --omit='tests/*,*/tests/*,.*/*,./**/.*/*' \
                 -m pytest $pytest_args
               python -m coverage report --skip-empty
               python -m coverage xml -q -o ../coverage/python.xml
@@ -412,7 +412,7 @@ jobs:
 
       - name: Python tests in that environment, with coverage
         run: |
-          python -m coverage run --source=. --omit='tests/*,*/tests/*,.*/*,*/.*/*' \
+          python -m coverage run --source=. --omit='tests/*,*/tests/*,.*/*,./**/.*/*' \
             -m pytest -p standards.pytest_needs --no-needs --strict-markers tests
           python -m coverage report --skip-empty
           python -m coverage xml -q -o coverage.xml

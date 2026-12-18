@@ -9,6 +9,6 @@ concurrency:
 
 jobs:
   checks:
-    uses: savannainstitute/.github/.github/workflows/checks.yml@049d382a82f39372474d45310f682ab6170c0f0c
+    uses: savannainstitute/.github/.github/workflows/checks.yml@8c30672daffecbf044eaf6f7d0cb0093de112faf
     with:
       runner: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}

@@ -1,6 +1,6 @@
 repos:
   - repo: https://github.com/savannainstitute/.github
-    rev: 049d382a82f39372474d45310f682ab6170c0f0c
+    rev: 8c30672daffecbf044eaf6f7d0cb0093de112faf
     hooks:
       - id: rules-check
       - id: yamllint

@@ -7,9 +7,11 @@ request template, the check that runs on each pull request, its settings, and th
 description every new pull request starts from. GitHub shows both in every repository of the
 organization that has no copy of its own.
 
-The check and the templates are being revised. Do not start a repository from a template yet: the
-version of the check it names is out of date, so its first pull request fails. A repository that
-already runs the check keeps the version it names until its owner updates it.
+To start a repository, copy a template folder from this repository's `main`. Its caller and its
+pre-commit configuration name the release a new repository starts on. A caller that names the former
+standards repository no longer runs, since that repository is gone. To adopt a release there, first
+set the `repo:` of the standards entry in its `.pre-commit-config.yaml` to
+<https://github.com/savannainstitute/.github>, then run the command below.
 
 ## What the check does
 
@@ -154,17 +156,16 @@ exceptions. Consumer repositories use the versioned hooks described above.
 
 Open a pull request here. The rule list is `src/standards/rules.py`; `docs/RULES.md` is rendered
 from it with `render-rules` and the files for coding agents with `render-agent`, and the self-test
-fails if either is out of date or if a rule has no planted example. Repositories adopt a tested
+fails if either is out of date or if a rule has no planted example. Repositories adopt a release
 commit through an update pull request. The workflow and local hooks must reference that same commit;
 agent files must match the selected release. Do not update hooks independently with
 `pre-commit autoupdate`.
 
 ## Adopting and rolling back a release
 
-No release is recommended while the check and the templates are being revised. A release is
-validated on representative Python, R, and application projects before its full commit SHA is
-recommended. With that commit available in a local checkout of this repository, prepare the
-consumer's update on a branch:
+The release is the commit the templates' callers name. A template copied from that commit itself
+still names the release before it, so copy templates from `main`. With the release commit available
+in a local checkout of this repository, prepare the consumer's update on a branch:
 
 ```sh
 standards-adopt --repo-dir PROJECT --standards-root STANDARDS --revision FULL_COMMIT_SHA

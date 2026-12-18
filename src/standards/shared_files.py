@@ -19,7 +19,7 @@ HOOKS_URL = "https://github.com/savannainstitute/.github"
 CALLER_PATH = ".github/workflows/checks.yml"
 PRE_COMMIT_PATH = ".pre-commit-config.yaml"
 # Template seed; release adoption replaces it with the selected bundle commit.
-TEMPLATE_REV = "049d382a82f39372474d45310f682ab6170c0f0c"
+TEMPLATE_REV = "8c30672daffecbf044eaf6f7d0cb0093de112faf"
 
 
 def caller_text(revision=None):

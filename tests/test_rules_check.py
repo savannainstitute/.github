@@ -16,6 +16,9 @@ STANDARDS_ROOT = Path(__file__).parents[1]
 def git(repo, *args):
     env = dict(
         os.environ,
+        # A machine's own commit hook can refuse the planted message.
+        GIT_CONFIG_GLOBAL=os.devnull,
+        GIT_CONFIG_NOSYSTEM="1",
         GIT_AUTHOR_NAME="t",
         GIT_AUTHOR_EMAIL="t@example.org",
         GIT_COMMITTER_NAME="t",

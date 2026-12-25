@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from standards import machine
-from standards.machine import CannotRunError
+from standards.machine import CannotRunError, StepFailedError
 
 # The same commit on every computer, so a new repository has a stable base.
 EMPTY = {
@@ -70,6 +70,15 @@ class Checkout:
         """Return the tracked paths that match any of the git patterns."""
         out = self.git("ls-files", "-z", "--", *patterns)
         return [path for path in out.split("\0") if path]
+
+    def not_installed(self, message):
+        """Return what a step raises for an install that did not succeed.
+
+        With the remote unread that is a step that could not run, and no
+        finding about the commit.
+        """
+        raised = CannotRunError if self.unreached else StepFailedError
+        return raised(message)
 
 
 def git(folder, *args, **variables):

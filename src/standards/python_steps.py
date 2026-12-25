@@ -97,7 +97,7 @@ def install(run, uv, python, *requirements, start=()):
         *requirements,
     )
     if code:
-        raise StepFailedError(
+        raise run.checkout.not_installed(
             "The packages the project names did not install."
         )
 
@@ -182,7 +182,7 @@ def conda_environment(run):
             *("--prefix", folder, "--file", "environment.yml"),
         )
         if code or not python.is_file():
-            raise StepFailedError(
+            raise run.checkout.not_installed(
                 "environment.yml did not make an environment."
             )
         install(run, uv, python, *pins())

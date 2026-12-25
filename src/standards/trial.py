@@ -36,8 +36,6 @@ RUN_TO_RUN = (
     re.compile(r"\bDuration: [\d.]+ s\b"),
     re.compile(r"\b(archive|builds)-v\d+[\\/][^\\/]+"),
 )
-# These only fetch or install, so what they print follows what was kept.
-FETCHES = ("Large files", check.NODE, "Python environment", check.R)
 COLOR = re.compile(r"\x1b\[[0-9;]*m")
 # The word for each exit code of a check that finished.
 RESULTS = {code: word for word, code in check.EXIT.items() if word}
@@ -182,7 +180,8 @@ def steps(lines):
             found[heading].append(line)
     if finished:
         found.pop("", None)
-        for name in FETCHES:
+        # What a fetch or an install prints follows what was kept.
+        for name in check.FETCHES:
             if f"== {name}" in found:
                 del found[f"== {name}"][:-1]
     return found, finished

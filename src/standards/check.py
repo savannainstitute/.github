@@ -6,6 +6,10 @@ step should have made. A finished run writes repos/<repository>/results/
 base, the version of the check, a hash of the pull request's text it read and
 the outcome. A run in which a step could not start, and none failed, is not
 finished and writes nothing, and neither does a run that left the tests out.
+
+A run that could not read the remote writes nothing either. It puts uv in its
+offline mode, and a step that only fetches or installs and does not succeed
+in it could not run.
 """
 
 import json
@@ -56,6 +60,10 @@ def coverage(run):
 NODE = "Node packages"
 JS = "JavaScript and TypeScript"
 R = "R and its packages"
+# These only fetch or install.
+FETCHES = ("Large files", NODE, "Python environment", R)
+# Of those, the ones that read no file, so each of their failures is a fetch's.
+ONLY_FETCH = ("Large files", NODE)
 # The linters that walk the folder come before anything installs into it.
 STEPS = (
     ("Large files", lint_steps.large_files, ()),
@@ -136,6 +144,16 @@ def answer(run, function):
         return Outcome(COULD_NOT_RUN, str(error))
 
 
+def unfetched(name, outcome):
+    """Return the outcome of a step that fetches, with the remote unread."""
+    state = outcome.state
+    if state == FAILED and name in ONLY_FETCH:
+        state = COULD_NOT_RUN
+    if state != COULD_NOT_RUN:
+        return outcome
+    return Outcome(state, f"the network was not reached. {outcome.note}")
+
+
 def run_steps(run, steps=STEPS, left_out=()):
     """Run each step in order, printing its name before what it prints.
 
@@ -151,6 +169,8 @@ def run_steps(run, steps=STEPS, left_out=()):
             outcome = Outcome(COULD_NOT_RUN, reason)
         else:
             outcome = answer(run, function)
+        if run.checkout.unreached and name in FETCHES:
+            outcome = unfetched(name, outcome)
         run.outcomes[name] = outcome
         print(": ".join(filter(None, (outcome.state, outcome.note))))
 
@@ -247,6 +267,9 @@ def checked(
             print(f"An earlier run on commit {made.commit} {outcome}.")
             return made, outcome
         run = Run(made, data, pr_text)
+        if made.unreached:
+            # uv's own variable for its --offline: what it kept, no network.
+            run.env["UV_OFFLINE"] = "1"
         machine.remove(home / "coverage")
         (home / "coverage").mkdir()
         print(f"Checking commit {made.commit}", flush=True)
@@ -255,7 +278,7 @@ def checked(
         run_steps(run, left_out=() if tests else TEST_STEPS)
         print_summary(run)
         outcome = result_of(run.outcomes)
-        # A kept pass would let mark post one for tests that never ran.
-        if outcome and tests:
+        # A kept result would let mark post what this run could not show.
+        if outcome and tests and not made.unreached:
             record(made, about, outcome)
     return made, outcome

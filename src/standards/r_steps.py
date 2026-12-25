@@ -148,11 +148,11 @@ def why_not(output, windows):
     return "The R packages did not install; see above."
 
 
-def install(folder, path, env, name, *arguments):
-    """Run one install script in the folder, or raise StepFailedError."""
+def install(checkout, folder, path, env, name, *arguments):
+    """Run one install script in the folder, or raise what failing there is."""
     code, output = call([path, script(name), *arguments], folder, env)
     if code:
-        raise StepFailedError(why_not(output, machine.WINDOWS))
+        raise checkout.not_installed(why_not(output, machine.WINDOWS))
 
 
 def tools_library(run, path, version):
@@ -164,7 +164,10 @@ def tools_library(run, path, version):
         address = server(SNAPSHOT)
         env = variables(run, folder)
         # In the checkout a .Rprofile that starts renv would install into it.
-        install(folder, path, env, "install_tools.R", ".", address, *TOOLS)
+        install(
+            *(run.checkout, folder, path, env),
+            *("install_tools.R", ".", address, *TOOLS),
+        )
 
     folder = run.data / "r" / f"{version}-{SNAPSHOT}"
     return machine.kept(folder, key, make)
@@ -185,7 +188,7 @@ def package_library(run, path, version, shared):
     def make(library):
         library.mkdir(parents=True)
         install(
-            *(library, path, variables(run, library, shared)),
+            *(run.checkout, library, path, variables(run, library, shared)),
             *("install_package.R", folder, library, server("latest")),
             roxygen[1],
         )
@@ -221,7 +224,7 @@ def packages(run):
         env = variables(run, library, shared)
     elif kind == "renv":
         env = variables(run) | own
-        install(folder, path, env, "restore_lock.R", shared)
+        install(run.checkout, folder, path, env, "restore_lock.R", shared)
     else:
         env = variables(run, shared)
     run.r = R(path, kind, env | own)

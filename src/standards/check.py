@@ -3,8 +3,9 @@
 Every step runs after another fails, but for one that reads what the failed
 step should have made. A finished run writes repos/<repository>/results/
 <commit>.json under the check's data folder: the repository, the commit, the
-base, the version of the check and the outcome. A run in which a step could
-not start, and none failed, is not finished and writes nothing.
+base, the version of the check, a hash of the pull request's text it read and
+the outcome. A run in which a step could not start, and none failed, is not
+finished and writes nothing.
 """
 
 import json
@@ -31,6 +32,8 @@ from standards.run import (
 )
 
 PACKAGE = "savannainstitute-standards"
+# The command's exit code for each outcome; None is a run that did not finish.
+EXIT = {PASSED: 0, FAILED: 1, None: 2}
 
 
 def coverage(run):
@@ -164,36 +167,70 @@ def print_summary(run):
         print(f"The check could not finish on commit {commit}.")
 
 
-def record(run, outcome):
-    """Write the result of a finished run over any earlier one."""
-    source = run.checkout
-    path = source.home / "results" / f"{source.commit}.json"
-    path.parent.mkdir(exist_ok=True)
-    result = {
+def subject(source, pr_text, installed):
+    """Return what a result is about: all that a run's outcome rests on."""
+    return {
         "repository": source.repository,
         "commit": source.commit,
         "base": source.base,
-        "version": version(),
-        "outcome": outcome,
+        "version": installed,
+        # Lines alone, since GitHub may keep other line endings than a file.
+        "pr_text": machine.digest("\n".join(pr_text.rstrip().splitlines())),
     }
-    path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
 
 
-def check(folder, revision="HEAD", pr_text="", data=None):
-    """Check one commit; return 0 passed, 1 failed, 2 not finished."""
-    data = data or machine.data_folder()
+def result_path(source):
+    """Return the file that holds the result of a commit."""
+    return source.home / "results" / f"{source.commit}.json"
+
+
+def record(source, about, outcome):
+    """Write the result of a finished run over any earlier one."""
+    path = result_path(source)
+    path.parent.mkdir(exist_ok=True)
+    result = json.dumps(about | {"outcome": outcome}, indent=2)
+    path.write_text(result + "\n", encoding="utf-8")
+
+
+def earlier(source, about):
+    """Return the outcome kept for exactly this subject, or None."""
+    path = result_path(source)
+    if not path.is_file():
+        return None
+    result = json.loads(path.read_text("utf-8"))
+    outcome = result.pop("outcome")
+    return outcome if result == about else None
+
+
+def checked(folder, revision, pr_text, installed, reuse=False, refuse=None):
+    """Check one commit; return its Checkout and passed, failed or None.
+
+    None is a run that did not finish. installed is the version of the
+    check. With reuse, the result of an earlier run on the same repository,
+    commit, base, version and text stands in for a run. refuse is given the
+    Checkout before any step, and raises to stop the run.
+    """
+    data = machine.data_folder()
     source = checkout.top(folder)
     home = checkout.home_of(data, source, checkout.remote(source)[0])
     with machine.locked(home / "run.lock"):
-        run = Run(checkout.prepare(source, revision, data), data, pr_text)
+        made = checkout.prepare(source, revision, data)
+        if refuse:
+            refuse(made)
+        about = subject(made, pr_text, installed)
+        outcome = earlier(made, about) if reuse else None
+        if outcome:
+            print(f"An earlier run on commit {made.commit} {outcome}.")
+            return made, outcome
+        run = Run(made, data, pr_text)
         machine.remove(home / "coverage")
         (home / "coverage").mkdir()
-        print(f"Checking commit {run.checkout.commit}", flush=True)
-        if run.checkout.repository is None:
+        print(f"Checking commit {made.commit}", flush=True)
+        if made.repository is None:
             print("No remote is named origin, so every file is read as new.")
         run_steps(run)
         print_summary(run)
         outcome = result_of(run.outcomes)
         if outcome:
-            record(run, outcome)
-    return {PASSED: 0, FAILED: 1, None: 2}[outcome]
+            record(made, about, outcome)
+    return made, outcome

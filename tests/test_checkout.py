@@ -89,6 +89,20 @@ def test_a_remote_with_no_branch_gives_one_empty_base(repository, tmp_path):
     assert len(bases) == 1
 
 
+def test_the_base_of_a_commit_the_default_branch_holds_is_its_parent(
+    repository, tmp_path
+):
+    """The first commit has no parent, and keeps the base it had before."""
+    first = repository.commit({"a.txt": "one\n"})
+    before = checkout.prepare(repository.folder, first, tmp_path / "data")
+    second = repository.commit({"a.txt": "two\n"})
+    repository.push()
+    after = checkout.prepare(repository.folder, first, tmp_path / "data")
+    assert after.base == before.base != first
+    made = checkout.prepare(repository.folder, second, tmp_path / "data")
+    assert made.base == first
+
+
 def test_a_remote_that_does_not_answer_stops_the_run(repository, tmp_path):
     repository.commit({"a.txt": "one\n"})
     gone = (tmp_path / "gone" / "planted.git").as_posix()

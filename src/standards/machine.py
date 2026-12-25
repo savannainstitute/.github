@@ -110,6 +110,7 @@ PLACES = {
         for folder in ("Scripts", "bin")
     ],
     "git-lfs": [PROGRAM_FILES / "Git LFS", Path("/opt/homebrew/bin")],
+    "gh": [PROGRAM_FILES / "GitHub CLI"],
 }
 WINDOWS = os.name == "nt"
 INSTALL = {
@@ -128,6 +129,9 @@ INSTALL = {
     "git-lfs": "winget install --id GitHub.GitLFS"
     if WINDOWS
     else "install Git LFS from https://git-lfs.com",
+    "gh": "winget install --id GitHub.cli, then: gh auth login"
+    if WINDOWS
+    else "install gh from https://cli.github.com, then: gh auth login",
 }
 # Variables of the person's shell that would change what a tool reads.
 PERSONAL = (

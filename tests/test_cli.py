@@ -1,11 +1,42 @@
 """The command's help and the answers it gives before any step runs."""
 
+import pytest
+
 
 def test_help_says_what_each_subcommand_does(repository, standards):
     result = standards(repository, "--help")
     assert result.returncode == 0, result.stdout
-    for line in ("run the whole check on a commit", "format the files"):
+    for line in (
+        "run the whole check on a commit",
+        "check, push and mark a change",
+        "mark a commit GitHub already has",
+        "format the files",
+    ):
         assert line in result.stdout
+
+
+def test_sends_help_shows_how_to_give_the_text(repository, standards):
+    text = " ".join(standards(repository, "send", "--help").stdout.split())
+    assert "standards send --pr-text FILE" in text
+
+
+def test_marks_help_says_which_commits_it_marks(repository, standards):
+    text = " ".join(standards(repository, "mark", "--help").stdout.split())
+    assert "a commit of a pull request, or a new repository's single" in text
+
+
+@pytest.mark.parametrize("command", ["check", "send"])
+def test_a_text_file_in_another_encoding_ends_as_not_finished(
+    repository, standards, command
+):
+    commit = repository.commit({"README.md": "# A\n"})
+    text = repository.folder.parent / "text.txt"
+    text.write_text("Why.\n", encoding="utf-16")
+    result = standards(repository, command, "--pr-text", str(text))
+    assert result.returncode == 2
+    assert f"{text} is not UTF-8 text" in result.stdout
+    assert "Traceback" not in result.stdout
+    assert f"Checking commit {commit}" not in result.stdout
 
 
 def test_checks_help_gives_the_meaning_of_each_exit_code(

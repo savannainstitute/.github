@@ -3,9 +3,8 @@
 prepare() reads the person's repository, never writes to it, and sets a
 checkout under the check's data folder to the exact commit: every file as
 committed, with no line-ending conversion and nothing else beside it. The
-branches and tags are fetched from the repository's remote first, and the
-base is the merge base of the commit and the remote's default branch, or an
-empty commit for a remote that has no branch yet.
+branches and tags are fetched from the repository's remote first, and
+base_of() says which commit the change is read against.
 """
 
 import hashlib
@@ -171,11 +170,35 @@ def fetch_remote(folder, address):
     )
 
 
+def empty(folder):
+    """Return a commit that holds no file, made in the checkout."""
+    tree = git(folder, "mktree").strip()
+    return git(folder, "commit-tree", tree, "-m", "Empty", **EMPTY).strip()
+
+
 def base_of(folder, commit, branch):
-    """Return the merge base with the branch, or an empty commit for None."""
+    """Return the commit a change is read against.
+
+    That is its merge base with the remote's default branch. Once the branch
+    holds the commit it is the commit's first parent, and an empty commit
+    stands in where there is no parent, or no branch.
+    """
     if branch is None:
-        tree = git(folder, "mktree").strip()
-        return git(folder, "commit-tree", tree, "-m", "Empty", **EMPTY).strip()
+        return empty(folder)
+    shared = merge_base(folder, commit, branch)
+    if shared != commit:
+        return shared
+    parents = parents_of(folder, commit)
+    return parents[0] if parents else empty(folder)
+
+
+def parents_of(folder, commit):
+    """Return the ids of the commit's parents, none for a first commit."""
+    return git(folder, "rev-parse", f"{commit}^@").split()
+
+
+def merge_base(folder, commit, branch):
+    """Return the newest commit the remote's branch shares with the commit."""
     try:
         return git(
             folder, "merge-base", commit, f"refs/remotes/origin/{branch}"
@@ -206,11 +229,16 @@ def top(folder):
     return Path(git(folder, "rev-parse", "--show-toplevel").strip())
 
 
-def prepare(source, revision, data):
-    """Return the Checkout of a revision of the repository at source."""
-    commit = git(
+def commit_of(source, revision):
+    """Return the full id of the commit a revision names."""
+    return git(
         source, "rev-parse", "--verify", f"{revision}^{{commit}}"
     ).strip()
+
+
+def prepare(source, revision, data):
+    """Return the Checkout of a revision of the repository at source."""
+    commit = commit_of(source, revision)
     if git(source, "rev-parse", "--is-shallow-repository").strip() == "true":
         raise CannotRunError(
             "This clone holds only part of the history. "

@@ -18,31 +18,31 @@ and says in plain words what happened.
   and posts the mark named `standards` that lets it merge. `standards mark` marks a commit GitHub
   already has, such as an edit on its website or a pull request from a fork.
 - Where GitHub asks for the mark, a `git push` is refused and `standards send` is the way. Elsewhere
-  run `standards check` before a push and fix what the change in hand touches. Older findings there
-  block nothing: name them and leave them.
+  Claude runs `standards check` before a push and fixes what the change in hand touches. Older
+  findings there block nothing: they are named to the person and left.
 - Exit code 1 means the work needs a correction. Exit code 2 means the command could not finish, and
   says nothing about the work.
 - A finding is fixed in the code. A test is not weakened and a check is not silenced to pass it. A
   finding that looks wrong goes to the person, who may open an issue on `savannainstitute/.github`,
   a public page.
-- Before a test is removed, ask the person why it goes, and write the answer in the commit message
-  on a line that begins `Tests removed or skipped:`.
+- Before a test is removed, Claude asks the person why it goes, and writes the answer in the commit
+  message on a line that begins `Tests removed or skipped:`.
 - The repository's owner merges, or tells Claude to.
 
 ## What no check reads
 
-These hold in every file, comment, commit message and pull request:
+These hold in every file, comment, commit message and pull request, and rest on Claude alone:
 
-- Credit no decision to a person or a date. Say what holds, and why.
-- Keep notes, plans and time logs outside the repository.
-- Put a new Markdown file in the `docs` folder. A README, a changelog and a license stay where they
+- A decision is credited to no person and no date. The text says what holds, and why.
+- Notes, plans and time logs stay outside the repository.
+- A new Markdown file goes in the `docs` folder. A README, a changelog and a license stay where they
   are looked for.
-- State the claim, with no contrast set up only to be corrected ("not X, but Y").
-- Describe what the code does, and tell no story of the work ("now we", "updated to", "as
+- A claim is stated as it is, with no contrast set up only to be corrected ("not X, but Y").
+- The text describes what the code does, and tells no story of the work ("now we", "updated to", "as
   requested").
-- Keep a comment to a line or two, with no divider lines or boxed headings.
-- Put no date and no earlier version in a comment or docstring. Git holds the history.
-- Write plainly: no em dash, no emoji, no bold, and no capitals for emphasis.
-- Use no sales words, such as robust, comprehensive, seamless or production-ready. Give what was
-  measured.
-- Use American spelling, and leave names, quotations and data as they are.
+- A comment is a line or two, with no divider lines or boxed headings.
+- A comment or docstring holds no date and no earlier version. Git holds the history.
+- Writing is plain: no em dash, no emoji, no bold, and no capitals for emphasis.
+- Sales words, such as robust, comprehensive, seamless and production-ready, are left out. What was
+  measured is given.
+- Spelling is American. Names, quotations and data stay as they are.

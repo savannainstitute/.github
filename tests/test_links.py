@@ -22,6 +22,16 @@ DOCUMENTS = (
 )
 
 
+def test_the_plugins_pages_are_among_the_documents():
+    """The README, a skill and a page two folders below it are found."""
+    skill = "plugins/standards/skills/start-project"
+    assert {
+        "plugins/standards/README.md",
+        f"{skill}/SKILL.md",
+        f"{skill}/kinds/r-package.md",
+    } <= set(DOCUMENTS)
+
+
 @pytest.mark.parametrize("document", DOCUMENTS)
 def test_a_link_to_a_file_here_finds_it(document):
     path = ROOT / document

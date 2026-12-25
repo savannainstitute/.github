@@ -28,7 +28,10 @@ HERE_STRING = re.compile(r"@(['\"])[ \t]*\n.*?\n\1@", re.S)
 SEPARATORS = ";&|()\n"
 ASSIGNMENT = re.compile(r"\w+=")
 # What can stand ahead of a command's name in either shell.
-LEADING = {"{", "!", "then", "do", "else", "time", "env", "exec", "command"}
+LEADING = {
+    *("{", "!", "if", "elif", "then", "else", "while", "until", "do"),
+    *("time", "env", "exec", "command"),
+}
 CHANGE_FOLDER = {"cd", "pushd", "set-location", "sl"}
 # git's own usage line gives these with a value in the next word.
 WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
@@ -87,7 +90,7 @@ def commands(found):
     """Yield the words of each simple command among a shell command's words."""
     current = []
     for word in [*found, ";"]:
-        if set(word) <= set(SEPARATORS):
+        if word and set(word) <= set(SEPARATORS):
             if current:
                 yield current
             current = []
@@ -96,10 +99,8 @@ def commands(found):
 
 
 def moved(folder, path):
-    """Return the folder a path leads to, or None where it cannot be told."""
+    """Return the folder a path in a shell command leads to."""
     path = os.path.expandvars(os.path.expanduser(path))
-    if folder is None or "$" in path:
-        return None
     if os.name == "nt":
         path = GIT_BASH_DRIVE.sub(r"\1:", path, count=1)
     return folder / path
@@ -127,7 +128,7 @@ def pushed_folders(command, powershell, folder):
             folder = moved(folder, named[0] if named else "~")
         elif program == "git":
             subcommand, there = git_call(arguments, folder)
-            if subcommand == "push" and there is not None:
+            if subcommand == "push":
                 found.append(there)
     return found
 

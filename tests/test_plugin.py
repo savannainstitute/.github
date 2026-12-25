@@ -176,7 +176,7 @@ def test_a_skill_says_when_claude_uses_it(name):
 
 def test_the_setup_installs_each_program_as_the_check_names_it():
     text = read_skill("set-up")
-    source = re.compile(r"(?<=--id )[\w.]+|https://[^\s,]+")
+    source = re.compile(r"(?<=--id )[\w.-]+|https://[^\s,]+")
     for program, line in machine.INSTALL.items():
         assert source.search(line)[0] in text, program
 

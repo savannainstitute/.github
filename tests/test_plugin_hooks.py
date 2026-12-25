@@ -120,6 +120,8 @@ def test_a_push_goes_where_the_folder_is_no_repository(hook, tmp_path):
         "(git push)",
         "git commit -m \"$(cat <<'END'\nIt doesn't fail.\nEND\n)\"; git push",
         "git push --tags | cat",
+        "if ! git push; then echo failed; fi",
+        "while ! git push; do sleep 1; done",
     ],
 )
 def test_a_push_is_found_among_other_commands(hook, command):

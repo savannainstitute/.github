@@ -50,82 +50,6 @@ MAX_BYTES = 1_000_000
 # renv::init writes this script and renv rewrites it; nobody edits it.
 TOOL_WRITTEN = re.compile(r"(^|/)renv/activate\.R$")
 
-# No rule reads the names from here down to BRITISH.
-CONFIG_SUFFIXES = {
-    ".yaml",
-    ".yml",
-    ".toml",
-    ".json",
-    ".jsonc",
-    ".ini",
-    ".cfg",
-    ".txt",
-}
-LICENSE_FILE = "LICENSE.md"
-CONTRAST = [
-    re.compile(r"\bnot\b[^.;\n]{1,60},\s*but\b", re.I),
-    re.compile(r"\bisn'?t\b[^.;\n]{1,60},\s*it'?s\b", re.I),
-    re.compile(r"\b(it'?s|this is)\b[^.;\n]{1,60},\s*(never|not)\b", re.I),
-]
-NARRATION = re.compile(
-    r"\b(now we|updated to|as requested|per (the|your) (request|feedback)"
-    r"|changed (this|it) to|this (now|fix) )\b",
-    re.I,
-)
-PERSON = r"[A-Z][a-z]+\b"
-ISO_DATE = r"\d{4}-\d{2}-\d{2}"
-DECIDED = r"(?i:decided|approved|agreed|confirmed|requested|chose|chosen)"
-DECISION_ATTRIBUTION = re.compile(
-    rf"\(\s*{PERSON}(\s+{PERSON})?,\s*{ISO_DATE}\s*\)"
-    rf"|\b{DECIDED}\b(\s+\w+){{0,3}}?\s+(by\s+{PERSON}|on\s+{ISO_DATE})"
-    rf"|\b{PERSON}\s+(asked|wants|prefers|decided|approved)\b"
-    rf"|\bper\s+{PERSON}('s\b|\s+{ISO_DATE})"
-)
-DIVIDER = re.compile(r"^\s*(#|//)\s*[-=*_]{5,}")
-EM_DASH = re.compile(chr(0x2014))
-EMOJI = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf\u2b50\u2b55]")
-BOLD = re.compile(r"(\*\*|__)[^*_\n]+\1")
-CAPS_TOKEN = re.compile(r"[A-Z][A-Z0-9]{2,}")
-EMPHASIS_WORDS = {
-    "NOT",
-    "NEVER",
-    "ALWAYS",
-    "MUST",
-    "SHOULD",
-    "DO",
-    "DONT",
-    "IMPORTANT",
-    "CRITICAL",
-    "WARNING",
-    "NOTE",
-    "REQUIRED",
-    "ONLY",
-    "ALL",
-    "ANY",
-    "EVERY",
-}
-GLUED_BEFORE = "._-\"'"
-GLUED_AFTER = "._-(\"'"
-SALES = re.compile(
-    r"\b(robust|comprehensive|seamless(ly)?|production-ready)\b", re.I
-)
-# British forms composed for and measured on the organization's repositories;
-# matched as whole words in prose only.
-BRITISH = re.compile(
-    r"\b(colour(s|ed|ing)?|behaviours?|centres?|metres?|litres?|fibres?"
-    r"|licences?|defence|offence|greys?|programmes?|catalogues?"
-    r"|analys(e|ed|ing)|optimis(e|ed|ing|ation)|organis(e|ed|ation|ations)"
-    r"|realis(e|ed)|recognis(e|ed)|summaris(e|ed)|normalis(e|ed|ation)"
-    r"|visualis(e|ed|ation|ations)|initialis(e|ed|ation)|utilis(e|ed)"
-    r"|minimis(e|ed)|maximis(e|ed)|standardis(e|ed)|categoris(e|ed)"
-    r"|modell(ing|ed)|labell(ing|ed)|cancell(ed|ing)|travell(ing|ed)"
-    r"|signalling|totalling|fulfil|enrol|judgement|ageing|artefacts?"
-    r"|aluminium|sulphur|mould|plough|tyres?|cheque|storey|favour(ite)?"
-    r"|honour|neighbour(s|ing)?|harbour|flavour|humour|practis(e|ed)"
-    r"|paralyse|manoeuvre|oestrogen|foetal|aeroplane|kilometres?"
-    r"|centimetres?|millimetres?|haemoglobin|anaemia|diarrhoea)\b",
-    re.I,
-)
 CHAT_CODE = [
     re.compile(r"^\s*```"),
     re.compile(r"\braise\s+NotImplementedError\b"),
@@ -143,10 +67,9 @@ COPY_SUFFIX = re.compile(
     re.I,
 )
 DATA_DIR = re.compile(r"(^|/)(data|raw_data)/")
-# Someone else's software, which an environment file names instead (B8).
+# Someone else's software: an environment file names it and none is committed.
 INSTALLER_SUFFIXES = {".whl", ".exe", ".msi", ".dmg", ".pkg", ".deb", ".rpm"}
-# The kinds B8 sends through LFS: images, rasters, point clouds, video, R
-# data, models, archives, PDFs, spreadsheets; the start-project skill lists them.
+# Kinds of file that go through Git LFS; the start-project skill lists them.
 BINARY_SUFFIXES = {
     ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".heic", ".tif",
     ".tiff", ".las", ".laz", ".ply", ".pcd", ".mp4", ".mov", ".avi",

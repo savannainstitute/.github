@@ -266,9 +266,7 @@ def mark(folder, installed, gh=github.call):
             "The pull request's text could not be read, so the rules that "
             "read it saw none."
         )
-        return unheard(
-            source, commit, "", installed, error, "standards mark"
-        )
+        return unheard(source, commit, "", installed, error, "standards mark")
     default = default_of(name, found)
     try:
         gh("GET", f"repos/{name}/commits/{commit}")

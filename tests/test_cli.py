@@ -16,6 +16,18 @@ def test_checks_help_gives_the_meaning_of_each_exit_code(
     assert "2 when the check could not finish" in text
 
 
+def test_a_stale_rule_document_names_the_command_that_writes_it(
+    repository, standards
+):
+    stale = standards(repository, "render-rules", "--check")
+    assert stale.returncode == 1
+    assert "run standards render-rules" in stale.stdout
+    assert standards(repository, "render-rules").returncode == 0
+    text = (repository.folder / "docs" / "RULES.md").read_text("utf-8")
+    assert "using `standards render-rules`" in " ".join(text.split())
+    assert standards(repository, "render-rules", "--check").returncode == 0
+
+
 def test_a_commit_that_does_not_exist_ends_as_not_finished(
     repository, standards
 ):

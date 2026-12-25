@@ -20,7 +20,7 @@ request process and handling failed checks.
 Coverage reports identify untested lines. Numeric coverage targets are optional and
 repository-specific, recorded with a rationale in the selected standards release. Configured targets
 block on insufficient coverage or missing measurements. Failed tests block independently of coverage
-targets. See [coverage policy configuration](../overrides/README.md#coverage-targets).
+targets. See [coverage policy configuration](../src/standards/overrides/README.md#coverage-targets).
 
 Scientific validation is a review responsibility described in CONTRIBUTING. Automated tests and
 coverage cannot establish that a method, reference result, or scientific interpretation is correct.
@@ -167,9 +167,9 @@ directories. Correct the path or remove the invalid reference.
 Scope: code files.
 
 A string assigned to a name like password, token, secret or api_key is not committed unless the line
-says it is a public fixture and the repo's entry under overrides/ in the .github repository cites
-where it is published. Read the value from the environment or a file outside the repo. For a public
-test fixture, add the comment and the cited allowlist entry.
+says it is a public fixture and the repo's entry under src/standards/overrides/ in the .github
+repository cites where it is published. Read the value from the environment or a file outside the
+repo. For a public test fixture, add the comment and the cited allowlist entry.
 
 ### test-removed
 
@@ -303,5 +303,5 @@ input or output status. Add the missing entry or move a file that does not belon
 
 ## Maintaining this reference
 
-The rule descriptions are generated from `src/standards/rules.py` using `render-rules`. Update that
-source and regenerate this file when revising a rule description.
+The rule descriptions are generated from `src/standards/rules.py` using `standards render-rules`.
+Update that source and regenerate this file when revising a rule description.

@@ -232,8 +232,8 @@ RULES = (
         CODE,
         "A string assigned to a name like password, token, secret or "
         "api_key is not committed unless the line says it is a public "
-        "fixture and the repo's entry under overrides/ in the .github "
-        "repository cites where it is published.",
+        "fixture and the repo's entry under src/standards/overrides/ in the "
+        ".github repository cites where it is published.",
         "Read the value from the environment or a file outside the repo. "
         "For a public test fixture, add the comment and the cited allowlist "
         "entry.",

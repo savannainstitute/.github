@@ -78,7 +78,7 @@ def main(argv=None):
         stream.reconfigure(encoding="utf-8", errors="replace")
     args = parser().parse_args(argv)
     if args.command == "render-rules":
-        return render_rules.main(["--check"] if args.check else [])
+        return render_rules.update(Path.cwd(), args.check)
     try:
         if args.command == "fix":
             return fix.fix(Path.cwd())

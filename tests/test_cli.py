@@ -60,6 +60,15 @@ def test_a_stale_rule_document_names_the_command_that_writes_it(
     assert standards(repository, "render-rules", "--check").returncode == 0
 
 
+def test_a_stale_rule_list_of_the_plugin_is_named(repository, standards):
+    assert standards(repository, "render-rules").returncode == 0
+    path = repository.folder / "plugins" / "standards" / "rules.md"
+    path.write_text(path.read_text("utf-8") + "- `a`: b\n", encoding="utf-8")
+    stale = standards(repository, "render-rules", "--check")
+    assert stale.returncode == 1
+    assert f"{path} is stale" in stale.stdout
+
+
 def test_a_commit_that_does_not_exist_ends_as_not_finished(
     repository, standards
 ):

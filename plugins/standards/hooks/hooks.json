@@ -1,5 +1,5 @@
 {
-  "description": "Gives a session the rules, and refuses a git push where GitHub asks for the mark. Each timeout is in seconds: 30 is 20 times the 1.5 s the slowest run took that asked GitHub, measured on one Windows laptop.",
+  "description": "Gives a session the rules, and refuses a git push where GitHub asks for the mark. Each timeout is in seconds, from runs timed on one Windows laptop: before-push took up to 1.5 with its calls to GitHub and session-start up to 0.25, and 30 leaves room for a slow network or computer.",
   "hooks": {
     "SessionStart": [
       {

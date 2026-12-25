@@ -35,9 +35,14 @@ account that can use Claude Code.
 The refusal is a help, and the mark is what GitHub asks for: a push that gets past it still cannot
 merge without one. It lets a push go when it is not certain where the push runs or where it goes:
 
-- after `pushd`, `popd`, `cd -`, a folder held in a variable, or a `cd` that may not run
+- after `pushd`, `popd`, `cd -`, a folder held in a variable, a script that is sourced, or a `cd`
+  that may not run
+- after a command sent to the background with `&`, or a Git Bash path such as `/tmp` that names no
+  drive
 - to a remote other than `origin`, or from the branch of a fork's pull request
 - after a command in the same line that changes git's remotes or settings, or runs `gh`
+- with no remote named, after `git switch` or `git checkout` in the same line
+- in a command that names another repository, as `GIT_DIR` and `--git-dir` do
 - inside a script, an alias, a function, a quoted string, or a program that runs another
 - in a command it cannot read to its end
 - when GitHub does not answer

@@ -3,8 +3,10 @@
 pushes() gives the folder and the remote of each push it is certain of, and
 stops there. A push is left out where the folder it runs in is not certain:
 after pushd, popd, cd -, a folder held in a variable, a script that is
-sourced, or a cd that may not run. It is left out where the line runs gh or
-changes git's remotes or settings first, and where a variable or an option
+sourced, a cd that may not run, a command sent to the background with &, or
+a Git Bash path from the top that names no drive. It is left out where the
+line runs gh or changes git's remotes or settings first, where it names no
+remote after git switch or git checkout, and where a variable or an option
 names another repository. A push inside a string, a script, an alias, a
 function or a program that runs another, such as timeout, is not seen. A
 line that cannot be read whole, such as one whose quote does not end, gives

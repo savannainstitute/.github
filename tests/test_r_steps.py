@@ -5,7 +5,7 @@ import json
 import pytest
 
 from standards import r_steps
-from standards.machine import CannotRunError
+from standards.machine import CannotRunError, StepFailedError
 
 
 @pytest.mark.parametrize(
@@ -25,7 +25,14 @@ def test_the_kind_is_read_from_the_file_at_the_top(tmp_path, names, kind):
 def test_a_lock_file_names_the_version_of_r(tmp_path):
     lock = {"R": {"Version": "4.5.2"}, "Packages": {}}
     (tmp_path / "renv.lock").write_text(json.dumps(lock))
-    assert r_steps.wanted(tmp_path, "renv", rig="never started") == "4.5.2"
+    assert r_steps.locked_version(tmp_path) == "4.5.2"
+
+
+@pytest.mark.parametrize("text", ['{"R": {', "{}", "[]", '{"R": 4}'])
+def test_a_lock_file_that_names_no_version_fails_by_name(tmp_path, text):
+    (tmp_path / "renv.lock").write_text(text)
+    with pytest.raises(StepFailedError, match="renv.lock"):
+        r_steps.locked_version(tmp_path)
 
 
 def installed(tmp_path, version):

@@ -1,7 +1,9 @@
 """Programs are found, downloaded and kept, and a missing one is named."""
 
 import io
+import socket
 import tarfile
+import threading
 import zipfile
 
 import pytest
@@ -29,6 +31,27 @@ def test_a_download_with_another_checksum_is_never_kept(tmp_path):
     with pytest.raises(CannotRunError, match="SHA-256"):
         machine.downloaded("gitleaks", tmp_path, read=lambda _url: b"other")
     assert not [p for p in tmp_path.rglob("*") if p.name.startswith("gitl")]
+
+
+@pytest.mark.parametrize("answer", [b"", b"HTTP/1.0 200 OK\r\n\r\npart"])
+def test_a_download_that_stalls_ends_and_names_the_address(answer):
+    """The server takes the connection, sends the answer and goes silent."""
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        address = f"http://127.0.0.1:{server.getsockname()[1]}/file"
+        taken = []
+
+        def serve():
+            taken.append(server.accept()[0])
+            taken[0].sendall(answer)
+
+        thread = threading.Thread(target=serve)
+        thread.start()
+        with pytest.raises(CannotRunError) as error:
+            machine.fetch(address, stall=0.5)
+        thread.join()
+        taken[0].close()
+    assert address in str(error.value)
+    assert "sent nothing for 0.5 seconds" in str(error.value)
 
 
 def test_a_program_is_read_out_of_each_kind_of_archive():

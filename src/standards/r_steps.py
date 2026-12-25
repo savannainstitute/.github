@@ -62,12 +62,16 @@ def kind_of(folder):
     return "renv" if (folder / "renv.lock").is_file() else "plain"
 
 
-def wanted(folder, kind, rig):
-    """Return the version renv.lock records, or the current release."""
-    if kind == "renv":
+def locked_version(folder):
+    """Return the version of R that renv.lock records."""
+    try:
         lock = json.loads((folder / "renv.lock").read_text("utf-8"))
         return lock["R"]["Version"]
-    return rig_answer(rig, "resolve", "release")[0]["version"]
+    except (ValueError, KeyError, TypeError) as error:
+        raise StepFailedError(
+            "renv.lock does not parse, or names no version of R. Run "
+            "renv::snapshot() and commit what it writes."
+        ) from error
 
 
 def rscript(version, listed):
@@ -153,7 +157,8 @@ def tools_library(run, path, version):
 def package_library(run, path, version, shared):
     """Return the library of what DESCRIPTION declares, and the package."""
     folder = run.checkout.folder
-    description = (folder / "DESCRIPTION").read_text("utf-8")
+    # A package may declare another encoding; the two fields read are ASCII.
+    description = (folder / "DESCRIPTION").read_text("utf-8", "replace")
     roxygen = ROXYGEN.search(description)
     if roxygen is None:
         raise StepFailedError(
@@ -187,8 +192,10 @@ def packages(run):
         return NONE
     folder = run.checkout.folder
     kind = kind_of(folder)
+    version = locked_version(folder) if kind == "renv" else None
     rig = machine.find("rig")
-    version = wanted(folder, kind, rig)
+    if version is None:
+        version = rig_answer(rig, "resolve", "release")[0]["version"]
     path = rscript(version, rig_answer(rig, "list"))
     print(f"R {version}, for a repository of the kind {kind}")
     shared = tools_library(run, path, version)

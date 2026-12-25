@@ -3,29 +3,34 @@
 An environment.yml beside a tests folder gives a conda environment made from
 that file. Otherwise a pyproject.toml gives a uv virtual environment that
 holds the project, and tests with no code beside them one that holds pytest
-alone. An environment is made again when what declares it changes.
+alone. An environment is made again when what declares it changes, and the
+project in it is built again on every run.
 """
 
 import re
 import shutil
+import subprocess
 import tomllib
 from dataclasses import dataclass
 from importlib import metadata
+from pathlib import Path
+from urllib.request import url2pathname
 
 from standards import machine, tools
 from standards.machine import CannotRunError, StepFailedError
 from standards.run import ended, not_needed
 
-# The version checks.yml set up, and the one the install command names.
+# The Python the install command in CONTRIBUTING.md names.
 PYTHON = "3.13"
 # pyproject.toml pins both, so the installed version is the pinned one.
 PINNED = ("pytest", "coverage")
 # Tests, and files in a folder whose name starts with a dot, are not code.
 NOT_CODE = re.compile(r"(^|/)(tests/|\.)")
 OMIT = "tests/*,*/tests/*,.*/*,./**/.*/*"
-DECLARES = ("*.toml", "*.cfg", "*.txt", "*.in", "setup.py", "environment.yml")
-# Sources an editable install compiles, so a change to one asks a new install.
-COMPILED = ("*.c", "*.cc", "*.cpp", "*.h", "*.pyx", "*.pxd", "*.rs", "*.f90")
+DECLARES = ("*.toml", "*.cfg", "*.txt", "*.in", "*setup.py", "environment.yml")
+# environment.yml can install a project from a folder below the top.
+MANIFESTS = ("/pyproject.toml", "/setup.cfg", "/setup.py")
+FROM_FILES = re.compile(r"^(-e|\S+ @) file://(\S+)$", re.M)
 PLUGIN = "standards_needs"
 
 
@@ -48,43 +53,89 @@ def pins():
     return [f"{name}=={metadata.version(name)}" for name in PINNED]
 
 
-def follows_the_commit(folder):
-    """Whether the project's metadata can change with no declaring file."""
+def needs_follow_the_code(folder):
+    """Whether what the project needs can change with no declaring file."""
     if (folder / "setup.py").is_file():
         return True
     manifest = folder / "pyproject.toml"
     if not manifest.is_file():
         return False
-    declared = tomllib.loads(manifest.read_text("utf-8"))
+    try:
+        declared = tomllib.loads(manifest.read_text("utf-8"))
+    except ValueError as error:
+        raise StepFailedError(
+            f"pyproject.toml does not parse: {error}"
+        ) from error
     project = declared.get("project")
-    return project is None or "dynamic" in project
+    return project is None or "dependencies" in project.get("dynamic", ())
 
 
 def key(run, kind):
     """Return a key that changes when the environment must be made again."""
     checkout = run.checkout
-    declaring = [p for p in checkout.tracked(*DECLARES) if "/" not in p]
-    read = sorted({*declaring, *checkout.tracked(*COMPILED)})
-    python = checkout.tracked("*.py")
-    folders = sorted({p.rpartition("/")[0] or p for p in python})
-    parts = [kind, PYTHON, *pins(), *folders]
-    for path in read:
+    declaring = [
+        path
+        for path in checkout.tracked(*DECLARES)
+        if "/" not in path or path.endswith(MANIFESTS)
+    ]
+    parts = [kind, PYTHON, *pins()]
+    for path in declaring:
         parts += [path, (checkout.folder / path).read_bytes()]
-    if follows_the_commit(checkout.folder):
+    if needs_follow_the_code(checkout.folder):
         parts.append(checkout.commit)
     return machine.digest(*parts)
 
 
-def install(run, uv, python, *requirements):
+def install(run, uv, python, *requirements, start=()):
     """Install requirements with uv into the interpreter's environment."""
     code, _ = run.call(
-        *(uv, "pip", "install", "--quiet", "--python", python),
+        *(*start, uv, "pip", "install", "--quiet", "--python", python),
         *requirements,
     )
     if code:
         raise StepFailedError(
             "The packages the project names did not install."
         )
+
+
+def installed_from(folder, listed):
+    """Return uv's arguments for each listed package a folder's files gave.
+
+    listed is what uv pip freeze prints: `-e file:///...` for an editable
+    install, and `name @ file:///...` for a copy.
+    """
+    top = folder.resolve()
+    arguments = []
+    for kind, address in FROM_FILES.findall(listed):
+        path = Path(url2pathname(address)).resolve()
+        if path.is_relative_to(top):
+            arguments += [*(["--editable"] if kind == "-e" else []), str(path)]
+    return arguments
+
+
+def make_or_renew(run, home, kind, make, uv, python, start=()):
+    """Make the environment at home, or bring a kept one to this commit.
+
+    The checkout is cleaned before each run, so what the project's build
+    wrote into it is gone, and a copy in the environment is an earlier
+    commit's. The project is built again and the packages it needs are kept.
+    """
+    wanted = key(run, kind)
+    kept = machine.is_current(home, wanted)
+    machine.kept(home, wanted, make)
+    if not kept:
+        return
+    listed = subprocess.run(
+        [uv, "pip", "freeze", "--quiet", "--python", str(python)],
+        env=run.env,
+        stdout=subprocess.PIPE,
+        encoding="utf-8",
+        check=False,
+    ).stdout
+    own = installed_from(run.checkout.folder, listed)
+    if own:
+        again = ("--reinstall", "--no-deps", *own)
+        install(run, uv, python, *again, start=start)
 
 
 def virtual(run, project):
@@ -105,7 +156,7 @@ def virtual(run, project):
         install(run, uv, python, *own, *pins())
 
     kind = "project" if project else "tests"
-    machine.kept(home, key(run, kind), make)
+    make_or_renew(run, home, kind, make, uv, python)
     env = machine.with_program(python, run.env) | {"VIRTUAL_ENV": str(home)}
     return Python(str(python), [str(python)], env)
 
@@ -128,8 +179,8 @@ def conda_environment(run):
             )
         install(run, uv, python, *pins())
 
-    machine.kept(prefix, key(run, "conda"), make)
     start = [conda, "run", "--prefix", str(prefix), "--no-capture-output"]
+    make_or_renew(run, prefix, "conda", make, uv, python, start)
     return Python(str(python), [*start, "python"], run.env)
 
 

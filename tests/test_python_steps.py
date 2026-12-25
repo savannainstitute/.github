@@ -21,13 +21,31 @@ PACKAGE = {
     "def test_add():\n    assert sums.add(1, 2) == 3\n",
 }
 
+# Its build writes a module that git ignores, as setuptools-scm does.
+BUILT = {
+    **PACKAGE,
+    "setup.py": "from pathlib import Path\n\nfrom setuptools import setup\n\n"
+    'Path("src/planted/built.py").write_text("VALUE = 3\\n")\nsetup()\n',
+    ".gitignore": "src/planted/built.py\n",
+    "tests/test_sums.py": "from planted import built, sums\n\n\n"
+    "def test_add():\n    assert sums.add(1, 2) == built.VALUE\n",
+}
+CONDA = (
+    "name: planted\nchannels:\n  - conda-forge\n"
+    "dependencies:\n  - python=3.13\n  - pip\n"
+)
+
 
 @pytest.fixture
 def start(repository, data, tmp_path):
-    """Return a function that commits files and gives a run on them."""
+    """Return a function that commits files and gives a run on the commit.
 
-    def make(files):
-        repository.commit(files)
+    With no files it gives another run on the same commit.
+    """
+
+    def make(files=None):
+        if files is not None:
+            repository.commit(files)
         home = tmp_path / "data"
         run = Run(checkout.prepare(repository.folder, "HEAD", home), data)
         run.report("").mkdir(exist_ok=True)
@@ -49,15 +67,48 @@ def test_the_environment_is_kept_until_what_declares_it_changes(start):
     assert key(start({"pyproject.toml": needs})) != first
 
 
-def test_a_new_package_folder_asks_a_new_environment(start):
-    first = key(start(PACKAGE))
-    assert key(start({"src/other/__init__.py": ""})) != first
+def state_of(run):
+    """Make the environment, run the tests and return their state."""
+    assert python_steps.environment(run).state == "passed"
+    return python_steps.tests(run).state
 
 
-def test_a_version_read_from_the_code_asks_one_for_each_commit(start):
-    dynamic = PROJECT.replace('version = "0.1.0"', 'dynamic = ["version"]')
-    first = key(start({**PACKAGE, "pyproject.toml": dynamic}))
-    assert key(start({"README.md": "# A\n"})) != first
+def test_a_file_the_build_writes_is_there_on_a_second_check(start):
+    """The clean checkout of each run removes what the first build wrote."""
+    first, second = state_of(start(BUILT)), state_of(start())
+    # A new environment, whose build uv could take from its cache.
+    third = state_of(start({"requirements.txt": "# None.\n"}))
+    assert [first, second, third] == ["passed"] * 3
+
+
+def test_a_package_and_a_version_of_a_later_commit_are_installed(start):
+    """The environment is kept, and the project's own install is not."""
+    listed = PROJECT.replace('where = ["src"]', 'include = ["planted*"]')
+    dynamic = listed.replace('version = "0.1.0"', 'dynamic = ["version"]')
+    dynamic += '\n[tool.setuptools.dynamic]\nversion = {attr = "planted.V"}\n'
+    test = (
+        "from importlib import metadata\n\nimport planted\n\n\n"
+        "def test_version():\n"
+        '    assert metadata.version("planted") == planted.V\n'
+    )
+    run = start(
+        {
+            "pyproject.toml": dynamic,
+            "planted/__init__.py": 'V = "1.0"\n',
+            "tests/test_a.py": test,
+        }
+    )
+    assert state_of(run) == "passed"
+    later = start(
+        {
+            "planted/__init__.py": 'V = "2.0"\n',
+            "planted_more/__init__.py": "W = planted = 1\n",
+            "tests/test_b.py": "import planted_more\n\n\n"
+            "def test_more():\n    assert planted_more.W == 1\n",
+        }
+    )
+    assert key(later) == key(run)
+    assert state_of(later) == "passed"
 
 
 def test_a_project_is_tested_and_its_coverage_reported(start, capsys):
@@ -69,6 +120,21 @@ def test_a_project_is_tested_and_its_coverage_reported(start, capsys):
     text = run.reports[0].read_text(encoding="utf-8")
     assert 'lines-valid="4" lines-covered="3"' in text, text
     assert "1 passed" in capsys.readouterr().out
+
+
+def test_what_came_from_the_checkout_is_told_apart(tmp_path):
+    """A package of conda's names a folder of the computer that built it."""
+    top = tmp_path / "a checkout"
+    (top / "sub").mkdir(parents=True)
+    listed = (
+        f"-e {top.as_uri()}\npip @ file:///home/conda/work\nruff==0.17.0\n"
+        f"sub @ {(top / 'sub').as_uri()}\nother @ {tmp_path.as_uri()}\n"
+    )
+    assert python_steps.installed_from(top, listed) == [
+        "--editable",
+        str(top.resolve()),
+        str((top / "sub").resolve()),
+    ]
 
 
 def test_the_check_itself_is_not_in_the_tests_environment(start):
@@ -105,8 +171,7 @@ def test_an_environment_yml_gives_a_conda_environment(start):
     """The test reads the variable conda sets for the prefix it activates."""
     run = start(
         {
-            "environment.yml": "name: planted\nchannels:\n  - conda-forge\n"
-            "dependencies:\n  - python=3.13\n  - pip\n",
+            "environment.yml": CONDA,
             "tests/test_a.py": "import os\nimport sys\n\n\n"
             "def test_active():\n"
             '    assert os.path.samefile(os.environ["CONDA_PREFIX"], '
@@ -116,3 +181,31 @@ def test_an_environment_yml_gives_a_conda_environment(start):
     assert python_steps.environment(run).state == "passed"
     assert python_steps.tests(run).state == "passed"
     assert (run.checkout.home / "conda" / "conda-meta").is_dir()
+
+
+@pytest.mark.needs("conda, and the conda-forge channel")
+def test_a_built_file_is_there_again_in_a_conda_environment(start):
+    files = {**BUILT, "environment.yml": CONDA + "  - pip:\n      - -e .\n"}
+    assert [state_of(start(files)), state_of(start())] == ["passed", "passed"]
+
+
+@pytest.mark.needs("conda, and the conda-forge channel")
+def test_a_copy_pip_made_of_the_project_follows_the_commit(start):
+    """environment.yml asks for `.`, which pip copies, and the code changes."""
+    first = {
+        "environment.yml": CONDA + "  - pip:\n      - .\n",
+        "pyproject.toml": PROJECT,
+        "src/planted/__init__.py": "V = 1\n",
+        "tests/test_a.py": "import planted\n\n\n"
+        "def test_value():\n    assert planted.V == 1\n",
+    }
+    second = {
+        path: first[path].replace("1", "2")
+        for path in ("src/planted/__init__.py", "tests/test_a.py")
+    }
+    run = start(first)
+    python_steps.environment(run)
+    assert "1 passed" in run.call(*run.python.start, "-m", "pytest")[1]
+    run = start(second)
+    python_steps.environment(run)
+    assert "1 passed" in run.call(*run.python.start, "-m", "pytest")[1]

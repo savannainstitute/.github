@@ -9,6 +9,7 @@ and checked against the SHA-256 held here.
 import contextlib
 import functools
 import hashlib
+import http.client
 import io
 import os
 import platform
@@ -150,6 +151,8 @@ PERSONAL = (
     "YAMLLINT_",
 )
 KEY = ".standards-key"
+# Seconds a download waits for a silent server: pip's default for --timeout.
+STALL = 15
 
 
 class CannotRunError(Exception):
@@ -228,12 +231,17 @@ def served():
     return name
 
 
-def fetch(url):
-    """Return the bytes at the address."""
+def fetch(url, stall=STALL):
+    """Return the bytes at the address; stop when nothing comes for stall."""
     try:
-        with urllib.request.urlopen(url) as response:
+        with urllib.request.urlopen(url, timeout=stall) as response:
             return response.read()
-    except OSError as error:
+    except (OSError, http.client.HTTPException) as error:
+        if isinstance(getattr(error, "reason", error), TimeoutError):
+            raise CannotRunError(
+                f"{url} sent nothing for {stall} seconds. Check the network "
+                "and run the check again."
+            ) from error
         raise CannotRunError(
             f"{url} could not be downloaded: {error}"
         ) from error
@@ -294,16 +302,20 @@ def digest(*parts):
     return total.hexdigest()
 
 
+def is_current(folder, key):
+    """Whether kept() finished the folder with this key."""
+    marker = folder / KEY
+    return marker.is_file() and marker.read_text("utf-8") == key
+
+
 def kept(folder, key, make):
     """Return the folder, made again by make(folder) when its key differs."""
     folder.parent.mkdir(parents=True, exist_ok=True)
-    marker = folder / KEY
     with locked(folder.with_name(f"{folder.name}.lock")):
-        if marker.is_file() and marker.read_text("utf-8") == key:
-            return folder
-        remove(folder)
-        make(folder)
-        marker.write_text(key, encoding="utf-8")
+        if not is_current(folder, key):
+            remove(folder)
+            make(folder)
+            (folder / KEY).write_text(key, encoding="utf-8")
     return folder
 
 

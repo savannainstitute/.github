@@ -60,7 +60,8 @@ one:
 | Node 24       | `OpenJS.NodeJS.24`      | <https://nodejs.org>                               |
 | Google Chrome | `Google.Chrome`         | <https://www.google.com/chrome/>                   |
 
-Give an install up to ten minutes. When it takes longer, ask the person to look for the permission
+Run an install with a timeout of ten minutes, the longest a command in the foreground gets unless
+the person's settings raise it. When it takes longer, ask the person to look for the permission
 window.
 
 ## 3. Start Claude again

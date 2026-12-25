@@ -35,8 +35,9 @@ package they use in `renv.lock`. Run it again after a package is added or update
 `renv.lock` with the code that needs it. On another computer
 `Rscript -e "renv::restore(prompt = FALSE)"` installs what the file lists.
 
-The package address renv writes in `renv.lock` ends in `latest`. Leave it so, since an address with
-a date in it serves old builds.
+No package address in `renv.lock` holds a date: the one named P3M ends in `latest`, and the one
+named CRAN is `https://cloud.r-project.org`. Leave them so, since an address with a date in it
+serves old builds.
 
 ## `run.R`
 

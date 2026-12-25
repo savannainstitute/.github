@@ -11,15 +11,22 @@ says when to merge.
 ## 1. A branch for the change
 
 `git status --short --branch` shows the branch and what is not committed. A change has a branch of
-its own, made from the newest default branch. When the default branch is checked out, here `main`:
+its own, made from the newest default branch. This prints the default branch's name, which stands as
+DEFAULT below:
 
 ```text
-git pull --ff-only
+gh repo view --json defaultBranchRef --jq .defaultBranchRef.name
+```
+
+When that branch is checked out:
+
+```text
+git pull --ff-only origin DEFAULT
 git switch -c a-short-name
 ```
 
-The first commit of a new repository is the one exception: it is made on `main`, and `main` is what
-is sent.
+The first commit of a new repository is the one exception: it is made and sent on the branch that is
+checked out, which is `main` in a project `standards:start-project` made.
 
 ## 2. Format and commit
 
@@ -55,10 +62,10 @@ lists what the review reads.
 
 ## 4. Send it
 
-Ask GitHub whether the repository's default branch, here `main`, takes a change only with the mark:
+Ask GitHub whether the repository's default branch takes a change only with the mark:
 
 ```text
-gh api "repos/{owner}/{repo}/rules/branches/main" --jq ".[].parameters.required_status_checks[]?.context"
+gh api "repos/{owner}/{repo}/rules/branches/DEFAULT" --jq ".[].parameters.required_status_checks[]?.context"
 ```
 
 Leave `{owner}` and `{repo}` as they are, since `gh` fills them in.
@@ -72,8 +79,9 @@ standards send --pr-text FILE
 It checks the commit, pushes it, opens the pull request or replaces its text, and posts the mark.
 The first commit of a new repository is sent with `standards send` alone.
 
-A first run can take some minutes while it installs what the project needs, so give it ten. Go by
-the exit code:
+A first run can take some minutes while it installs what the project needs. Run it with a timeout of
+ten minutes, the longest a command in the foreground gets unless the person's settings raise it. Go
+by the exit code:
 
 - 0: sent and marked. Give the person the pull request's address.
 - 1: the work needs a correction, and nothing was pushed. Each finding names the file and what to
@@ -126,12 +134,17 @@ It runs the check and posts what it found, a failure as well. Its exit codes are
 `standards send`. The check runs the change's tests on this computer, so read a fork's change first
 with `gh pr diff NUMBER`, and ask the person before you run it when anything in it looks unsafe.
 
+`standards send` does not push to a fork. To correct a fork's pull request, commit on the branch
+that `gh pr checkout` made and run `git push`, which goes to the fork where the pull request allows
+edits by maintainers. Then run `standards mark`. Where the push does not go through, the fork's
+owner makes the correction.
+
 ## A release
 
 A release and its tag are made on GitHub, once the change that sets the version is merged:
 
 ```text
-gh release create v0.2.0 --target main --title "v0.2.0" --notes-file FILE
+gh release create v0.2.0 --target DEFAULT --title "v0.2.0" --notes-file FILE
 ```
 
 A version that a publication cites also gets the tag `published/NAME` the same way. That tag cannot

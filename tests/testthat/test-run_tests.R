@@ -9,12 +9,13 @@ run_planted <- function(test_lines) {
   )
   writeLines(test_lines, file.path(tests, "test-planted.R"))
   script <- file.path(scripts, "run_tests.R")
+  # The env argument of system2() does not reach the child on Windows.
+  withr::local_envvar(STANDARDS_NO_NEEDS = "true")
   output <- suppressWarnings(system2(
     file.path(R.home("bin"), "Rscript"),
     c(shQuote(normalizePath(script)), shQuote(repo)),
     stdout = TRUE,
-    stderr = TRUE,
-    env = "STANDARDS_NO_NEEDS=true"
+    stderr = TRUE
   ))
   status <- attr(output, "status")
   list(status = if (is.null(status)) 0L else status, output = output)

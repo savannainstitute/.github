@@ -1,17 +1,27 @@
 """`standards try`: what a change to the check adds and removes."""
 
+import base64
 import os
 import subprocess
 import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
-from conftest import Repository
+from conftest import Repository, stand_in
 from test_mark import GitHub
 
 TESTS = Path(__file__).parent
 ROOT = TESTS.parent
 README = "# Planted\n\nA planted repository.\n"
+# A gh that is signed in, asked for that sign-in as git asks.
+GH = """import sys
+
+if sys.argv[1:] == ["auth", "git-credential", "get"]:
+    print("username=planted")
+    print("password=signed-in")
+"""
 # Stands for the commit the command was installed from.
 INSTALLED = "5" * 40
 MANIFEST = (
@@ -95,14 +105,16 @@ class Organization:
         content = {file: "x\n" for file in files}
         self.add(name, (content, "Start"), **listed)
 
-    def run(self, *arguments, folder=None):
+    def run(self, *arguments, folder=None, **variables):
         """Run standards try in the clone of the standards repository."""
         script = str(TESTS / "github_stand_in.py")
         state = str(self.github.path)
+        path = stand_in(self.root / "programs", "gh", GH)
+        env = {**os.environ, "PATH": path, "STANDARDS_DATA": str(self.data)}
         return subprocess.run(
             [sys.executable, script, state, INSTALLED, "try", *arguments],
             cwd=folder or self.standards.folder,
-            env={**os.environ, "STANDARDS_DATA": str(self.data)},
+            env=env | variables,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -218,6 +230,42 @@ def test_nothing_of_a_private_repository_goes_in_the_pull_request(
     state = organization.github.state
     assert set(state["calls"]) == {"GET"}
     assert state["pulls"] == state["statuses"] == []
+
+
+class Asking(BaseHTTPRequestHandler):
+    """A repository address that asks who calls, and then holds nothing."""
+
+    def do_GET(self):
+        """Keep what the call signed in with; ask for it where it did not."""
+        sent = self.headers.get("Authorization")
+        self.server.sent.append(sent)
+        self.send_response(404 if sent else 401)
+        self.send_header("WWW-Authenticate", 'Basic realm="planted"')
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def log_message(self, *_):
+        """Write nothing."""
+
+
+def test_a_private_repository_is_cloned_with_ghs_sign_in(organization):
+    organization.versions(stub(("old-",)), stub(("old-",)))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Asking)
+    server.sent = []
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    address = f"http://127.0.0.1:{server.server_port}/hidden-one.git"
+    organization.holds(
+        "hidden-one", "a.txt", visibility="private", clone_url=address
+    )
+    # This computer's own settings name a helper that would ask the person.
+    result = organization.run(
+        GIT_CONFIG_NOSYSTEM="1",
+        GIT_CONFIG_GLOBAL=os.devnull,
+        NO_PROXY="127.0.0.1",
+    )
+    server.shutdown()
+    signed = base64.b64encode(b"planted:signed-in").decode()
+    assert f"Basic {signed}" in server.sent, result.stdout
 
 
 def test_no_folder_of_this_computer_goes_in_the_pull_request(organization):

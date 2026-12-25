@@ -81,10 +81,14 @@ class Checkout:
         return raised(message)
 
 
-def git(folder, *args, **variables):
-    """Run git in a folder and return its output, or raise CannotRunError."""
+def git(folder, *args, settings=(), **variables):
+    """Run git in a folder and return its output, or raise CannotRunError.
+
+    Each of settings is a name=value that holds for this command alone.
+    """
+    given = [part for setting in settings for part in ("-c", setting)]
     result = subprocess.run(
-        ["git", "-C", str(folder), *args],
+        ["git", "-C", str(folder), *given, *args],
         stdin=subprocess.DEVNULL,
         capture_output=True,
         encoding="utf-8",

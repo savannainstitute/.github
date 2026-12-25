@@ -3,6 +3,7 @@
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -82,11 +83,12 @@ def stand_in(folder, name, code):
     if os.name == "nt":
         line = f'@"{sys.executable}" "{script}" %*\n'
         (folder / f"{name}.cmd").write_text(line, encoding="utf-8")
-    else:
-        program = folder / name
-        line = f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n'
-        program.write_text(line, encoding="utf-8")
-        program.chmod(0o755)
+    # git's own shell, on Windows too, runs this one and not a .cmd.
+    program = folder / name
+    python = Path(sys.executable).as_posix()
+    line = f'#!/bin/sh\nexec "{python}" "{script.as_posix()}" "$@"\n'
+    program.write_text(line, encoding="utf-8", newline="\n")
+    program.chmod(0o755)
     return f"{folder}{os.pathsep}{os.environ['PATH']}"
 
 

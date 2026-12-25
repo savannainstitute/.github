@@ -100,11 +100,15 @@ def cloned(listed, clone, origin):
     The clone's origin becomes a repository that holds its tags and no
     branch, under the same owner and name.
     """
+    gh = Path(machine.find("gh")).as_posix()
+    # gh's own helper signs in, as the listing did; the first empties the rest.
+    helpers = ("", f"!'{gh}' auth git-credential")
     checkout.git(
         clone.parent,
         *("clone", "--quiet", "--config", "core.longpaths=true"),
         listed["clone_url"],
         str(clone),
+        settings=[f"credential.helper={helper}" for helper in helpers],
     )
     if not checkout.git(clone, "for-each-ref", "refs/remotes"):
         return False

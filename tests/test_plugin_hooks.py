@@ -212,6 +212,19 @@ def test_a_push_that_names_another_remote_goes(hook, command):
     assert hook.state["calls"] == []
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git branch -u fork/work && git push",
+        "git branch --set-upstream-to=fork/work; git push",
+        "git push -u fork work && git push",
+    ],
+)
+def test_a_push_goes_after_the_line_sets_the_branchs_upstream(hook, command):
+    assert hook.refusal(command) is None
+    assert hook.state["calls"] == []
+
+
 def test_a_correction_to_a_forks_pull_request_goes(hook):
     """The branch follows the fork's address, as gh pr checkout sets it."""
     hook.repository.commit({"a.txt": "one\n"})

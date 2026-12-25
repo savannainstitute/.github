@@ -40,12 +40,16 @@ merge without one. It lets a push go when it is not certain where the push runs 
 - after a command sent to the background with `&`, or a Git Bash path such as `/tmp` that names no
   drive
 - to a remote other than `origin`, or from the branch of a fork's pull request
-- after a command in the same line that changes git's remotes or settings, or runs `gh`
-- with no remote named, after `git switch` or `git checkout` in the same line
+- after `gh` in the same line, or a git command that could change git's remotes or settings
+- with no remote named, after a git command in the same line that could change the branch or its
+  upstream, as `git switch`, `git branch`, `git pull` and an earlier `git push` can
 - in a command that names another repository, as `GIT_DIR` and `--git-dir` do
 - inside a script, an alias, a function, a quoted string, or a program that runs another
 - in a command it cannot read to its end
 - when GitHub does not answer
+
+It also refuses a few commands that push nothing: `git --help push`, `git push` written after a `;`
+in a string inside another string, and a PowerShell block kept in a variable that holds a push.
 
 It writes no file of its own into a project. The setup changes your own Claude Code settings in two
 places: it turns off the credit Claude Code adds to commits and pull requests, and it turns on this

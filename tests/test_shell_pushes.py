@@ -99,6 +99,9 @@ def test_powershell_leaves_out_an_uncertain_folder_too(command):
         ("git push>log.txt", None),
         ("git push --tags | tail -1", None),
         ("git switch -c work && git push -u origin work", "origin"),
+        ("git pull --rebase && git push origin work", "origin"),
+        ("git add -u && git commit -m a && git push", None),
+        ("git status && git diff && git log && git push", None),
         ("git --no-pager -c push.default=current push", None),
         ("GIT_SSH_COMMAND=ssh git push", None),
     ],
@@ -118,6 +121,14 @@ def test_the_remote_is_the_first_word_that_is_no_option(command, remote):
         "gh pr checkout 7 && git push",
         "git switch work && git push",
         "git checkout work; git push",
+        "git switch -c work --track fork/work; git push",
+        "git fetch --set-upstream fork work; git push",
+        "git pull --set-upstream fork work; git push",
+        "git -C . branch -u fork/work && git push",
+        "git --git-dir=.git branch -u fork/work && git push",
+        "git -c branch.a.b=c branch -u fork/work && git push",
+        "git another-name && git push origin work",
+        "timeout 9 git branch -u fork/work && git push",
         "git -c remote.pushDefault=fork push",
         "git --git-dir=other/.git push",
         "git --git-dir other/.git push",
@@ -192,6 +203,11 @@ def test_a_push_beside_quotes_and_comments_is_found(command):
     ],
 )
 def test_words_of_powershell_that_are_no_push_are_left_out(command):
+    assert found(command, powershell=True) == []
+
+
+def test_a_brace_of_powershell_hides_no_change_of_the_branch():
+    command = "if($x){git branch -u fork/work}; git push"
     assert found(command, powershell=True) == []
 
 

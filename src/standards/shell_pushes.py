@@ -4,13 +4,18 @@ pushes() gives the folder and the remote of each push it is certain of, and
 stops there. A push is left out where the folder it runs in is not certain:
 after pushd, popd, cd -, a folder held in a variable, a script that is
 sourced, a cd that may not run, a command sent to the background with &, or
-a Git Bash path from the top that names no drive. It is left out where the
-line runs gh or changes git's remotes or settings first, where it names no
-remote after git switch or git checkout, and where a variable or an option
-names another repository. A push inside a string, a script, an alias, a
-function or a program that runs another, such as timeout, is not seen. A
-line that cannot be read whole, such as one whose quote does not end, gives
-none.
+a Git Bash path from the top that names no drive. A push that names no
+remote is left out after every git command in the line but the ones in
+KEEPS_ALL, and one that names a remote after gh and every git command in
+neither KEEPS_ALL nor KEEPS_REMOTES. So is a push where a variable or an
+option names another repository. A push inside a string, a script, an
+alias, a function or a program that runs another, such as timeout, is not
+seen. A line that cannot be read whole, such as one whose quote does not
+end, gives none.
+
+These push nothing and are given as pushes: git --help push, the words git
+push after a separator in a string nested in another one's $( ) or ${ },
+and a push after a separator in a PowerShell block kept in a variable.
 """
 
 import os
@@ -31,6 +36,16 @@ OTHER_REPOSITORY = {
     *("--git-dir", "--work-tree", "--namespace", "--config-env"),
 }
 REMOTE_SETTINGS = ("remote.", "branch.", "url.")
+# git's own commands that leave the branch, its upstream and the remotes.
+KEEPS_ALL = {
+    *("add", "commit", "diff", "log", "merge", "mv", "reset", "restore"),
+    *("rev-parse", "rm", "show", "status", "tag"),
+}
+# These can change the branch or its upstream, and leave the remotes.
+KEEPS_REMOTES = {
+    *("branch", "checkout", "fetch", "pull", "push", "rebase", "stash"),
+    "switch",
+}
 # What follows git remote where it lists the remotes and changes none.
 SHOWS = ([], ["-v"])
 ASSIGNMENT = re.compile(r"\w+=")
@@ -200,9 +215,13 @@ class Line:
             self.same_remotes = False
         elif program == "git":
             self.git(arguments)
-        # PowerShell takes a name with no blank after the brace, as {cd a}.
-        elif MOVES & {word.lower().strip("{}") for word in words}:
-            self.folder = None
+        else:
+            # PowerShell takes a name right after the brace, as {cd a}.
+            named = {program_of(word.strip("{}")) for word in words}
+            if MOVES & named:
+                self.folder = None
+            if {"git", "gh"} & named:
+                self.same_remotes = False
 
     def change_folder(self, arguments, before, after):
         """Follow a cd that names one folder and is certain to run."""
@@ -230,26 +249,29 @@ class Line:
         folder, left = self.folder, iter(arguments)
         for word in left:
             if word.partition("=")[0] in OTHER_REPOSITORY:
+                self.same_remotes = False
                 return
             if word == "-C":
                 folder = self.moved(folder, next(left, ""))
             elif word == "-c":
                 if next(left, "").lower().startswith(REMOTE_SETTINGS):
+                    self.same_remotes = False
                     return
             elif not word.startswith("-"):
                 self.subcommand(word, list(left), folder)
                 return
 
     def subcommand(self, name, arguments, folder):
-        """Keep a push from this folder, or what the subcommand changes."""
-        if name == "config" or (name == "remote" and arguments not in SHOWS):
-            self.same_remotes = False
-        elif name in ("switch", "checkout"):
-            self.same_branch = False
-        elif name == "push" and folder and self.same_remotes:
+        """Keep a push from this folder, and what stays certain after it."""
+        if name == "push" and folder and self.same_remotes:
             certain, remote = named_remote(arguments)
             if certain and (remote or self.same_branch):
                 self.found.append((folder, remote))
+        if name in KEEPS_ALL or (name == "remote" and arguments in SHOWS):
+            return
+        self.same_branch = False
+        if name not in KEEPS_REMOTES:
+            self.same_remotes = False
 
 
 def named_remote(arguments):

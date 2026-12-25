@@ -87,6 +87,21 @@ def test_a_repositorys_markdownlint_settings_are_refused(start):
     assert "docs/.markdownlint.json" in outcome.note
 
 
+def test_a_line_the_formatter_cannot_wrap_is_a_finding_only_past_100(
+    start, capsys
+):
+    """E501 on two strings the formatter has no place to break."""
+    ninety = f'A = "{"a" * 84}"'
+    past = f'B = "{"b" * 95}"'
+    assert (len(ninety), len(past)) == (90, 101)
+    run = start({"a.py": f'"""A."""\n\n{ninety}\n{past}\n'})
+    assert lint_steps.python_format(run).state == "passed"
+    assert lint_steps.python_lint(run).state == "failed"
+    output = capsys.readouterr().out
+    assert "(101 > 100)" in output
+    assert output.count("E501") == 1, output
+
+
 def test_a_tracked_python_file_git_ignores_is_linted(start, capsys):
     """An unused import is ruff's F401."""
     files = {".gitignore": "a.py\n", "a.py": '"""A."""\n\nimport os\n'}

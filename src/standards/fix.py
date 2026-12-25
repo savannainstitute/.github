@@ -1,7 +1,8 @@
 """Let each formatter write to the person's own files.
 
 The files are the ones git tracks and the new ones it does not ignore, so a
-file is formatted before its first commit. ruff's own fixes are made too.
+file is formatted before its first commit. ruff's own fixes are made too, and
+the Python code blocks of Markdown are formatted.
 """
 
 import hashlib
@@ -30,13 +31,17 @@ def contents(folder, paths):
 
 def formatters(folder, data, env):
     """Yield (name, function) for each language the folder holds."""
-    python = files(folder, "*.py")
+    # The Python files ruff 0.17.0 finds by itself (ruff check --show-files).
+    python = files(folder, "*.py", "*.pyi", "*.ipynb")
+    markdown = files(folder, "*.md")
     if python:
         lint = tools.ruff("check", "--fix-only", "--force-exclude")
-        layout = tools.ruff("format", "--force-exclude")
         yield "ruff's fixes", lambda: tools.each(lint, python, folder, env)
-        yield "Python", lambda: tools.each(layout, python, folder, env)
-    markdown = files(folder, "*.md")
+    # ruff format reads the Python code blocks of Markdown; ruff check does not.
+    formatted = python + markdown
+    if formatted:
+        layout = tools.ruff("format", "--force-exclude")
+        yield "Python", lambda: tools.each(layout, formatted, folder, env)
     if markdown:
         rumdl = tools.rumdl("fmt", "--silent")
         yield "Markdown", lambda: tools.each(rumdl, markdown, folder, env)

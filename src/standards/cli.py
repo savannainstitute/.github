@@ -36,7 +36,8 @@ is not installed. The summary at the end says which step and what to do.
 STANDARDS_DATA names the folder the check keeps its checkouts, environments
 and tools in, instead of its place in your data folder."""
 FIX = """Format every Python, R, Markdown, JavaScript, TypeScript, CSS and
-HTML file, and make ruff's own fixes.
+HTML file, every Python notebook and the Python code in Markdown, and make
+ruff's own fixes.
 
 It writes to your files, new ones included, and commits nothing. Files git
 ignores are left alone. Look over the changes, then commit them."""

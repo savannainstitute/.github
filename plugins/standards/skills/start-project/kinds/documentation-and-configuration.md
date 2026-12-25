@@ -17,7 +17,7 @@ know about them goes in `docs`.
 
 - A file has one top heading, on its first line.
 - Lines are filled to 100 characters, and `standards fix` does it. A table and a block of code keep
-  their lines.
+  their lines, but a block of Python is formatted as a Python file is.
 - A block of code names its language after the opening backticks, or `text` when it has none.
 - A file or folder that is there is named in backticks, with its path from the top of the repository
   or from the document's own folder. The check looks for each, so describe one that is not there yet

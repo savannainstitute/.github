@@ -1,0 +1,92 @@
+# Python package
+
+Code that other people install with pip or uv and import, or run as a command. The examples use the
+name `plotmeans`: put the package's own import name, which is lowercase with no hyphen, in its
+place.
+
+## Layout
+
+- `pyproject.toml`: the name, the version, what the package needs and its command. It is the one
+  list of dependencies.
+- `src/plotmeans/`: the code, one file per topic.
+  - `src/plotmeans/__init__.py`: reads the version, and holds nothing else.
+  - `src/plotmeans/__main__.py`: the command, where the package has one. It reads the arguments and
+    calls the code, and its test is `tests/test___main__.py`.
+- `tests/`: one test file per code file, so `src/plotmeans/means.py` has `tests/test_means.py`.
+  Fixtures that more than one test file uses go in `tests/conftest.py`. No test changes the import
+  path, since the package is installed.
+- `CHANGELOG.md`: one entry per released version, newest first, for someone who installs the
+  package.
+
+Real sample files the tests read go in a data folder under `tests`, each named for where it came
+from.
+
+## `pyproject.toml`
+
+```toml
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "plotmeans"
+version = "0.1.0"
+description = "One sentence saying what the package does"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+plotmeans = "plotmeans.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+```
+
+- Leave `[project.scripts]` out when there is no command.
+- List a package under `dependencies` when the code imports it, and under `test` when only a test
+  does.
+
+## `src/plotmeans/__init__.py`
+
+```python
+"""The package: one module per topic; the version comes from the metadata."""
+
+from importlib.metadata import version
+
+__version__ = version("plotmeans")
+```
+
+## Code the check accepts
+
+- Lines are at most 79 characters, and `standards fix` formats them.
+- Each module, class and function has a docstring whose first line is a sentence that ends with a
+  period. In `tests` only the classes need one.
+- An `except` names the error it expects, and does something with it.
+- A `# noqa` or `# type: ignore` names its rule and gives a reason on the same line.
+
+## Run it
+
+```text
+uv venv --python 3.13
+uv pip install -e ".[test]"
+uv run --no-sync pytest
+```
+
+The check makes an environment of its own from `pyproject.toml` on Python 3.13, so a package that is
+missing there fails in the check and not here.
+
+## What the README adds
+
+How to install a released version, with the repository's name:
+
+```text
+pip install "plotmeans @ git+https://github.com/savannainstitute/REPOSITORY@v0.1.0"
+```
+
+A version is released once the pull request that sets it in `pyproject.toml` and `CHANGELOG.md` is
+merged. The skill `standards:send-change` has the steps.

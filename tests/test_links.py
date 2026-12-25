@@ -15,6 +15,10 @@ DOCUMENTS = (
     "docs/RULES.md",
     "docs/scientific-review.md",
     "src/standards/overrides/README.md",
+    *(
+        path.relative_to(ROOT).as_posix()
+        for path in sorted((ROOT / "plugins").rglob("*.md"))
+    ),
 )
 
 

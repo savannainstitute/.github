@@ -6,6 +6,8 @@ from standards.run import FAILED, Outcome, ended, not_needed
 DOCKERFILES = ("*Dockerfile*", "*Containerfile*")
 YAML = ("*.yaml", "*.yml", ".yamllint", "*/.yamllint")
 MARKDOWNLINT = (".markdownlint*", "*/.markdownlint*")
+# A file of either kind makes the Python lint and format steps run.
+PYTHON = ("*.py", "*.ipynb")
 
 
 def large_files(run):
@@ -72,18 +74,18 @@ def dockerfiles(run):
 
 
 def python_lint(run):
-    """Lint the Python files."""
-    if not run.has("*.py"):
-        return not_needed("no Python file is tracked")
+    """Lint the Python files and notebooks."""
+    if not run.has(*PYTHON):
+        return not_needed("no Python file or notebook is tracked")
     # Only tracked files are here yet, so a person's ignore list hides none.
     command = tools.ruff("check", "--no-respect-gitignore", ".")
     return ended(run.call(*command)[0])
 
 
 def python_format(run):
-    """Compare the Python files with their formatted form."""
-    if not run.has("*.py"):
-        return not_needed("no Python file is tracked")
+    """Compare the Python files and notebooks with their formatted form."""
+    if not run.has(*PYTHON):
+        return not_needed("no Python file or notebook is tracked")
     command = tools.ruff("format", "--check", "--no-respect-gitignore", ".")
     return ended(run.call(*command)[0], "Run: standards fix")
 

@@ -11,7 +11,7 @@ select = [
 pydocstyle = { convention = "pep257" }
 # A single capital letter such as X for a matrix is the usual name in statistics code.
 pep8-naming = { extend-ignore-names = ["[A-Z]"] }
-# The formatter wraps code at 79; a line it cannot wrap is a finding only past 100, the line length yamllint.yaml and markdownlint-cli2.jsonc hold.
+# The formatter wraps code at 79; a line it cannot wrap is a finding only past 100, the line length yamllint.yaml and rumdl.toml hold.
 pycodestyle = { max-line-length = 100 }
 
 [lint.per-file-ignores]

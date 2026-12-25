@@ -63,7 +63,7 @@ __version__ = version("plotmeans")
 
 ## Code the check accepts
 
-- Lines are at most 79 characters, and `standards fix` formats them.
+- `standards fix` wraps code at 79 characters. A line it cannot wrap is a finding only past 100.
 - Each module, class and function has a docstring whose first line is a sentence that ends with a
   period. In `tests` only the classes need one.
 - An `except` names the error it expects, and does something with it.

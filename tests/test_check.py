@@ -106,6 +106,66 @@ def test_a_formatting_miss_is_reported_and_gone_after_fix(
     assert states(again.stdout)[STEP[language]] == "passed", again.stdout
 
 
+def notebook(source):
+    """Return the text of a Python notebook whose one code cell holds source."""
+    cell = {
+        "cell_type": "code",
+        "execution_count": None,
+        "id": "only",
+        "metadata": {},
+        "outputs": [],
+        "source": source.splitlines(keepends=True),
+    }
+    document = {
+        "cells": [cell],
+        "metadata": {"language_info": {"name": "python"}},
+        "nbformat": 4,
+        "nbformat_minor": 5,
+    }
+    return json.dumps(document, indent=1) + "\n"
+
+
+# An unused import, which is ruff's F401 and it can fix, and a format miss.
+NOTEBOOK = {
+    "README.md": README,
+    "nb.ipynb": notebook("import os\n\nVALUE = [1,2]\n"),
+}
+
+
+def test_a_notebook_with_no_py_file_is_linted_and_format_checked(
+    repository, standards
+):
+    repository.commit(NOTEBOOK)
+    result = standards(repository, "check")
+    found = states(result.stdout)
+    assert found["Python lint"] == "failed", result.stdout
+    assert found["Python format"] == "failed", result.stdout
+    assert "F401" in result.stdout
+    assert result.returncode == 1
+
+
+def test_fix_formats_and_fixes_a_notebook(repository, standards):
+    repository.commit(NOTEBOOK)
+    fixed = standards(repository, "fix")
+    assert fixed.returncode == 0, fixed.stdout
+    written = (repository.folder / "nb.ipynb").read_text(encoding="utf-8")
+    source = "".join(json.loads(written)["cells"][0]["source"])
+    assert source == "VALUE = [1, 2]", fixed.stdout
+    repository.commit({})
+    checked = standards(repository, "check")
+    found = states(checked.stdout)
+    assert found["Python lint"] == "passed", checked.stdout
+    assert found["Python format"] == "passed", checked.stdout
+
+
+def test_fix_formats_a_stub(repository, standards):
+    repository.commit({"README.md": README, "src/a.pyi": "VALUE = [1,2]\n"})
+    fixed = standards(repository, "fix")
+    assert fixed.returncode == 0, fixed.stdout
+    written = (repository.folder / "src/a.pyi").read_text(encoding="utf-8")
+    assert written == "VALUE = [1, 2]\n", fixed.stdout
+
+
 def test_fix_formats_a_new_file_and_leaves_an_ignored_one(
     repository, standards
 ):

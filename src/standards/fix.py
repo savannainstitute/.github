@@ -30,7 +30,8 @@ def contents(folder, paths):
 
 def formatters(folder, data, env):
     """Yield (name, function) for each language the folder holds."""
-    python = files(folder, "*.py")
+    # The Python files ruff 0.17.0 finds by itself (ruff check --show-files).
+    python = files(folder, "*.py", "*.pyi", "*.ipynb")
     if python:
         lint = tools.ruff("check", "--fix-only", "--force-exclude")
         layout = tools.ruff("format", "--force-exclude")

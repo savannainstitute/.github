@@ -15,6 +15,12 @@ their versions are held by renv.
 - `data/README.md`: where each input comes from and how to fetch it.
 - `renv.lock`, `.Rprofile` and `renv/`: written by renv.
 
+The first commit holds the README, the license, `data/README.md` and the files renv writes, and
+none of `run.R`, `scripts/`, `R/` and `tests/`. Those come with the first step, in the first change:
+the check refuses a repository that holds R code and no test, and a tests folder with no test file
+in it. Until then the README names none of them, since the check also refuses a README that names a
+file the repository does not hold.
+
 Under `data`, the inputs go in a folder named `raw`, and no script changes one. What the scripts
 compute goes in a folder named `derived`, and figures in an output folder. Both can be made again,
 so add them to `.gitignore`, with the line `.Rapp.history`.

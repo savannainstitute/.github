@@ -17,6 +17,8 @@ and says in plain words what happened.
 - `standards send --pr-text FILE` checks the commit, pushes it, opens or updates the pull request
   and posts the mark named `standards` that lets it merge. `standards mark` marks a commit GitHub
   already has, such as an edit on its website or a pull request from a fork.
+- A correction to a fork's pull request is committed on the branch `gh pr checkout` made and pushed
+  to the fork with `git push`. Then `standards mark` marks the commit.
 - Where GitHub asks for the mark, a `git push` is refused and `standards send` is the way. Elsewhere
   Claude runs `standards check` before a push and fixes what the change in hand touches. Older
   findings there block nothing: they are named to the person and left.

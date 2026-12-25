@@ -32,6 +32,16 @@ account that can use Claude Code.
   - `standards:send-change` checks a change, opens its pull request, and merges it when the
     repository's owner says so.
 
+The refusal is a help, and the mark is what GitHub asks for: a push that gets past it still cannot
+merge without one. It lets a push go when it is not certain where the push runs or where it goes:
+
+- after `pushd`, `popd`, `cd -`, a folder held in a variable, or a `cd` that may not run
+- to a remote other than `origin`, or from the branch of a fork's pull request
+- after a command in the same line that changes git's remotes or settings, or runs `gh`
+- inside a script, an alias, a function, a quoted string, or a program that runs another
+- in a command it cannot read to its end
+- when GitHub does not answer
+
 It writes no file of its own into a project. The setup changes your own Claude Code settings in two
 places: it turns off the credit Claude Code adds to commits and pull requests, and it turns on this
 plugin's automatic update.

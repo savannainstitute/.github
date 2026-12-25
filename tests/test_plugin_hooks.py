@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from conftest import Repository
 
 TESTS = Path(__file__).parent
 NAME = "savannainstitute/planted"
@@ -156,6 +157,79 @@ def test_a_push_is_read_in_the_folder_it_runs_in(hook, tmp_path):
         f'cd "{above}"; git -C {name} push',
     ):
         assert hook.refusal(command, folder=tmp_path) is not None, command
+
+
+def test_a_folder_named_by_one_letter_is_no_drive(tmp_path):
+    hook = Hook(Repository(tmp_path / "r"), tmp_path / "github.json")
+    there = hook.repository.folder.as_posix()
+    for command in (
+        f'cd "{there}" && git push',
+        f'git -C "{there}" push',
+        "cd ./r/work/planted && git push",
+    ):
+        assert hook.refusal(command, folder=tmp_path) is not None, command
+
+
+@pytest.mark.parametrize(
+    ("command", "tool"),
+    [
+        ("(cd work/planted && git status); git push", "Bash"),
+        ("pushd work/planted && git status && popd && git push", "Bash"),
+        ("pushd work/planted; git status; popd; git push", "PowerShell"),
+        ("cd work/planted && git status && cd - && git push", "Bash"),
+        ('cd work/planted; cd "$BACK"; git push', "Bash"),
+        ("cd work/planted; cd $back; git push", "PowerShell"),
+    ],
+)
+def test_a_push_from_a_folder_left_again_goes(hook, tmp_path, command, tool):
+    """The session starts outside the repository the rule covers."""
+    assert hook.refusal(command, tool, tmp_path) is None
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git log --oneline  # then; git push later",
+        "cat <<'END-OF'\ngit push\nEND-OF\n",
+        "cat <<\\EOF\ngit push\nEOF\n",
+    ],
+)
+def test_a_comment_and_a_heredocs_body_are_no_push(hook, command):
+    assert hook.refusal(command) is None
+    assert hook.state["calls"] == []
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git push fork work",
+        "git push -u fork",
+        "git push https://example.org/ann/planted.git HEAD:work",
+    ],
+)
+def test_a_push_that_names_another_remote_goes(hook, command):
+    assert hook.refusal(command) is None
+    assert hook.state["calls"] == []
+
+
+def test_a_correction_to_a_forks_pull_request_goes(hook):
+    """The branch follows the fork's address, as gh pr checkout sets it."""
+    hook.repository.commit({"a.txt": "one\n"})
+    hook.repository.git("switch", "-q", "-c", "work")
+    assert hook.refusal("git push") is not None
+    fork = "https://example.org/ann/planted.git"
+    hook.repository.git("config", "branch.work.remote", fork)
+    assert hook.refusal("git push") is None
+
+
+@pytest.mark.parametrize(
+    "setting",
+    ["branch.main.pushRemote", "remote.pushDefault", "remote.origin.pushurl"],
+)
+def test_a_push_that_git_is_set_to_send_elsewhere_goes(hook, setting):
+    fork = "https://example.org/ann/planted.git"
+    hook.repository.git("config", setting, fork)
+    assert hook.refusal("git push") is None
 
 
 def test_a_git_bash_path_is_read_with_its_drive(hook, tmp_path):

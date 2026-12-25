@@ -1,41 +1,25 @@
 """What the plugin's hooks print, from what Claude Code gives them.
 
 session_start() says when the person's own Claude Code settings leave its
-credit on. before_push() refuses a git push where GitHub's rules ask for the
-check's mark, and lets every other command go: one that pushes nothing, one it
-cannot read, and one whose repository's rules it cannot ask for. A push in a
-script, an alias or another program is not seen. The mark is the gate.
+credit on. before_push() refuses a git push that is certain to go to a
+repository whose rules on GitHub ask for the check's mark. It lets every
+other command go: a push to another remote or from the branch of a fork's
+pull request, one of a repository whose rules it cannot ask for, and one
+shell_pushes does not find. The mark is the gate, and the hook is a help.
 """
 
 import json
 import os
-import re
-import shlex
 from pathlib import Path
 from urllib.parse import quote
 
 from standards import checkout, github, mark
 from standards.machine import CannotRunError
+from standards.shell_pushes import pushes
 
 # The values Claude Code's settings page gives to turn each credit off.
 CREDIT_OFF = {"commit": "", "pr": "", "sessionUrl": False}
 SKILL = "standards:set-up"
-# The body of a Bash heredoc or a PowerShell here-string is no command.
-HEREDOC = re.compile(
-    r"<<-?\s*(['\"]?)(\w+)\1(?P<rest>[^\n]*)\n(.*?\n)?\s*\2(?=\W|$)", re.S
-)
-HERE_STRING = re.compile(r"@(['\"])[ \t]*\n.*?\n\1@", re.S)
-SEPARATORS = ";&|()\n"
-ASSIGNMENT = re.compile(r"\w+=")
-# What can stand ahead of a command's name in either shell.
-LEADING = {
-    *("{", "!", "if", "elif", "then", "else", "while", "until", "do"),
-    *("time", "env", "exec", "command"),
-}
-CHANGE_FOLDER = {"cd", "pushd", "set-location", "sl"}
-# git's own usage line gives these with a value in the next word.
-WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
-GIT_BASH_DRIVE = re.compile(r"/([A-Za-z])(?=/|$)")
 
 
 def settings_path():
@@ -70,67 +54,32 @@ def session_start():
     return 0
 
 
-def words(command, powershell):
-    """Return a shell command's words, each separator run a word of its own.
+def pushed_to(folder, remote):
+    """Return the owner/name a push certainly goes to, or None.
 
-    Raises ValueError for a quote that never closes.
+    remote is the one the command names, or None where it names none.
     """
-    escape = "`" if powershell else "\\"
-    text = HERE_STRING.sub("''", command) if powershell else command
-    text = HEREDOC.sub(r"\g<rest>\n", text).replace(f"{escape}\n", " ")
-    lexer = shlex.shlex(text, posix=True, punctuation_chars=SEPARATORS)
-    lexer.whitespace = " \t\r"
-    lexer.whitespace_split = True
-    lexer.commenters = ""
-    lexer.escape = escape
-    return list(lexer)
+    if remote not in (None, "origin"):
+        return None
+    branch = checkout.git(folder, "branch", "--show-current").strip()
+    if mark.is_from_a_fork(folder, branch):
+        return None
 
+    def setting(name):
+        """Return the repository's setting of this name, or an empty text."""
+        return checkout.git(
+            folder, "config", "--default", "", "--get", name
+        ).strip()
 
-def commands(found):
-    """Yield the words of each simple command among a shell command's words."""
-    current = []
-    for word in [*found, ";"]:
-        if word and set(word) <= set(SEPARATORS):
-            if current:
-                yield current
-            current = []
-        elif current or not (word in LEADING or ASSIGNMENT.match(word)):
-            current.append(word)
-
-
-def moved(folder, path):
-    """Return the folder a path in a shell command leads to."""
-    path = os.path.expandvars(os.path.expanduser(path))
-    if os.name == "nt":
-        path = GIT_BASH_DRIVE.sub(r"\1:", path, count=1)
-    return folder / path
-
-
-def git_call(arguments, folder):
-    """Return (git's subcommand, the folder it runs in) of git's arguments."""
-    left = iter(arguments)
-    for word in left:
-        if not word.startswith("-"):
-            return word, folder
-        if word in WITH_VALUE:
-            value = next(left, "")
-            folder = moved(folder, value) if word == "-C" else folder
-    return None, folder
-
-
-def pushed_folders(command, powershell, folder):
-    """Return the folder of each git push in a shell command."""
-    found = []
-    for name, *arguments in commands(words(command, powershell)):
-        program = re.split(r"[/\\]", name)[-1].lower().removesuffix(".exe")
-        if program in CHANGE_FOLDER:
-            named = [word for word in arguments if not word.startswith("-")]
-            folder = moved(folder, named[0] if named else "~")
-        elif program == "git":
-            subcommand, there = git_call(arguments, folder)
-            if subcommand == "push":
-                found.append(there)
-    return found
+    # git reads these two ahead of origin for a push that names no remote.
+    others = (f"branch.{branch}.pushRemote", "remote.pushDefault")
+    if remote is None and {setting(name) for name in others} - {"", "origin"}:
+        return None
+    name = checkout.remote(folder)[0]
+    pushed = setting("remote.origin.pushurl")
+    if pushed and checkout.repository_name(pushed) != name:
+        return None
+    return name
 
 
 def asks_for_the_mark(gh, name):
@@ -149,8 +98,8 @@ def refused_repository(call, gh):
     """Return the repository a push in this tool call is refused for."""
     powershell = call["tool_name"] == "PowerShell"
     command = call["tool_input"]["command"]
-    for folder in pushed_folders(command, powershell, Path(call["cwd"])):
-        name = checkout.remote(folder)[0]
+    for folder, remote in pushes(command, powershell, call["cwd"]):
+        name = pushed_to(folder, remote)
         if name and asks_for_the_mark(gh, name):
             return name
     return None

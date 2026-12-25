@@ -63,7 +63,12 @@ def test_a_release_rig_cannot_ask_for_is_named_and_none_is_guessed(
     answer = {"causes": [], "error": "Cannot download JSON"}
     code = f"print({json.dumps(json.dumps(answer))})\nraise SystemExit(1)\n"
     repository.commit(
-        {"README.md": "# Planted\n\nPlanted.\n", "a.R": "values <- c(1, 2)\n"}
+        {
+            "README.md": "# Planted\n\nPlanted.\n",
+            "a.R": "values <- c(1, 2)\n",
+            "tests/testthat/test-a.R": 'test_that("two ones are two", {\n'
+            "  expect_identical(1 + 1, 2)\n})\n",
+        }
     )
     path = stand_in(tmp_path / "programs", "rig", code)
     result = standards(repository, "check", PATH=path)

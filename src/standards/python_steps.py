@@ -175,9 +175,11 @@ def tests(run):
         return ended(code)
     report = run.report("python.xml")
     run.reports.append(report)
-    code, _ = run.call(*coverage, "report", "--skip-empty", env=env)
-    if code:
+    code, output = run.call(*coverage, "report", "--skip-empty", env=env)
+    if "No data to report" in output:
         return ended(
             code, "The tests passed and ran none of the repository's code"
         )
+    if code:
+        return ended(code, "Coverage could not report; see its message")
     return ended(run.call(*coverage, "xml", "-q", "-o", report, env=env)[0])

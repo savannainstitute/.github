@@ -7,6 +7,7 @@ import subprocess
 from standards import machine
 from standards.machine import CannotRunError
 
+# The id winget lists, and the page CONTRIBUTING.md links.
 INSTALL = (
     "winget install --id GitHub.cli"
     if machine.WINDOWS

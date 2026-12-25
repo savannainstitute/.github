@@ -11,10 +11,13 @@ from standards import check, checkout, github
 from standards.machine import CannotRunError
 from standards.run import FAILED, PASSED
 
+# The status the organization's ruleset named standards requires.
 CONTEXT = "standards"
+# Two of the states GitHub's REST page on commit statuses lists.
 STATES = {PASSED: "success", FAILED: "failure"}
 # The most GitHub's REST page allows for a list.
 PAGE = 100
+# The line CONTRIBUTING.md gives for starting a change.
 NEW_BRANCH = "Run: git switch -c a-short-name"
 
 

@@ -11,6 +11,7 @@ from standards import checkout, machine
 from standards.machine import CannotRunError
 from standards.python_steps import PYTHON
 
+# The repository the install command in CONTRIBUTING.md names.
 STANDARDS = "savannainstitute/.github"
 
 

@@ -91,10 +91,10 @@ Then run a line below only for what is missing:
 - `rig add rtools`, on Windows, when `rig system rtools list` lists no version, or when the check
   says that no compiler was found. Rtools builds packages that come as source.
 
-Before each of these on Windows, tell the person that a permission window will open, perhaps behind
-the others. When nobody answers it, the line ends after about two minutes with
-`Error: The operation was canceled by the user.` Ask the person to look for the window, and run the
-line again once they are at the computer.
+Before each of these on Windows, tell the person that a permission window may open, perhaps behind
+the others. A window that nobody answers ends the line: one run of `rig add rtools` ended after two
+minutes with `Error: The operation was canceled by the user.` Ask the person to look for the window,
+and run the line again once they are at the computer.
 
 Where rig asks for the computer's password, have the person run the line in a terminal of their own.
 

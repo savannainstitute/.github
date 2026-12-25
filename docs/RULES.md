@@ -25,7 +25,9 @@ targets. See [coverage policy configuration](../overrides/README.md#coverage-tar
 Scientific validation is a review responsibility described in CONTRIBUTING. Automated tests and
 coverage cannot establish that a method, reference result, or scientific interpretation is correct.
 
-A warning does not require a change to an external interface or scientific meaning.
+American English applies to project-authored prose. Preserve external identifiers, data values,
+quotations, and reference titles. A warning does not require a change to an external interface or
+scientific meaning.
 
 ## Feedback
 

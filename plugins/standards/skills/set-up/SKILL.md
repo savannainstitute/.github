@@ -72,20 +72,31 @@ setup". Then begin again at step 1, which finds what is done.
 
 ## 4. R, for the R kinds
 
-R comes from rig, after rig is found:
+R comes from rig, after rig is found. Look first at what is there. These lines install nothing, and
+the last is for Windows alone:
 
 ```text
-rig add release
-rig add rtools
+rig list
+rig resolve release
+rig system rtools list
 ```
 
-- The first installs the current R. The check runs a repository with R files and no `renv.lock` on
-  it.
-- The second is for Windows alone, and builds packages that come as source.
-- For a repository with a `renv.lock`, also install the version written near the top of that file,
-  such as `rig add 4.6.1`. Do not change the lock file to fit the R that is there.
-- Where rig asks for the computer's password, have the person run the line in a terminal of their
-  own.
+Then run a line below only for what is missing:
+
+- `rig add release`, when the version `rig resolve release` prints first is not in `rig list`. It
+  installs the current R, which the check runs a repository with R files and no `renv.lock` on.
+- `rig add 4.6.1`, for a repository with a `renv.lock`, when the version written near the top of
+  that file is not in `rig list`. Put that version in the line. Do not change the lock file to fit
+  the R that is there.
+- `rig add rtools`, on Windows, when `rig system rtools list` lists no version, or when the check
+  says that no compiler was found. Rtools builds packages that come as source.
+
+Before each of these on Windows, tell the person that a permission window will open, perhaps behind
+the others. When nobody answers it, the line ends after about two minutes with
+`Error: The operation was canceled by the user.` Ask the person to look for the window, and run the
+line again once they are at the computer.
+
+Where rig asks for the computer's password, have the person run the line in a terminal of their own.
 
 ## 5. The command, git and GitHub
 

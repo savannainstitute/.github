@@ -67,7 +67,11 @@ def needs_follow_the_code(folder):
             f"pyproject.toml does not parse: {error}"
         ) from error
     project = declared.get("project")
-    return project is None or "dependencies" in project.get("dynamic", ())
+    if project is None:
+        return True
+    if not isinstance(project, dict):
+        raise StepFailedError("In pyproject.toml, project is not a table.")
+    return "dependencies" in project.get("dynamic", ())
 
 
 def key(run, kind):
@@ -128,11 +132,15 @@ def make_or_renew(run, home, kind, make, uv, python, start=()):
     listed = subprocess.run(
         [uv, "pip", "freeze", "--quiet", "--python", str(python)],
         env=run.env,
-        stdout=subprocess.PIPE,
+        capture_output=True,
         encoding="utf-8",
         check=False,
-    ).stdout
-    own = installed_from(run.checkout.folder, listed)
+    )
+    if listed.returncode:
+        raise CannotRunError(
+            f"uv could not list what {home} holds: {listed.stderr.strip()}"
+        )
+    own = installed_from(run.checkout.folder, listed.stdout)
     if own:
         again = ("--reinstall", "--no-deps", *own)
         install(run, uv, python, *again, start=start)

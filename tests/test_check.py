@@ -207,6 +207,7 @@ def test_a_missing_r_fails_the_run_and_names_its_install(
     ("path", "text", "step"),
     [
         ("pyproject.toml", '[project\nname = "a"\n', "Python environment"),
+        ("pyproject.toml", 'project = "a"\n', "Python environment"),
         ("renv.lock", '{"R": {"Version": "4.6', "R and its packages"),
         ("renv.lock", '{"Packages": {}}\n', "R and its packages"),
     ],

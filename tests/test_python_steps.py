@@ -1,8 +1,11 @@
 """The Python tests run in an environment made from what declares it."""
 
+from pathlib import Path
+
 import pytest
 
 from standards import checkout, python_steps
+from standards.machine import CannotRunError
 from standards.run import Run
 
 PROJECT = (
@@ -120,6 +123,14 @@ def test_a_project_is_tested_and_its_coverage_reported(start, capsys):
     text = run.reports[0].read_text(encoding="utf-8")
     assert 'lines-valid="4" lines-covered="3"' in text, text
     assert "1 passed" in capsys.readouterr().out
+
+
+def test_a_kept_environment_that_cannot_be_read_is_named(start):
+    run = start(PACKAGE)
+    assert python_steps.environment(run).state == "passed"
+    Path(run.python.path).unlink()
+    with pytest.raises(CannotRunError, match="uv could not list"):
+        python_steps.environment(start())
 
 
 def test_what_came_from_the_checkout_is_told_apart(tmp_path):

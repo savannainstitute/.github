@@ -2,7 +2,6 @@
 # the rule sets are their union plus the codes the rule list in rules.py assigns to ruff.
 line-length = 79
 target-version = "py313"
-extend-exclude = ["*.ipynb"]
 
 [lint]
 select = [
@@ -12,6 +11,8 @@ select = [
 pydocstyle = { convention = "pep257" }
 # A single capital letter such as X for a matrix is the usual name in statistics code.
 pep8-naming = { extend-ignore-names = ["[A-Z]"] }
+# The formatter wraps code at 79, and a line it cannot wrap is a finding only past 100.
+pycodestyle = { max-line-length = 100 }
 
 [lint.per-file-ignores]
 "__init__.py" = ["D104"]

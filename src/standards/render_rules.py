@@ -40,12 +40,9 @@ INTRO = [
     "CONTRIBUTING. Automated tests and coverage cannot establish that a "
     "method, reference result, or scientific interpretation is correct.",
     "American English applies to project-authored prose. Preserve external "
-    "identifiers, data values, quotations, and reference titles. The current "
-    "spelling check excludes inline backtick literals and Markdown block "
-    "quotations. Other false positives remain possible; findings are "
-    "advisory. Report incorrect findings rather than changing "
-    "required literals. A warning does not require a change to an external "
-    "interface or scientific meaning.",
+    "identifiers, data values, quotations, and reference titles. A warning "
+    "does not require a change to an external interface or scientific "
+    "meaning.",
 ]
 
 

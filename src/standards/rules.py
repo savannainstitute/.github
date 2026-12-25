@@ -25,81 +25,11 @@ class Rule:
 
 TREE = "every tracked file"
 CODE = "code files"
-PROSE = "comments, docstrings and Markdown"
 PATHS = "file paths"
 DIFF = "the pull request's changes"
 TEXT = "commit messages and the pull request text"
 
 RULES = (
-    Rule(
-        "contrast",
-        False,
-        PROSE + ", " + TEXT,
-        'State requirements directly. Rhetorical contrast constructions '
-        'are flagged for review.',
-        'Remove the unnecessary comparison.',
-        (
-            "not X, but Y",
-            "isn't X, it's Y",
-            "it's X, never Y",
-            "this is X, not Y",
-        ),
-    ),
-    Rule(
-        "narration",
-        False,
-        "comments, " + TEXT,
-        'Comments describe constraints and behavior. Conversational '
-        'instructions and accounts of the editing process are flagged.',
-        'Replace editing commentary with the relevant technical '
-        'information, or remove it.',
-        (
-            "now we handle",
-            "updated to fix",
-            "as requested",
-            "changed this to",
-            "per your feedback",
-        ),
-    ),
-    Rule(
-        "banner",
-        False,
-        CODE,
-        'Comment blocks of three or more consecutive lines and decorative '
-        'divider lines are flagged. Configuration files, roxygen comments, '
-        'and block comments in languages using slash-style comments are '
-        'exempt.',
-        'Use concise comments; place longer explanations in docstrings or '
-        'documentation.',
-    ),
-    Rule(
-        "docstring-history",
-        False,
-        "comments and docstrings",
-        'Dates and change-history language in comments and docstrings are '
-        'flagged.',
-        'Describe current purpose and behavior. Preserve change history in '
-        'commits and pull requests.',
-        ("2023-04-01", "originally", "historically", "because the previous"),
-    ),
-    Rule(
-        "decision-attribution",
-        True,
-        "comments, docstrings, Markdown, configuration files, " + TEXT,
-        'Project files describe requirements and decisions without '
-        'attributing them to a person or date. Person-and-date '
-        'annotations, approval credits, and statements of personal '
-        'requests are rejected.',
-        'Retain the technical decision; record its authorship and timing '
-        'in the pull request or commit history.',
-        (
-            "(Name, 2026-10-12)",
-            "approved by Name",
-            "decided on 2026-10-12",
-            "Name asked that",
-            "per Name's request",
-        ),
-    ),
     Rule(
         "chat-residue",
         True,
@@ -115,64 +45,6 @@ RULES = (
             "TODO: implement",
             'stop("not implemented")',
         ),
-    ),
-    Rule(
-        "typography",
-        False,
-        TREE,
-        "No em dashes or emoji anywhere; no bold in Markdown; "
-        "none of the words below written in capitals for emphasis in a "
-        "comment or Markdown. A capitalized identifier or acronym is fine, "
-        "and a LICENSE.md is not read for capitals.",
-        "Use a comma, a period or a plain word.",
-        (
-            "NOT",
-            "NEVER",
-            "ALWAYS",
-            "MUST",
-            "SHOULD",
-            "DO",
-            "DONT",
-            "IMPORTANT",
-            "CRITICAL",
-            "WARNING",
-            "NOTE",
-            "REQUIRED",
-            "ONLY",
-            "ALL",
-            "ANY",
-            "EVERY",
-        ),
-    ),
-    Rule(
-        "sales-vocabulary",
-        False,
-        PROSE + ", " + TEXT,
-        "No sales vocabulary.",
-        "Say what the code does.",
-        ("robust", "comprehensive", "seamless", "production-ready"),
-    ),
-    Rule(
-        "british-spelling",
-        False,
-        PROSE + ", " + TEXT,
-        'Project prose uses American English. The check excludes code '
-        'identifiers and library argument names. Inline backtick literals '
-        'and Markdown block quotations are excluded from spelling checks.',
-        'Replace flagged spellings with their American English equivalents.',
-        ("colour", "behaviour", "analyse", "centre", "labelled", "grey"),
-    ),
-    Rule(
-        "scratch-file",
-        True,
-        PATHS,
-        'Scratch files and temporary planning records must not be '
-        'committed. The check identifies Markdown and text filenames '
-        'associated with plans, summaries, time logs, sessions, or notes, '
-        'and files named scratch or scratchpad.',
-        'Keep temporary records outside the repository. Place lasting '
-        'documentation under docs/ with a descriptive filename.',
-        ("notes.md", "PLAN.md", "time_log.md", "scratchpad.py"),
     ),
     Rule(
         "copy-suffix",
@@ -219,8 +91,7 @@ RULES = (
         True,
         "Jupyter notebooks",
         'Committed Jupyter notebooks must have empty cell outputs.',
-        'Clear outputs before committing; the configured pre-commit hook '
-        'performs this step.',
+        'Clear the outputs before committing.',
     ),
     Rule(
         "silent-default",
@@ -252,7 +123,7 @@ RULES = (
         CODE,
         "A silenced lint, type or test check names the rule it silences and "
         "the reason, on the same line. The pytest marker needs(\"reason\") "
-        "is the way to mark a test the hosted check cannot run.",
+        "is the way to mark a test the check cannot run.",
         "Fix the finding, or write the rule code and the reason after the "
         "marker.",
         (
@@ -368,56 +239,14 @@ RULES = (
         "entry.",
     ),
     Rule(
-        "standards-copy",
-        True,
-        "the files copied from the .github repository",
-        'The caller workflow and local hooks must reference the same full '
-        'commit SHA. Shared coding-agent files must match that release. '
-        'The hosted check verifies the executing workflow revision. '
-        'Repository-specific text below the '
-        'marker in AGENTS.md and CLAUDE.md is excluded from comparison. '
-        'This comparison runs on pull requests; local hooks use their '
-        'pinned version.',
-        'Use standards-adopt with the selected release commit to update '
-        'the workflow, local hooks, and agent files together.',
-    ),
-    Rule(
-        "stray-markdown",
-        True,
-        DIFF,
-        'New Markdown files outside docs/ must be listed under a Docs '
-        'added heading in the pull request description. README.md files '
-        'and root AGENTS.md, CLAUDE.md, CHANGELOG.md, NEWS.md, LICENSE.md, '
-        'and HOSTING.md are exempt.',
-        'Place the document under docs/ or list its filename and purpose '
-        'under that heading.',
-    ),
-    Rule(
-        "dependency-added",
-        True,
-        DIFF,
-        'Dependencies added to pyproject.toml, requirements files, '
-        'environment.yml, DESCRIPTION, or package.json must be identified '
-        'on a Dependencies: line in the pull request description.',
-        'List each added package and its purpose.',
-    ),
-    Rule(
         "test-removed",
         True,
         DIFF,
-        'Removed test functions must be identified under a Tests removed '
-        'or skipped heading in the pull request description.',
-        'List each removed test and the reason, or retain the test.',
-    ),
-    Rule(
-        "fix-without-test",
-        True,
-        DIFF,
-        'Changes to source under src/, R/, or packages/ must include at '
-        'least one added line under tests/ or a No test because line in '
-        'the pull request description.',
-        'Add a regression test that fails without the change, or explain '
-        'why a test change is unnecessary.',
+        'A change that removes a test function must say why in a commit '
+        'message of the change, on a line that begins `Tests removed or '
+        'skipped:`. A later commit of the same change may carry the line.',
+        'Write the removed tests and the reason after those words, on the '
+        'same line, or retain the test.',
     ),
     Rule(
         "attribution",
@@ -427,8 +256,8 @@ RULES = (
         'coding-tool attribution, including model-vendor co-author '
         'trailers, generated-with statements, and vendor noreply '
         'addresses.',
-        'Remove the attribution and use the repository settings that '
-        'disable automatic tool credits.',
+        'Remove the attribution and turn off the coding tool\'s automatic '
+        'credit in your own settings.',
         (
             "Co-authored-by: Claude <noreply@anthropic.com>",
             "Generated with [Claude Code]",

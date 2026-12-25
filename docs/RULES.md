@@ -26,10 +26,8 @@ Scientific validation is a review responsibility described in CONTRIBUTING. Auto
 coverage cannot establish that a method, reference result, or scientific interpretation is correct.
 
 American English applies to project-authored prose. Preserve external identifiers, data values,
-quotations, and reference titles. The current spelling check excludes inline backtick literals and
-Markdown block quotations. Other false positives remain possible; findings are advisory. Report
-incorrect findings rather than changing required literals. A warning does not require a change to an
-external interface or scientific meaning.
+quotations, and reference titles. A warning does not require a change to an external interface or
+scientific meaning.
 
 ## Feedback
 
@@ -38,24 +36,6 @@ Report a wrong finding or a rule that blocks valid work as an
 and the practical effect. This repository is public: keep private examples out of the issue.
 
 ## Blocking requirements
-
-### decision-attribution
-
-Scope: comments, docstrings, Markdown, configuration files, commit messages and the pull request
-text.
-
-Project files describe requirements and decisions without attributing them to a person or date.
-Person-and-date annotations, approval credits, and statements of personal requests are rejected.
-Retain the technical decision; record its authorship and timing in the pull request or commit
-history.
-
-```text
-(Name, 2026-10-12)
-approved by Name
-decided on 2026-10-12
-Name asked that
-per Name's request
-```
 
 ### chat-residue
 
@@ -71,22 +51,6 @@ rest of the code unchanged
 ... existing code
 TODO: implement
 stop("not implemented")
-```
-
-### scratch-file
-
-Scope: file paths.
-
-Scratch files and temporary planning records must not be committed. The check identifies Markdown
-and text filenames associated with plans, summaries, time logs, sessions, or notes, and files named
-scratch or scratchpad. Keep temporary records outside the repository. Place lasting documentation
-under docs/ with a descriptive filename.
-
-```text
-notes.md
-PLAN.md
-time_log.md
-scratchpad.py
 ```
 
 ### copy-suffix
@@ -131,8 +95,7 @@ build/
 
 Scope: Jupyter notebooks.
 
-Committed Jupyter notebooks must have empty cell outputs. Clear outputs before committing; the
-configured pre-commit hook performs this step.
+Committed Jupyter notebooks must have empty cell outputs. Clear the outputs before committing.
 
 ### machine-path
 
@@ -153,8 +116,8 @@ C:\Users\
 Scope: code files.
 
 A silenced lint, type or test check names the rule it silences and the reason, on the same line. The
-pytest marker needs("reason") is the way to mark a test the hosted check cannot run. Fix the
-finding, or write the rule code and the reason after the marker.
+pytest marker needs("reason") is the way to mark a test the check cannot run. Fix the finding, or
+write the rule code and the reason after the marker.
 
 ```text
 # noqa
@@ -208,47 +171,13 @@ says it is a public fixture and the repo's entry under overrides/ in the .github
 where it is published. Read the value from the environment or a file outside the repo. For a public
 test fixture, add the comment and the cited allowlist entry.
 
-### standards-copy
-
-Scope: the files copied from the .github repository.
-
-The caller workflow and local hooks must reference the same full commit SHA. Shared coding-agent
-files must match that release. The hosted check verifies the executing workflow revision.
-Repository-specific text below the marker in AGENTS.md and CLAUDE.md is excluded from comparison.
-This comparison runs on pull requests; local hooks use their pinned version. Use standards-adopt
-with the selected release commit to update the workflow, local hooks, and agent files together.
-
-### stray-markdown
-
-Scope: the pull request's changes.
-
-New Markdown files outside docs/ must be listed under a Docs added heading in the pull request
-description. README.md files and root AGENTS.md, CLAUDE.md, CHANGELOG.md, NEWS.md, LICENSE.md, and
-HOSTING.md are exempt. Place the document under docs/ or list its filename and purpose under that
-heading.
-
-### dependency-added
-
-Scope: the pull request's changes.
-
-Dependencies added to pyproject.toml, requirements files, environment.yml, DESCRIPTION, or
-package.json must be identified on a Dependencies: line in the pull request description. List each
-added package and its purpose.
-
 ### test-removed
 
 Scope: the pull request's changes.
 
-Removed test functions must be identified under a Tests removed or skipped heading in the pull
-request description. List each removed test and the reason, or retain the test.
-
-### fix-without-test
-
-Scope: the pull request's changes.
-
-Changes to source under src/, R/, or packages/ must include at least one added line under tests/ or
-a No test because line in the pull request description. Add a regression test that fails without the
-change, or explain why a test change is unnecessary.
+A change that removes a test function must say why in a commit message of the change, on a line that
+begins `Tests removed or skipped:`. A later commit of the same change may carry the line. Write the
+removed tests and the reason after those words, on the same line, or retain the test.
 
 ### attribution
 
@@ -256,7 +185,7 @@ Scope: commit messages and the pull request text.
 
 Commit messages and pull request descriptions must omit coding-tool attribution, including
 model-vendor co-author trailers, generated-with statements, and vendor noreply addresses. Remove the
-attribution and use the repository settings that disable automatic tool credits.
+attribution and turn off the coding tool's automatic credit in your own settings.
 
 ```text
 Co-authored-by: Claude <noreply@anthropic.com>
@@ -290,115 +219,6 @@ pattern to .gitattributes with git lfs track, and commit the file again. A large
 collection belongs in object storage, named in data/README.md.
 
 ## Advisory findings
-
-### contrast
-
-Scope: comments, docstrings and Markdown, commit messages and the pull request text.
-
-State requirements directly. Rhetorical contrast constructions are flagged for review. Remove the
-unnecessary comparison.
-
-```text
-not X, but Y
-isn't X, it's Y
-it's X, never Y
-this is X, not Y
-```
-
-### narration
-
-Scope: comments, commit messages and the pull request text.
-
-Comments describe constraints and behavior. Conversational instructions and accounts of the editing
-process are flagged. Replace editing commentary with the relevant technical information, or remove
-it.
-
-```text
-now we handle
-updated to fix
-as requested
-changed this to
-per your feedback
-```
-
-### banner
-
-Scope: code files.
-
-Comment blocks of three or more consecutive lines and decorative divider lines are flagged.
-Configuration files, roxygen comments, and block comments in languages using slash-style comments
-are exempt. Use concise comments; place longer explanations in docstrings or documentation.
-
-### docstring-history
-
-Scope: comments and docstrings.
-
-Dates and change-history language in comments and docstrings are flagged. Describe current purpose
-and behavior. Preserve change history in commits and pull requests.
-
-```text
-2023-04-01
-originally
-historically
-because the previous
-```
-
-### typography
-
-Scope: every tracked file.
-
-No em dashes or emoji anywhere; no bold in Markdown; none of the words below written in capitals for
-emphasis in a comment or Markdown. A capitalized identifier or acronym is fine, and a LICENSE.md is
-not read for capitals. Use a comma, a period or a plain word.
-
-```text
-NOT
-NEVER
-ALWAYS
-MUST
-SHOULD
-DO
-DONT
-IMPORTANT
-CRITICAL
-WARNING
-NOTE
-REQUIRED
-ONLY
-ALL
-ANY
-EVERY
-```
-
-### sales-vocabulary
-
-Scope: comments, docstrings and Markdown, commit messages and the pull request text.
-
-No sales vocabulary. Say what the code does.
-
-```text
-robust
-comprehensive
-seamless
-production-ready
-```
-
-### british-spelling
-
-Scope: comments, docstrings and Markdown, commit messages and the pull request text.
-
-Project prose uses American English. The check excludes code identifiers and library argument names.
-Inline backtick literals and Markdown block quotations are excluded from spelling checks. Replace
-flagged spellings with their American English equivalents.
-
-```text
-colour
-behaviour
-analyse
-centre
-labelled
-grey
-```
 
 ### silent-default
 

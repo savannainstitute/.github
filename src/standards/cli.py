@@ -2,7 +2,8 @@
 
 Run it inside a repository. `standards check` says whether a commit meets the
 Savanna Institute's standards, `standards fix` formats the files, and
-`standards send` checks a change, pushes it and marks it on GitHub.
+`standards send` checks a change, pushes it and marks it on GitHub. In the
+standards repository, `standards try` shows what a change to the check does.
 """
 
 import argparse
@@ -16,6 +17,7 @@ from standards import (
     hand_over,
     mark,
     render_rules,
+    trial,
     update,
 )
 from standards.machine import CannotRunError
@@ -63,8 +65,20 @@ change's tests on your computer, so read a fork's change first."""
 MARK_END = """It ends with 0 when it marked the commit as passed, 1 when it
 marked it as failed, and 2 when it could not finish. `standards check` shows
 the findings again."""
+TRY = """Try a change to the check on every repository of the organization
+that is not archived, before it merges. Run it in a clone of
+savannainstitute/.github with the change committed."""
+TRY_END = """Each repository's newest commit is read whole, by main's check and
+by the change's, and what the change adds and removes is printed. The public
+repositories' part is also written to a file for the pull request; the private
+ones appear on the screen alone. It ends with 0 when both versions read every
+repository, and 2 when one was not read or it could not start."""
 # How the message of a command that could not finish begins.
-STOPPED = {"send": "Nothing was sent", "mark": "No mark was posted"}
+STOPPED = {
+    "send": "Nothing was sent",
+    "mark": "No mark was posted",
+    "try": "Nothing was tried",
+}
 
 
 def parser():
@@ -93,6 +107,11 @@ def parser():
         metavar="FILE",
         help="a file holding the pull request's text, which a rule reads",
     )
+    # standards try gives both to each version it runs.
+    for flag in ("--this-version", "--no-tests"):
+        checking.add_argument(
+            flag, action="store_true", help=argparse.SUPPRESS
+        )
     sending = commands.add_parser(
         "send",
         help="check, push and mark a change",
@@ -115,6 +134,18 @@ def parser():
     )
     commands.add_parser(
         "fix", help="format the files", description=FIX, **layout
+    )
+    trying = commands.add_parser(
+        "try",
+        help="try a change to the check on every repository",
+        description=TRY,
+        epilog=TRY_END,
+        **layout,
+    )
+    trying.add_argument(
+        "--tests",
+        action="store_true",
+        help="also run each repository's tests, which runs their code here",
     )
     rendering = commands.add_parser(
         "render-rules",
@@ -145,17 +176,23 @@ def run_check(args, folder, gh, installed):
     revision = args.commit if args.command == "check" else "HEAD"
     path = None if args.command == "mark" else args.pr_text
     text = read_text(path) if path else ""
-    commit = hand_over.own_check(folder, revision, installed)
+    this = args.command == "check" and args.this_version
+    tests = not (args.command == "check" and args.no_tests)
+    commit = None
+    if not this:
+        commit = hand_over.own_check(folder, revision, installed)
     if commit:
         arguments = [args.command]
         arguments += [commit] if args.command == "check" else []
+        arguments += [] if tests else ["--no-tests"]
         arguments += ["--pr-text", str(path)] if path else []
         return hand_over.hand_over(folder, commit, arguments)
     if args.command == "send":
         return mark.send(folder, text, installed, gh)
     if args.command == "mark":
         return mark.mark(folder, installed, gh)
-    return check.EXIT[check.checked(folder, revision, text, installed)[1]]
+    checked = check.checked(folder, revision, text, installed, tests=tests)
+    return check.EXIT[checked[1]]
 
 
 def main(
@@ -180,6 +217,8 @@ def main(
             return ran
         if args.command == "fix":
             return fix.fix(Path.cwd())
+        if args.command == "try":
+            return trial.run(Path.cwd(), args.tests, gh)
         return run_check(args, Path.cwd(), gh, installed())
     except (CannotRunError, OSError) as error:
         stopped = STOPPED.get(args.command, "The check could not finish")

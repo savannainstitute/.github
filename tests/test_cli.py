@@ -11,6 +11,7 @@ def test_help_says_what_each_subcommand_does(repository, standards):
         "check, push and mark a change",
         "mark a commit GitHub already has",
         "format the files",
+        "try a change to the check",
     ):
         assert line in result.stdout
 

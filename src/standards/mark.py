@@ -17,8 +17,6 @@ from standards.run import FAILED, PASSED
 CONTEXT = "standards"
 # Two of the states GitHub's REST page on commit statuses lists.
 STATES = {PASSED: "success", FAILED: "failure"}
-# The most GitHub's REST page allows for a list.
-PAGE = 100
 # The line CONTRIBUTING.md gives for starting a change.
 NEW_BRANCH = "Run: git switch -c a-short-name"
 AGAIN = "Put that right, then run:"
@@ -105,12 +103,8 @@ def push(source, made, branch):
 
 
 def open_pulls(gh, name):
-    """Yield every open pull request of the repository."""
-    page = 1
-    path = f"repos/{name}/pulls?state=open&per_page={PAGE}"
-    while pulls := gh("GET", f"{path}&page={page}"):
-        yield from pulls
-        page += 1
+    """Return every open pull request of the repository, page by page."""
+    return github.pages(gh, f"repos/{name}/pulls?state=open")
 
 
 def title_of(source, made, branch):

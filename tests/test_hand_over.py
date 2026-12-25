@@ -60,6 +60,16 @@ def test_the_commits_own_check_is_told_to_update_no_further(own, standards):
     assert "told 1" in standards(own, "check").stdout
 
 
+def test_asked_for_this_version_the_commits_own_check_does_not_run(
+    own, standards
+):
+    """A trial reads this repository with main's check and the change's."""
+    own.commit(STUB | {"stub.py": CODE.format(text="its own", code=0)})
+    result = standards(own, "check", "--this-version")
+    assert "its own check" not in result.stdout
+    assert "== Summary" in result.stdout, result.stdout
+
+
 def test_a_commit_that_does_not_install_ends_as_not_finished(own, standards):
     commit = own.commit({"README.md": README, "pyproject.toml": "[project\n"})
     result = standards(own, "check")

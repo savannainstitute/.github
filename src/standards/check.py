@@ -89,6 +89,15 @@ STEPS = (
         (f"{JS} tests", "Python tests", "R tests", "R coverage"),
     ),
 )
+# The steps that run a repository's tests or read what they measured.
+TEST_STEPS = (
+    f"{JS} tests",
+    "Python environment",
+    "Python tests",
+    "R tests",
+    "R coverage",
+    "Coverage",
+)
 
 
 def commit_in(recorded):
@@ -127,12 +136,17 @@ def answer(run, function):
         return Outcome(COULD_NOT_RUN, str(error))
 
 
-def run_steps(run, steps=STEPS):
-    """Run each step in order, printing its name before what it prints."""
+def run_steps(run, steps=STEPS, left_out=()):
+    """Run each step in order, printing its name before what it prints.
+
+    A step named in left_out is not run.
+    """
     for name, function, needs in steps:
         print(f"\n== {name}", flush=True)
         blocker = blocked_by(run, needs)
-        if blocker:
+        if name in left_out:
+            outcome = not_needed("tests are left out")
+        elif blocker:
             reason = f"it needs {blocker}, which did not pass"
             outcome = Outcome(COULD_NOT_RUN, reason)
         else:
@@ -202,13 +216,16 @@ def earlier(source, about):
     return outcome if result == about else None
 
 
-def checked(folder, revision, pr_text, installed, reuse=False, refuse=None):
+def checked(
+    folder, revision, pr_text, installed, reuse=False, refuse=None, tests=True
+):
     """Check one commit; return its Checkout and passed, failed or None.
 
     None is a run that did not finish. installed is the version of the
     check. With reuse, the result of an earlier run on the same repository,
     commit, base, version and text stands in for a run. refuse is given the
-    Checkout before any step, and raises to stop the run.
+    Checkout before any step, and raises to stop the run. Without tests, the
+    test steps are left out and no result is kept.
     """
     data = machine.data_folder()
     source = checkout.top(folder)
@@ -235,9 +252,10 @@ def checked(folder, revision, pr_text, installed, reuse=False, refuse=None):
         print(f"Checking commit {made.commit}", flush=True)
         if made.repository is None:
             print("No remote is named origin, so every file is read as new.")
-        run_steps(run)
+        run_steps(run, left_out=() if tests else TEST_STEPS)
         print_summary(run)
         outcome = result_of(run.outcomes)
-        if outcome:
+        # A kept pass would let mark post one for tests that never ran.
+        if outcome and tests:
             record(made, about, outcome)
     return made, outcome

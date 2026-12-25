@@ -54,6 +54,10 @@ it. Then `standards send` checks the commit, pushes it, opens or updates the pul
 the mark. It takes a text file that describes the change, and `standards send --help` shows how to
 give it. To check a commit and send nothing, run `standards check`.
 
+A new repository that holds no commit on GitHub yet is different once: leave out the first line. Its
+first commit goes straight to the default branch, with no pull request, and `standards send` needs
+no text file for it.
+
 ## What the check looks at
 
 The check reads what you have committed, and only for the languages the repository holds. A change

@@ -237,7 +237,14 @@ def earlier(source, about):
 
 
 def checked(
-    folder, revision, pr_text, installed, reuse=False, refuse=None, tests=True
+    folder,
+    revision,
+    pr_text,
+    installed,
+    reuse=False,
+    refuse=None,
+    tests=True,
+    keep=True,
 ):
     """Check one commit; return its Checkout and passed, failed or None.
 
@@ -245,7 +252,7 @@ def checked(
     check. With reuse, the result of an earlier run on the same repository,
     commit, base, version and text stands in for a run. refuse is given the
     Checkout before any step, and raises to stop the run. Without tests, the
-    test steps are left out and no result is kept.
+    test steps are left out and no result is kept, and without keep none is.
     """
     data = machine.data_folder()
     source = checkout.top(folder)
@@ -279,6 +286,6 @@ def checked(
         print_summary(run)
         outcome = result_of(run.outcomes)
         # A kept result would let mark post what this run could not show.
-        if outcome and tests and not made.unreached:
+        if outcome and tests and keep and not made.unreached:
             record(made, about, outcome)
     return made, outcome

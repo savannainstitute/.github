@@ -521,6 +521,33 @@ def test_a_run_that_cannot_reach_the_remote_checks_and_posts_no_mark(
     assert github.marks() == []
 
 
+@pytest.mark.parametrize("command", ["send", "mark"])
+@pytest.mark.parametrize(
+    ("readme", "found", "code"),
+    [(GOOD, "passed", 2), (FINDING, "failed", 1)],
+    ids=["passing", "failing"],
+)
+def test_where_github_does_not_answer_the_check_runs_and_nothing_is_posted(
+    github, command, readme, found, code
+):
+    files = {"README.md": readme, f"unheard-{command}-{found}.txt": "one\n"}
+    commit = github.repository.commit(files)
+    github.change(refuses=["GET repos/"])
+    result = github.send() if command == "send" else github.run("mark")
+    assert f"The check {found} on commit {commit}" in result.stdout, (
+        result.stdout
+    )
+    assert f"The check {found}, and GitHub has not heard." in result.stdout
+    assert result.returncode == code
+    assert list(github.branches()) == ["main"]
+    assert github.state["pulls"] == []
+    assert github.marks() == []
+    kept = github.data / "repos" / "savannainstitute--planted" / "results"
+    assert not (kept / f"{commit}.json").exists()
+    unread = "The pull request's text could not be read" in result.stdout
+    assert unread is (command == "mark")
+
+
 def test_mark_says_when_github_does_not_have_the_commit(github):
     github.repository.commit({"a.txt": "one\n"})
     result = github.run("mark")

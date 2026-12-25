@@ -64,7 +64,8 @@ and text finished, and posts what the check found. The check runs the
 change's tests on your computer, so read a fork's change first."""
 MARK_END = """It ends with 0 when it marked the commit as passed, 1 when it
 marked it as failed, and 2 when it could not finish. `standards check` shows
-the findings again."""
+the findings again. Where GitHub cannot be asked, it runs the check, marks
+nothing, and ends with 1 when the check failed and 2 otherwise."""
 TRY = """Try a change to the check on every repository of the organization
 that is not archived, before it merges. Run it in a clone of
 savannainstitute/.github with the change committed."""

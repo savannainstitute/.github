@@ -4,7 +4,8 @@ The mark is the commit status named standards, which the organization's rule
 asks of a pull request's newest commit. send() checks the commit of the
 branch checked out, pushes it, opens or updates its pull request and marks
 it. mark() marks a commit GitHub already has. Each takes gh, the function
-that calls GitHub, and installed, the version of the check.
+that calls GitHub, and installed, the version of the check. Where the first
+call to GitHub does not succeed, each runs the check and posts nothing.
 """
 
 import os
@@ -22,8 +23,8 @@ NEW_BRANCH = "Run: git switch -c a-short-name"
 AGAIN = "Put that right, then run:"
 
 
-def repository(source, installed, gh):
-    """Return (owner/name, default branch), or say why no mark can post."""
+def named(source, installed):
+    """Return the repository's owner/name, or say why no mark can post."""
     if installed is None:
         raise CannotRunError(
             "this command was installed from a folder, so its version has no "
@@ -35,7 +36,11 @@ def repository(source, installed, gh):
             "No remote is named origin, so this folder has no repository on "
             "GitHub."
         )
-    found = gh("GET", f"repos/{name}")
+    return name
+
+
+def default_of(name, found):
+    """Return the default branch of what GitHub holds, or refuse to mark."""
     if found["full_name"].lower() != name.lower():
         raise CannotRunError(
             f"{name} is now {found['full_name']} on GitHub. Run: git remote "
@@ -46,7 +51,27 @@ def repository(source, installed, gh):
             f"you lack write access to {name}. Ask its owner for it, or ask "
             "the owner to run the check and mark the change."
         )
-    return name, found["default_branch"]
+    return found["default_branch"]
+
+
+def unheard(source, commit, pr_text, installed, error, again):
+    """Run the check where GitHub could not be asked; return the exit code.
+
+    Nothing is pushed or posted, and no result is kept. again is the command
+    to run once GitHub answers.
+    """
+    print(
+        "The first call to GitHub did not succeed, so only the check runs:\n"
+        f"{error}",
+        flush=True,
+    )
+    outcome = check.checked(source, commit, pr_text, installed, keep=False)[1]
+    print(
+        f"The check {outcome or 'did not finish'}, and GitHub has not heard. "
+        "Nothing was pushed or marked."
+    )
+    print(f"{AGAIN} {again}")
+    return check.EXIT[FAILED if outcome == FAILED else None]
 
 
 def is_from_a_fork(source, branch):
@@ -179,7 +204,13 @@ def send(folder, pr_text, installed, gh=github.call):
     """Check, push and mark the branch's commit; return the exit code."""
     source = checkout.top(folder)
     commit = checkout.commit_of(source, "HEAD")
-    default = repository(source, installed, gh)[1]
+    name = named(source, installed)
+    try:
+        found = gh("GET", f"repos/{name}")
+    except CannotRunError as error:
+        again = "standards send, with the same text"
+        return unheard(source, commit, pr_text, installed, error, again)
+    default = default_of(name, found)
     branch, by_pull_request = branch_to_send(source, default)
     if by_pull_request and not pr_text.strip():
         raise CannotRunError(
@@ -227,7 +258,18 @@ def mark(folder, installed, gh=github.call):
     """
     source = checkout.top(folder)
     commit = checkout.commit_of(source, "HEAD")
-    name, default = repository(source, installed, gh)
+    name = named(source, installed)
+    try:
+        found = gh("GET", f"repos/{name}")
+    except CannotRunError as error:
+        print(
+            "The pull request's text could not be read, so the rules that "
+            "read it saw none."
+        )
+        return unheard(
+            source, commit, "", installed, error, "standards mark"
+        )
+    default = default_of(name, found)
     try:
         gh("GET", f"repos/{name}/commits/{commit}")
     except CannotRunError as error:

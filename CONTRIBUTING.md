@@ -1,193 +1,105 @@
-# Contributing to Savanna Institute repositories
+# What to do
 
-This guide says how Savanna Institute repositories are kept. Active repositories meet it by March
-5, 2027.
+You need a GitHub account that belongs to the organization. A change reaches a repository through a
+pull request, which asks to merge it. A check on your own computer looks at the change first and
+posts the result on GitHub as a mark named `standards`.
 
-The [automated check reference](https://github.com/savannainstitute/.github/blob/main/docs/RULES.md)
-describes the available checks. Each project's adoption includes validation and coordination with
-its owner. Scientific validation requires the evidence and review described below.
+If you write code in the innovation program, use Claude Code with the organization's plugin. Install
+it once, from a terminal:
 
-## Ownership and access
-
-Each repository has a designated owner responsible for its contributors, maintenance, and merges.
-Owners and designated contributors work on branches within the repository. Other contributors use
-forks where access and forking permissions allow. If private repository access or forking
-restrictions prevent a contribution, contact the owner to arrange access. If ownership is unclear,
-open an [issue](https://github.com/savannainstitute/.github/issues/new). Two-factor sign-in becomes
-required of members and outside collaborators by March 5, 2027.
-
-Changes to the default branch go through pull requests, including the owner's work. Only the owner
-merges. Owners may merge their own pull requests once required checks pass; a second GitHub approval
-is not generally required. Scientific review below is a separate responsibility. The default branch
-is never pushed to directly, force pushed, or deleted. Each repository's protections are turned on
-with its owner, once the check has passed there.
-
-A new repository starts private. An organization owner makes it public after a look at its full
-history for secrets, personal data, unpublished results, sensitive locations, and partner
-restrictions. A successful secret scan alone does not establish that publication is appropriate.
-
-## Contributions and checks
-
-Follow the repository README for setup, dependencies, and test commands. Start a branch from the
-current default branch, make the change, and submit a pull request to the original repository.
-Include tests for changed behavior and update affected documentation. Describe the problem, the
-resulting behavior, and the evidence used to validate it.
-
-Retain the applicable labels in the pull request template. The check reads these fields:
-
-- `Dependencies:` names each added package and its purpose.
-- `Docs added` lists new Markdown files outside docs/ and their purpose. README files and the
-  standard root files listed in the check reference are exempt.
-- `Tests removed or skipped` identifies affected tests and explains the reason.
-- `No test because` explains a source change submitted without a test change.
-
-Leave inapplicable fields empty. An explanation records an exception for review; it does not disable
-other checks. Tests that require unavailable hardware or services must declare what they need using
-the project's supported test markers, rather than silently skipping.
-
-Continuous integration (CI) runs formatting, static analysis, tests, coverage where supported,
-secret detection, and organization rules. Failed checks link to logs with the findings. Correct
-failures on the same branch and push to rerun the checks. Warnings do not block merging. Report
-incorrect findings or requirements that prevent valid work as the last section says.
-
-Tests should demonstrate the behavior affected by a change, including consequential calculations,
-data preservation, and relevant failure cases. Expected results need an independent basis, and tests
-must fail when the behavior is wrong. The owner and reviewer identify testing criteria based on
-intended use, consequences of errors, and the existing test suite. Record these criteria and the
-commands or procedures used to evaluate them in the repository.
-
-Coverage reports identify untested lines. Numeric targets are set per repository when justified by
-its testing needs; coverage otherwise reports without a percentage gate. Failed tests still block
-merging. Any targets and their rationale are reviewed in the .github repository and take effect when
-the project adopts that release. Test the intended pass/fail behavior before enabling required
-checks. The
-[coverage policy reference](https://github.com/savannainstitute/.github/blob/main/overrides/README.md#coverage-targets)
-describes configuration and missing-report handling. Scientific validation requires the evidence and
-review described below, regardless of the coverage percentage.
-
-Local checks are optional for contributors and required by the shared coding-agent instructions. Run
-the repository's configured pre-commit hooks to find problems before submission:
-
-```sh
-pip install pre-commit
-pre-commit install
-pre-commit run --all-files
+```text
+claude plugin marketplace add savannainstitute/.github
+claude plugin install standards@savannainstitute
 ```
 
-Local hooks use the revision configured in the repository. Hosted checks determine whether a pull
-request can merge. The owner reviews the change and its validation evidence before merging.
+Then start Claude Code in your project's folder and say what you want. Claude does the git work.
 
-## Scientific validation
+1. The first time, Claude installs what is missing and may ask you to start it again.
+2. For a new project, say which kind: Python package, Python pipeline, R analysis, R package, Shiny
+   app, web or mobile app, or documentation and configuration.
+3. For a change, describe it. Claude makes it, runs the check, fixes what the check finds, opens the
+   pull request and posts the mark.
+4. The repository's owner reviews the change and merges it, or tells Claude to.
 
-The owner identifies changes that could affect scientific interpretation or data integrity. Examples
-include calculations, model assumptions, filtering, units, missing-value handling, specimen
-identity, and data import or export. Pure formatting changes do not require a new scientific review.
+A change that could affect a scientific result also needs
+[review by a person](https://github.com/savannainstitute/.github/blob/main/docs/POLICY.md#scientific-validation).
+The organization's [policy](https://github.com/savannainstitute/.github/blob/main/docs/POLICY.md)
+covers access, review, data and maintenance.
 
-For a consequential change, the contributor provides the following in the pull request or linked
-repository documentation:
+Without the plugin, run the command yourself. Install git with Git LFS,
+[uv](https://docs.astral.sh/uv/getting-started/installation/) and the
+[GitHub CLI](https://cli.github.com/), sign in with `gh auth login`, then install the command:
 
-1. The intended method, assumptions, units, valid input range, and treatment of missing or invalid
-   values, with a source or rationale for the method.
-2. Small reference inputs with expected outputs derived independently of the implementation. State
-   how each expected value was obtained and any numerical tolerance. Include relevant edge cases,
-   such as zero versus missing values, unit conversion, and records that must retain their identity.
-3. A reproducible command or application procedure, the actual output, and its comparison with the
-   expected output. Use synthetic or appropriately deidentified data where necessary.
-4. The scientific reviewer, review outcome, and remaining limitations. Keep this review record in
-   the pull request; project documentation records the method and limitations.
+```text
+uv tool install --python 3.13 git+https://github.com/savannainstitute/.github
+```
 
-The owner arranges review by someone with relevant scientific expertise, preferably someone other
-than the author. That reviewer can assess the method, reference cases, and outputs without reading
-the implementation language. Technical review may require a different person. If suitable review is
-unavailable, record that limitation and resolve it before relying on affected results for research
-or operational decisions.
+If the terminal cannot find `standards`, run `uv tool update-shell` and open a new terminal. The
+command updates only when you ask, with `uv tool upgrade savannainstitute-standards`.
 
-Automate the reference comparisons where practical. A deliberately wrong result must fail the
-comparison, and a correct reference case must pass. An agent's output or a previous program's output
-alone is not an independent expected result. Changes to reference values or tolerances need the same
-scientific justification and review as the method. For data-collection software, test preservation
-of records, identifiers, units, and missing values through storage and export as applicable.
+Change your files, then run these in your project's folder, one at a time, to start a branch, format
+and commit:
 
-This review is made by a person, and no automated check replaces it. The distinction between
-scientific and technical expertise is consistent with
-[Ten simple rules for scientific code review](https://doi.org/10.1371/journal.pcbi.1012375).
+```text
+git switch -c a-short-name
+standards fix
+git add the-files-you-changed
+git commit -m "What changed"
+```
 
-## Writing consistency and coding agents
+`standards fix` lets the formatting tools rewrite your files, which is why the commit comes after
+it. Then `standards send` checks the commit, pushes it, opens or updates the pull request and posts
+the mark. It takes a text file that describes the change, and `standards send --help` shows how to
+give it. To check a commit and send nothing, run `standards check`.
 
-Use American English and the shared formatting conventions in project-authored prose. Coding agents
-must read the repository instructions, apply the configured formatters, review changed prose for
-consistency, and rerun checks after corrections. Contributors remain responsible for the result.
+## What the check looks at
 
-Preserve external API names, identifiers required by file formats, data values, quotations, and
-reference titles. A spelling correction must not change a public interface or scientific meaning.
-Review the diff after an agent's correction pass; a second formatting pass should leave it
-unchanged.
+The check reads what you have committed, and only for the languages the repository holds. A change
+you have not committed is not looked at.
 
-The spelling check excludes inline backtick literals and Markdown block quotations. It detects a
-limited set of patterns, and other false positives remain possible. Findings are advisory. Report
-these false positives with the affected rule and context; do not change a required literal merely to
-remove a warning. The existing tools do not provide a verified automatic correction process across
-all supported coding agents.
+- Secrets: a password, token or key anywhere in the repository's history.
+- Format and style: Python, R, JavaScript and TypeScript with their types, YAML, Markdown and
+  Dockerfiles. An R package's help pages must match its code.
+- Tests: Python, R and JavaScript tests must pass. Each file of code that defines a function or
+  class needs a test file. Coverage, the lines no test ran, blocks only where the repository has set
+  a target.
+- The organization's [rules](https://github.com/savannainstitute/.github/blob/main/docs/RULES.md),
+  such as no paths tied to your computer, no saved notebook output, large and binary files in Git
+  LFS, and no credit to a coding tool. Some block a merge and some only warn.
 
-## Repository structure, data, and deployments
+A test that needs a GPU, a licensed program or an outside service is marked `needs("a reason")`. The
+check leaves it out and says how many it left out. If you remove a test, a commit message of the
+change needs a line that begins `Tests removed or skipped:` and says why.
 
-Use lowercase, hyphenated repository names and the project-appropriate template layout. Include a
-README, repository description, and .gitignore. Public repositories require a license; MIT is the
-organization's default, subject to third-party obligations. Versions cited in publications use a
-protected `published/<name>` tag identifying the code used.
+In a repository under the organization's rule, a pull request merges only when its newest commit has
+a passing mark. In a repository not yet under it, the check reports and does not block the merge.
 
-Small text datasets may be tracked in Git. Binary data uses Git LFS; large or growing collections
-belong in suitable external storage with their locations documented. Record sources, dates,
-licenses, units, and input or output status in the data README. Do not commit credentials,
-third-party installers, or software distributions. Coordinate historical data cleanup and any
-history rewrite with the owner and affected contributors, including instructions for refreshing
-existing clones.
+## What to do when it fails
 
-Services the organization relies on use organization-owned hosting accounts with more than one
-administrator and deploy from the default branch through the hosting integration. Review existing
-deployments individually. If a service cannot support that arrangement, document the alternative,
-responsible maintainer, access recovery, and deployment procedure with the owner. Record who can
-maintain the service and recover access.
+Read what the command printed. There are three different outcomes.
 
-## Standards updates and compute
+1. The work needs a correction. Each finding names the file, what is wrong and what to change.
+   `standards send` then pushes nothing, and `standards mark` posts a failing mark. Ask Claude to
+   fix the findings, or run `standards fix`, correct the rest, commit and send again.
+2. The check could not finish. The message names a missing program and how to install it, such as R,
+   conda or Node, or says something could not be fetched. This says nothing about your work. Install
+   what it names, or reconnect to the network, and run it again.
+3. The work passed and GitHub has not heard: the pull request still has no `standards` mark. You ran
+   only `standards check`, or posting failed for lack of network, sign-in or write access. Run
+   `standards send` again, or `standards mark` if GitHub already has the commit.
 
-Use the
-[scientific review record](https://github.com/savannainstitute/.github/blob/main/docs/scientific-review.md)
-to document method checks and expected results.
+A commit made on GitHub's website, such as an edit in the browser or an updated branch, has no mark.
+Ask Claude to check and mark the pull request, or run these, with the pull request's number in place
+of `NUMBER`:
 
-A repository names the version of the check it uses. An update pull request changes the workflow
-commit reference, local hooks, and agent instructions together, and the hosted check verifies that
-they match. Owners review the effect on their project before merging; a failed update leaves the
-previous version in place.
+```text
+gh pr checkout NUMBER
+standards mark
+```
 
-Routine checks use hosted Linux runners and small representative datasets. Cancel superseded runs,
-set timeouts, cache dependencies, and limit artifact retention. Assess long analyses, training,
-specialized hardware, and platform tests separately with the owner. A self-hosted runner requires an
-identified maintainer and an isolation and recovery plan.
+A pull request from a fork (another person's copy of the repository) is marked the same way, by
+someone with write access. Read the change first, because the check runs its tests on your computer.
 
-## Migration and maintenance
-
-A repository is cleaned first. The owner identifies the cleanup it needs, scientific reference cases
-where applicable, compute needs, and any access or deployment constraints. Then it adopts the check
-in a pull request that its owner merges. It has adopted it when the owner can make a normal change,
-read the result, and merge without help.
-
-Current rules check the whole repository unless their scope explicitly limits them to changed files.
-Staging does not exempt old files automatically. Coordinate renaming, restructuring, data
-relocation, history cleanup, and hosting changes separately. Record a temporary exception's scope,
-reason, responsible owner, and review date; test any check configuration needed to implement it.
-Raise deadline risks early. The target for active repositories is March 5, 2027; inactive
-repositories may be archived, with compliance required before work resumes.
-
-The standards coordinator maintains the shared checks and operating instructions. Review recurring
-failures and contributor feedback periodically; responses may include clearer instructions, a
-template change, correcting or removing a check, or adding a tested rule. Publish material
-requirements changes and provide an adoption period.
-
-## Feedback on the standards
-
-Report a problem with the standards as an
-[issue](https://github.com/savannainstitute/.github/issues/new). Give the requirement or rule ID,
-the work affected, and the practical effect, with an example and a suggested alternative where
-possible. Say whether work is blocked and any deadline. The issue is public: keep private examples
-out of it.
+If a finding is wrong or a rule blocks valid work, open an
+[issue](https://github.com/savannainstitute/.github/issues/new) with the rule ID and what it
+stopped. The issue is public: keep private examples out of it.

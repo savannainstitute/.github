@@ -127,7 +127,7 @@ def test_what_came_from_the_checkout_is_told_apart(tmp_path):
     top = tmp_path / "a checkout"
     (top / "sub").mkdir(parents=True)
     listed = (
-        f"-e {top.as_uri()}\npip @ file:///home/conda/work\nruff==0.17.0\n"
+        f"-e {top.as_uri()}\npip @ file:///opt/feedstock/work\nruff==0.17.0\n"
         f"sub @ {(top / 'sub').as_uri()}\nother @ {tmp_path.as_uri()}\n"
     )
     assert python_steps.installed_from(top, listed) == [

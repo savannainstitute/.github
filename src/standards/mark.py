@@ -52,6 +52,7 @@ def is_from_a_fork(source, branch):
     """Whether gh pr checkout made the branch for a fork's pull request."""
 
     def setting(name):
+        """Return the branch's setting of this name, or an empty text."""
         key = f"branch.{branch}.{name}"
         return checkout.git(
             source, "config", "--default", "", "--get", key
@@ -179,7 +180,9 @@ def send(folder, pr_text, installed, gh=github.call):
     if outcome != PASSED:
         print("Nothing was pushed.")
         return check.EXIT[outcome]
-    if made.commit == made.base:
+    if by_pull_request and commit == checkout.merge_base(
+        made.folder, commit, default
+    ):
         raise CannotRunError(f"{branch} holds nothing that {default} lacks.")
     again = "standards send, with the same text"
     try:

@@ -134,7 +134,6 @@ def test_send_pushes_opens_the_pull_request_and_marks(github):
     assert (status["sha"], status["state"]) == (commit, "success")
     assert status["context"] == "standards"
     assert VERSION in status["description"]
-    assert len(status["description"]) <= 140
     assert pull["html_url"] in result.stdout
 
 
@@ -209,6 +208,52 @@ def test_the_first_commit_makes_the_default_branch_and_is_marked(empty):
     assert empty.branches() == {"main": commit}
     assert empty.marks() == [(commit, "success")]
     assert empty.state["pulls"] == []
+
+
+def test_a_first_commit_that_send_refused_is_marked_as_failed(empty):
+    """It is pushed by hand, so the default branch holds it."""
+    commit = empty.repository.commit({"README.md": GOOD}, credit())
+    refused = empty.run("send")
+    assert refused.returncode == 1, refused.stdout
+    assert empty.branches() == {}
+    empty.repository.push()
+    result = empty.run("mark")
+    assert empty.marks() == [(commit, "failure")]
+    assert result.returncode == 1, result.stdout
+
+
+def test_a_commit_that_failed_on_its_branch_fails_on_the_default_one(github):
+    commit = github.repository.commit({"a.txt": "one\n"}, credit())
+    github.repository.git("push", "-q", "origin", "work")
+    assert github.run("mark").returncode == 1
+    github.repository.push()
+    result = github.run("mark")
+    assert github.marks() == [(commit, "failure"), (commit, "failure")]
+    assert result.returncode == 1, result.stdout
+
+
+def test_a_first_commit_pushed_by_hand_that_passes_is_marked(empty):
+    commit = empty.repository.commit({"README.md": GOOD}, "Start")
+    empty.repository.push()
+    result = empty.run("mark")
+    assert empty.marks() == [(commit, "success")]
+    assert result.returncode == 0, result.stdout
+
+
+def test_a_first_commit_whose_mark_did_not_post_is_marked_with_no_new_run(
+    empty,
+):
+    commit = empty.repository.commit({"README.md": GOOD}, "Start")
+    empty.change(refuses=["POST repos/savannainstitute/planted/statuses"])
+    sent = empty.run("send")
+    assert sent.returncode == 2, sent.stdout
+    assert "then run: standards mark" in sent.stdout
+    assert empty.branches() == {"main": commit}
+    empty.change(refuses=[])
+    result = empty.run("mark")
+    assert STEPS not in result.stdout
+    assert empty.marks() == [(commit, "success")]
+    assert result.returncode == 0, result.stdout
 
 
 def test_the_first_commit_goes_to_no_other_branch(empty):

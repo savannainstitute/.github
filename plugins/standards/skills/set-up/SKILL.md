@@ -82,8 +82,9 @@ rig system rtools list
 ```
 
 Then run a line below only for what is missing. A version that `rig list` prints is installed,
-whatever stands beside it: the line `4.6.2 release` says that R 4.6.2 is there and is the current
-release, so nothing is added for it.
+whatever stands beside it. The word `release` beside one is a name this computer gave it and can be
+out of date, so compare the numbers: when the number `rig resolve release` prints is in the list,
+nothing is added for it.
 
 - `rig add release`, when the version `rig resolve release` prints first is not in `rig list`. It
   installs the current R, which the check runs a repository with R files and no `renv.lock` on.

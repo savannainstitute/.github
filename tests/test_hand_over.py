@@ -52,6 +52,14 @@ def test_a_commit_of_the_standards_repository_runs_its_own_check(
     assert f"second send --pr-text {text}\n" in sent
 
 
+def test_the_commits_own_check_is_told_to_update_no_further(own, standards):
+    """Else it would bring itself back to main and hand over again."""
+    code = "import os\n\n\ndef main():\n"
+    code += '    print("told", os.environ.get("STANDARDS_STARTED"))\n'
+    own.commit(STUB | {"stub.py": code})
+    assert "told 1" in standards(own, "check").stdout
+
+
 def test_a_commit_that_does_not_install_ends_as_not_finished(own, standards):
     commit = own.commit({"README.md": README, "pyproject.toml": "[project\n"})
     result = standards(own, "check")

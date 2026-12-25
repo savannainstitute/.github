@@ -8,7 +8,9 @@ requests and the statuses posted. VERSION stands for the commit the command
 was installed from.
 """
 
+import functools
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -106,6 +108,29 @@ class GitHub:
         return fields
 
 
+def updating():
+    """Return cli.main's arguments for an update from a planted repository.
+
+    PLANTED_SOURCE is its address. PLANTED_OFF leaves the update as shipped.
+    """
+    source = os.environ.get("PLANTED_SOURCE")
+    if not source:
+        return {}
+    from standards import update
+
+    given = {"source": source}
+    if not os.environ.get("PLANTED_OFF"):
+        given["on"] = True
+    return {"before": functools.partial(update.before, **given)}
+
+
 if __name__ == "__main__":
     state, version, *arguments = sys.argv[1:]
-    sys.exit(cli.main(arguments, gh=GitHub(state), installed=lambda: version))
+    sys.exit(
+        cli.main(
+            arguments,
+            gh=GitHub(state),
+            installed=lambda: version,
+            **updating(),
+        )
+    )

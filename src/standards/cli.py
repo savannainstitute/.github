@@ -9,7 +9,15 @@ import argparse
 import sys
 from pathlib import Path
 
-from standards import check, fix, github, hand_over, mark, render_rules
+from standards import (
+    check,
+    fix,
+    github,
+    hand_over,
+    mark,
+    render_rules,
+    update,
+)
 from standards.machine import CannotRunError
 
 CHECK = """Run the whole check on one commit: the secret scan, the linters and
@@ -150,18 +158,26 @@ def run_check(args, folder, gh, installed):
     return check.EXIT[check.checked(folder, revision, text, installed)[1]]
 
 
-def main(argv=None, gh=github.call, installed=check.version):
+def main(
+    argv=None, gh=github.call, installed=check.version, before=update.before
+):
     """Run one subcommand and return its exit code.
 
-    gh is the function that calls GitHub, and installed the one that gives
-    the version of this command.
+    gh is the function that calls GitHub, installed the one that gives the
+    version of this command, and before the one that runs a newer version in
+    its place.
     """
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
-    args = parser().parse_args(argv)
+    arguments = sys.argv[1:] if argv is None else argv
+    args = parser().parse_args(arguments)
+    # The rules it renders are those of the clone it runs in.
     if args.command == "render-rules":
         return render_rules.update(Path.cwd(), args.check)
     try:
+        ran = before(arguments, installed)
+        if ran is not None:
+            return ran
         if args.command == "fix":
             return fix.fix(Path.cwd())
         return run_check(args, Path.cwd(), gh, installed())

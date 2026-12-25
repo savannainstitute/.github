@@ -7,7 +7,9 @@ it. mark() marks a commit GitHub already has. Each takes gh, the function
 that calls GitHub, and installed, the version of the check.
 """
 
-from standards import check, checkout, github
+import os
+
+from standards import check, checkout, github, update
 from standards.machine import CannotRunError
 from standards.run import FAILED, PASSED
 
@@ -146,6 +148,10 @@ def post(gh, made, outcome, installed):
     if made.unreached:
         raise CannotRunError(
             "the remote could not be reached, so no mark is posted."
+        )
+    if os.environ.get(update.NOT_UPDATED):
+        raise CannotRunError(
+            "the command could not update, so no mark is posted."
         )
     gh(
         "POST",

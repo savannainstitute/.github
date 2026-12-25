@@ -1,5 +1,4 @@
-#' Lint a package or a plain directory with the organization's linter list,
-#' ignoring the repository's own lintr settings; any lint exits with status 1.
+#' Lint by the central list alone; with no DESCRIPTION, R/'s names span files.
 
 arguments <- commandArgs(trailingOnly = TRUE)
 if (length(arguments) != 1L || !dir.exists(arguments[[1L]])) {
@@ -32,6 +31,46 @@ renv_scripts <- list.files(
   recursive = TRUE
 )
 renv_scripts <- renv_scripts[basename(dirname(renv_scripts)) == "renv"]
+
+# With no package, lintr accepts the names declared for the global environment.
+if (!is_package) {
+  local({
+    # The names a file assigns at its top level with `<-`, without running it.
+    assigned_names <- function(path) {
+      lines <- readLines(path, encoding = "UTF-8", warn = FALSE)
+      # A file not in UTF-8, or one that does not parse, declares nothing here.
+      if (!all(validUTF8(lines))) {
+        return(character())
+      }
+      parsed <- tryCatch(
+        # The pattern is a byte order mark, which parse() refuses.
+        parse(text = sub("^\ufeff", "", lines), keep.source = TRUE),
+        error = function(condition) expression()
+      )
+      tokens <- utils::getParseData(parsed, includeText = TRUE)
+      # parse() writes `value -> name` with `<-`, so the tokens tell them apart.
+      arrows <- tokens$token == "LEFT_ASSIGN" & tokens$text == "<-"
+      top <- tokens$id[tokens$parent == 0L]
+      assignments <- tokens$text[
+        tokens$id %in% intersect(top, tokens$parent[arrows])
+      ]
+      targets <- lapply(assignments, function(text) str2lang(text)[[2L]])
+      # One name at a time: of a list, as.character() keeps the backticks.
+      vapply(Filter(is.name, targets), as.character, character(1L))
+    }
+    files <- list.files(
+      file.path(repo_dir, "R"),
+      pattern = "[.][Rr]$",
+      full.names = TRUE
+    )
+    declared <- unlist(lapply(files[!dir.exists(files)], assigned_names))
+    # unlist() of nothing is NULL, which globalVariables() refuses.
+    invisible(utils::globalVariables(
+      as.character(declared),
+      package = globalenv()
+    ))
+  })
+}
 
 lints <- lint_repo(
   repo_dir,

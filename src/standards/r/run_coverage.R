@@ -48,7 +48,7 @@ if (file.exists(file.path(repo_dir, "DESCRIPTION"))) {
     ),
     runner
   )
-  # The templates' helpers load R/ themselves unless this says it is loaded.
+  # A project's test helper may load R/ itself unless this says it is loaded.
   Sys.setenv(STANDARDS_CODE_LOADED = "true")
   old <- setwd(tests_dir)
   coverage <- covr::file_coverage(

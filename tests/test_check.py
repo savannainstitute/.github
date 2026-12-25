@@ -508,13 +508,11 @@ def test_code_with_tests_and_no_manifest_is_told_what_to_add(
 
 @pytest.mark.needs("R 4.6.1 through rig, and Posit's package server")
 def test_an_r_analysis_is_restored_linted_and_tested(repository, standards):
-    template = Path(__file__).parents[1] / "templates" / "r-analysis"
-    kept = ("R/", "tests/", "renv", ".Rprofile", "run.R", "scripts/")
+    fixture = Path(__file__).parent / "fixtures" / "r-analysis"
     files = {
-        path.relative_to(template).as_posix(): path.read_text(encoding="utf-8")
-        for path in template.rglob("*")
+        path.relative_to(fixture).as_posix(): path.read_text(encoding="utf-8")
+        for path in fixture.rglob("*")
         if path.is_file()
-        and path.relative_to(template).as_posix().startswith(kept)
     }
     repository.commit({"README.md": README, **files})
     result = standards(repository, "check")

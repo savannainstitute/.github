@@ -32,7 +32,7 @@ test_that("renv's activation script is skipped at any depth", {
   names(files) <- c(
     file.path("R", "clean.R"),
     file.path("renv", "activate.R"),
-    file.path("templates", "analysis", "renv", "activate.R")
+    file.path("projects", "analysis", "renv", "activate.R")
   )
   result <- run_lintr_on(files)
   expect_identical(result$status, 0L)

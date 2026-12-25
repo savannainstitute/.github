@@ -3,8 +3,15 @@ run_planted <- function(test_lines) {
   tests <- file.path(repo, "tests", "testthat")
   dir.create(tests, recursive = TRUE)
   scripts <- testthat::test_path("..", "..", "src", "standards", "r")
+  helpers <- testthat::test_path(
+    "..",
+    "fixtures",
+    "r-analysis",
+    "tests",
+    "testthat"
+  )
   file.copy(
-    file.path(scripts, "helper-needs.R"),
+    file.path(helpers, "helper-needs.R"),
     file.path(tests, "helper-needs.R")
   )
   writeLines(test_lines, file.path(tests, "test-planted.R"))

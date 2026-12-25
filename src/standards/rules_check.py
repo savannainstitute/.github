@@ -50,7 +50,7 @@ MAX_BYTES = 1_000_000
 # renv::init writes this script and renv rewrites it; nobody edits it.
 TOOL_WRITTEN = re.compile(r"(^|/)renv/activate\.R$")
 
-# Read by render_agent.py for the agent hook alone; no rule here uses these.
+# No rule reads the names from here down to BRITISH.
 CONFIG_SUFFIXES = {
     ".yaml",
     ".yml",
@@ -146,7 +146,7 @@ DATA_DIR = re.compile(r"(^|/)(data|raw_data)/")
 # Someone else's software, which an environment file names instead (B8).
 INSTALLER_SUFFIXES = {".whl", ".exe", ".msi", ".dmg", ".pkg", ".deb", ".rpm"}
 # The kinds B8 sends through LFS: images, rasters, point clouds, video, R
-# data, models, archives, PDFs, spreadsheets; configs/gitattributes lists them.
+# data, models, archives, PDFs, spreadsheets; the start-project skill lists them.
 BINARY_SUFFIXES = {
     ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".heic", ".tif",
     ".tiff", ".las", ".laz", ".ply", ".pcd", ".mp4", ".mov", ".avi",

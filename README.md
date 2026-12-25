@@ -9,7 +9,7 @@ organization that has no copy of its own.
 To start a repository, copy a template folder from this repository's `main`. Its caller and its
 pre-commit configuration name the release a new repository starts on. A caller that names the former
 standards repository no longer runs, since that repository is gone. To adopt a release there, first
-set the `repo:` of the standards entry in its `.pre-commit-config.yaml` to
+set the `repo:` of the standards entry in its pre-commit configuration to
 <https://github.com/savannainstitute/.github>, then run the command below.
 
 ## What the check does
@@ -32,7 +32,8 @@ skips the ones for a language the repository does not use:
    Every file of code that defines a function needs its own test file. Coverage reports identify
    untested lines. Numeric targets are set per repository through a reviewed policy in the selected
    standards release; without a target, coverage is reported for review. See
-   [repository coverage policies](overrides/README.md#coverage-targets) for configuration.
+   [repository coverage policies](src/standards/overrides/README.md#coverage-targets) for
+   configuration.
 7. The rules in `docs/RULES.md`. Each rule says what it looks for, whether it blocks the merge or
    only warns, and how to fix a finding.
 
@@ -46,7 +47,7 @@ and push again; the check runs again on its own.
 
 ## Running the checks on your own computer
 
-Each repository made from a template carries a `.pre-commit-config.yaml` that runs the same checks
+Each repository made from a template carries a pre-commit configuration that runs the same checks
 when you commit. Install Python 3.11 or later and Node.js 24 including npm. The Markdown hook
 downloads the pinned Prettier version into npm's cache on first use; subsequent runs reuse it.
 Install pre-commit once:
@@ -130,13 +131,12 @@ above it, and the other five files, must match that source, and the check says s
   in each template.
 - `docs/RULES.md`: the rule list, rendered from `src/standards/rules.py`.
 - `docs/scientific-review.md`: the record of who checked a change to a method or a result, and how.
-- `.github/workflows/checks.yml`: the reusable workflow every repository calls.
-  `.github/workflows/self-checks.yml` runs it on this one.
-- `.pre-commit-hooks.yaml`: the hooks a repository's `.pre-commit-config.yaml` points at.
+- `.github/workflows/checks.yml`: the workflow that runs the check on this repository's pull
+  requests.
 - `templates/`: one folder per kind of project. `templates/review-environment.yml` is the conda
   environment of the check's R and Node tools, to run its steps on them by hand; gitleaks and
   roxygen2 are installed beside it.
-- `overrides/`: per-repository exceptions, each in a folder named for the repository.
+- `src/standards/overrides/`: per-repository exceptions, each in a folder named for the repository.
 - `tests/`: the self-test. Every rule is planted in a fixture and caught.
 
 ## Changing a rule
@@ -154,7 +154,7 @@ These local hooks use that environment so they check the working source and its 
 exceptions. Consumer repositories use the versioned hooks described above.
 
 Open a pull request here. The rule list is `src/standards/rules.py`; `docs/RULES.md` is rendered
-from it with `render-rules` and the files for coding agents with `render-agent`, and the self-test
+from it with `standards render-rules` and the files for coding agents with `render-agent`, and the self-test
 fails if either is out of date or if a rule has no planted example. Repositories adopt a release
 commit through an update pull request. The workflow and local hooks must reference that same commit;
 agent files must match the selected release. Do not update hooks independently with

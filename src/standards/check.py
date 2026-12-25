@@ -89,15 +89,22 @@ STEPS = (
 )
 
 
+def commit_in(recorded):
+    """Return the commit a direct_url.json names, or None for a folder's."""
+    if recorded is None:
+        return None
+    source = json.loads(recorded)
+    return source["vcs_info"]["commit_id"] if "vcs_info" in source else None
+
+
 def version():
     """Return the commit this package was installed from, or None.
 
     uv records it for an install from a repository. An install from a folder
     has none.
     """
-    recorded = metadata.distribution(PACKAGE).read_text("direct_url.json")
-    source = json.loads(recorded) if recorded else {}
-    return source.get("vcs_info", {}).get("commit_id")
+    installed = metadata.distribution(PACKAGE)
+    return commit_in(installed.read_text("direct_url.json"))
 
 
 def blocked_by(run, needs):

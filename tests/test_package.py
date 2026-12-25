@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from standards import machine
+from standards import check, machine
 
 ROOT = Path(__file__).parents[1]
 # git ignores these, and an editable install or a run leaves them.
@@ -54,3 +54,19 @@ def test_the_one_program_is_standards(wheel):
         "[console_scripts]",
         "standards = standards.cli:main",
     ]
+
+
+@pytest.mark.parametrize(
+    ("recorded", "commit"),
+    [
+        (
+            '{"url": "https://example.org/a", "vcs_info": '
+            '{"vcs": "git", "commit_id": "1ef1267"}}',
+            "1ef1267",
+        ),
+        ('{"url": "file:///a", "dir_info": {"editable": true}}', None),
+        (None, None),
+    ],
+)
+def test_the_version_is_the_commit_the_installer_recorded(recorded, commit):
+    assert check.commit_in(recorded) == commit

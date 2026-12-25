@@ -1,0 +1,12 @@
+{
+  "name": "savannainstitute",
+  "owner": { "name": "Savanna Institute" },
+  "description": "The plugin of Savanna Institute's standards for the innovation program's code writers.",
+  "plugins": [
+    {
+      "name": "standards",
+      "source": "./plugins/standards",
+      "description": "Gives Claude the standards' rules, builds a project's layout and runs the check before a push."
+    }
+  ]
+}

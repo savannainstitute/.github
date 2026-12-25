@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo standards-plugin-stub loaded from the SessionStart hook"
+          }
+        ]
+      }
+    ]
+  }
+}

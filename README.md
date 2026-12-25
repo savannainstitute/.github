@@ -1,10 +1,9 @@
 # Savanna Institute standards
 
-This repository holds how Savanna Institute repositories are kept: the contribution guide, the pull
-request template, the check that runs on each pull request, its settings, and the project templates.
+This repository holds how Savanna Institute repositories are kept: the contribution guide, the check
+that runs on each pull request, its settings, and the project templates.
 
-[`CONTRIBUTING.md`](CONTRIBUTING.md) is the guide, and `.github/pull_request_template.md` is the
-description every new pull request starts from. GitHub shows both in every repository of the
+[`CONTRIBUTING.md`](CONTRIBUTING.md) is the guide. GitHub shows it in every repository of the
 organization that has no copy of its own.
 
 To start a repository, copy a template folder from this repository's `main`. Its caller and its

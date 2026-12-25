@@ -51,6 +51,7 @@ test_that("a lint in an ordinary file still fails the run", {
   )))
 })
 
+# The path of a file in the R folder of a fixture repository.
 in_r <- function(name) file.path("R", name)
 
 # The source of a function of one argument, `values`.
@@ -63,6 +64,7 @@ reported <- function(output) {
   as.vector(sub("^.* (for|variable) '([^']+)'.*$", "\\2", output))
 }
 
+# A run that reports no lint, prints nothing else and ends with status 0.
 expect_no_lint <- function(result) {
   testthat::expect_identical(result$output, "0 lint(s)")
   testthat::expect_identical(result$status, 0L)
@@ -191,26 +193,40 @@ test_that("a file that starts with a byte order mark declares its names", {
   expect_no_lint(run_lintr_on(files))
 })
 
-test_that("an operator that another file of the R folder defines is known", {
+test_that("every form of a top-level assignment is known in another file", {
   files <- list(
-    "`%+%` <- function(left, right) {\n  paste0(left, right)\n}",
-    define("greet", 'values %+% "!"')
+    paste0(
+      "equals_sign = 1\n",
+      "2 -> right_arrow\n",
+      "super_left <<- 3\n",
+      "4 ->> super_right\n",
+      '"quoted_name" <- 5\n',
+      "`%+%` <- function(left, right) {\n  paste0(left, right)\n}\n",
+      "outer_name <- inner_name <- 6"
+    ),
+    paste0(
+      "use_forms <- function() {\n",
+      "  c(equals_sign, right_arrow, super_left, super_right) %+%\n",
+      "    c(quoted_name, outer_name, inner_name)\n}"
+    )
   )
-  names(files) <- c(in_r("operators.R"), in_r("greet.R"))
-  expect_no_lint(run_lintr_on(files))
-})
-
-test_that("a name assigned with a right arrow is not declared", {
-  files <- list("5 -> plot_radius", define("plot_area", "plot_radius^2"))
-  names(files) <- c(in_r("settings.R"), in_r("plot_area.R"))
+  names(files) <- c(in_r("forms.R"), in_r("uses.R"))
   result <- run_lintr_on(files)
   expect_identical(result$status, 1L)
   expect_identical(
-    reported(result$output),
-    c(
-      "plot_radius",
-      "R/settings.R:1: Use <- for assignment, not ->. [assignment_linter]",
-      "2 lint(s)"
-    )
+    as.vector(sub(": .* \\[", ": [", result$output)),
+    c(paste0(in_r("forms.R"), ":", 1:4, ": [assignment_linter]"), "4 lint(s)")
   )
+})
+
+test_that("with no name to declare, the script makes no list of its own", {
+  # lintr would know `.__global__` if the script had made it.
+  files <- list("read_list <- function() {\n  .__global__\n}")
+  names(files) <- "reader.R"
+  without_folder <- run_lintr_on(files)
+  files[[in_r("prints.R")]] <- "print(pi)"
+  without_name <- run_lintr_on(files)
+  expected <- c(".__global__", "1 lint(s)")
+  expect_identical(reported(without_folder$output), expected)
+  expect_identical(reported(without_name$output), expected)
 })

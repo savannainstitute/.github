@@ -14,6 +14,7 @@ import difflib
 import re
 import subprocess
 import tomllib
+from collections import defaultdict
 from pathlib import Path
 
 from standards import check, checkout, github, hand_over, machine
@@ -166,17 +167,18 @@ def steps(lines):
 
     The summary repeats the steps and is left out. The lines above the first
     step are kept only for a run that did not reach it. A step that fetches or
-    installs keeps its last line, which says how it ended.
+    installs keeps its last line, which says how it ended. A step a run does
+    not have reads as one that printed nothing.
     """
     finished = "== Summary" in lines
-    found, heading = {}, ""
+    found, heading = defaultdict(list), ""
     for line in lines:
         if line == "== Summary":
             break
         if line.startswith("== "):
             heading = line
         elif line:
-            found.setdefault(heading, []).append(line)
+            found[heading].append(line)
     if finished:
         found.pop("", None)
         for name in FETCHES:
@@ -220,7 +222,7 @@ def compared(before, after, folders):
     sides = []
     for ran in (before, after):
         if ran is None:
-            sides.append(({}, "no check", True))
+            sides.append((defaultdict(list), "no check", True))
             continue
         code, output = ran
         found, finished = steps(shown(output, folders))
@@ -229,7 +231,7 @@ def compared(before, after, folders):
     (old, was, first), (new, now, second) = sides
     changes, stopped = [], []
     for heading in [*new, *(name for name in old if name not in new)]:
-        both = old.get(heading, []), new.get(heading, [])
+        both = old[heading], new[heading]
         changed = differences(*both)
         if changed:
             changes += [heading, *changed]

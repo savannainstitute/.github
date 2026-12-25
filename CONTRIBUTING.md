@@ -1,8 +1,8 @@
 # What to do
 
-You need a GitHub account that belongs to the organization. A change reaches a repository through a
-pull request, which asks to merge it. A check on your own computer looks at the change first and
-posts the result on GitHub as a mark named `standards`.
+You need a GitHub account. A change reaches a repository through a pull request, which asks to merge
+it. A check on your own computer looks at the change first and posts the result on GitHub as a mark
+named `standards`.
 
 If you write code in the innovation program, use Claude Code with the organization's plugin. Install
 it once, from a terminal:
@@ -64,12 +64,12 @@ you have not committed is not looked at.
   class needs a test file. Coverage, the lines no test ran, blocks only where the repository has set
   a target.
 - The organization's [rules](https://github.com/savannainstitute/.github/blob/main/docs/RULES.md),
-  such as no paths tied to your computer, no saved notebook output, large and binary files in Git
-  LFS, and no credit to a coding tool. Some block a merge and some only warn.
+  such as no paths tied to your computer, no saved notebook output, binary files in Git LFS, and no
+  credit to a coding tool. Some block a merge and some only warn.
 
-A test that needs a GPU, a licensed program or an outside service is marked `needs("a reason")`. The
-check leaves it out and says how many it left out. If you remove a test, a commit message of the
-change needs a line that begins `Tests removed or skipped:` and says why.
+A test that needs a GPU, a licensed program or an outside service is marked with `needs` and a
+reason. The check leaves it out and says how many it left out. If you remove a test, a commit
+message of the change needs a line that begins `Tests removed or skipped:` and says why.
 
 In a repository under the organization's rule, a pull request merges only when its newest commit has
 a passing mark. In a repository not yet under it, the check reports and does not block the merge.

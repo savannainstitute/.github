@@ -210,3 +210,17 @@ def test_the_markers_of_the_pages_are_the_ones_the_check_counts():
     for part, printed_as in ((r, 'paste0("needs: "'), (web, "[needs ${")):
         assert "STANDARDS_NO_NEEDS" in part
         assert printed_as in part
+
+
+def below_its_doc_comment(text):
+    """Return an R file's lines less those of its roxygen comment."""
+    return [line for line in text.splitlines() if not line.startswith("#'")]
+
+
+def test_the_r_fixtures_needs_helper_is_the_one_the_page_gives():
+    """The R tests run the fixture's copy of the page's helper."""
+    page = read("skills/start-project/needs-marker.md")
+    given = page.split("```r\n")[1].split("```")[0]
+    copy = ROOT / "tests/fixtures/r-analysis/tests/testthat/helper-needs.R"
+    held = copy.read_text(encoding="utf-8")
+    assert below_its_doc_comment(held) == below_its_doc_comment(given)

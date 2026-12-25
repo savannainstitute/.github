@@ -89,8 +89,12 @@ python -m pytest tests
 ```
 
 It holds Python 3.13 and the package, installed from that checkout with the tools it pins. The tests
-also use git with Git LFS and uv from your computer. Some need R, Node, conda or a GPU and say so;
+also use git with Git LFS and uv from your computer. Some need R, Node or conda as well and say so;
 `python -m pytest tests -m "not needs"` leaves those out.
+
+pytest does not run the R tests in `tests/testthat/`, those of the scripts in `src/standards/r/`
+among them. They run in the check's R tests step, so after a change there, commit and run
+`standards check`.
 
 ## Where a repository's exception is recorded
 

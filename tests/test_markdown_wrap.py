@@ -1,4 +1,4 @@
-"""Generated Markdown is filled as Prettier fills it."""
+"""Generated Markdown is filled as rumdl fills it."""
 
 from standards import markdown_wrap
 

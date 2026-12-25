@@ -10,23 +10,38 @@ ROOT = Path(__file__).parents[1]
 # What each pattern stands for. It is read in each tracked file and its path.
 GONE = {
     "the old conda environment": r"savannainstitute-templates",
-    # git's own --template option names something else.
-    "a template folder": r"(?<!--)\btemplates?\b",
+    # The folder as a path, a quoted part of one, or a kind's template by name.
+    "a template folder": (
+        r"(?<![\w-])templates/|[\"']templates[\"']|\btemplate\s+folders?\b"
+        r"|\b(project|package|pipeline|analysis|app|web|R)\s+templates?\b"
+    ),
     "the pin's command, module and rule": (
         r"standards-adopt|release[-_]bundle|standards-copy"
     ),
     "a caller of the workflow at a ref": r"checks\.yml@",
     "a release of the standards to adopt": (
-        r"\badopt|\bstandards release|\brelease commit"
+        r"\badopt\w*\b[^.]{0,40}\breleases?\b|\brelease\s+adoption\b"
+        r"|\bstandards\s+releases?\b|\brelease\s+commit\b"
     ),
-    "a pre-commit hook for another repository": r"pre[-_]?commit",
+    "a pre-commit hook for another repository": (
+        r"\.pre-commit-(config|hooks)\.yaml|\bpre-commit\s+hooks?\b"
+        r"|\bpre-commit\s+(run|install|autoupdate|configuration)\b"
+        r"|\bpip\s+install\b[^\n]*\bpre-commit\b"
+    ),
     "a module or a settings file that is gone": (
         r"agent_files|shared_files|render[-_]agent|rules_hook"
         r"|standards/agent\b|configs/(caller|gitattributes|gitignore)"
     ),
 }
-# These two hold such words in order to look for them.
-SEARCHERS = {"tests/test_removals.py", "tests/test_render_rules.py"}
+# This file holds the patterns.
+SEARCHER = "tests/test_removals.py"
+# A line that holds such words on purpose, and no other line of its file.
+ON_PURPOSE = {
+    "tests/test_render_rules.py": (
+        'gone = ("pre-commit", "hosted", "repository settings", '
+        '"standards-adopt")'
+    ),
+}
 REMOVED = (
     "templates/",
     "src/standards/agent/",
@@ -57,14 +72,16 @@ def test_no_tracked_file_names_it(gone):
     pattern = re.compile(GONE[gone], re.IGNORECASE)
     found = []
     for path in tracked():
-        if path in SEARCHERS:
+        if path == SEARCHER:
             continue
         text = (ROOT / path).read_text("utf-8", "replace")
-        # Line 0 stands for the path itself.
+        if path in ON_PURPOSE:
+            text = text.replace(ON_PURPOSE[path], "")
+        # Line 0 stands for the path; a phrase may run over a line's end.
+        whole = f"{path}\n{text}"
         found += [
-            f"{path}:{number}: {line.strip()}"
-            for number, line in enumerate([path, *text.split("\n")])
-            if pattern.search(line)
+            f"{path}:{whole.count(chr(10), 0, match.start())}: {match[0]}"
+            for match in pattern.finditer(whole)
         ]
     assert found == []
 

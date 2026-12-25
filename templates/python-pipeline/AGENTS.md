@@ -24,19 +24,6 @@ same ids its findings print. The full list with every shape the check looks for 
 
 ## Rules that block the merge
 
-- `decision-attribution`: Project files describe requirements and decisions without attributing them
-  to a person or date. Person-and-date annotations, approval credits, and statements of personal
-  requests are rejected. To fix it: Retain the technical decision; record its authorship and timing
-  in the pull request or commit history.
-
-  ```text
-  (Name, 2026-10-12)
-  approved by Name
-  decided on 2026-10-12
-  Name asked that
-  per Name's request
-  ```
-
 - `chat-residue`: Source files must contain complete code. Conversation fragments, Markdown fences,
   placeholder comments, and function bodies that only raise NotImplementedError are rejected. To fix
   it: Implement the missing behavior or remove the incomplete code.
@@ -47,18 +34,6 @@ same ids its findings print. The full list with every shape the check looks for 
   ... existing code
   TODO: implement
   stop("not implemented")
-  ```
-
-- `scratch-file`: Scratch files and temporary planning records must not be committed. The check
-  identifies Markdown and text filenames associated with plans, summaries, time logs, sessions, or
-  notes, and files named scratch or scratchpad. To fix it: Keep temporary records outside the
-  repository. Place lasting documentation under docs/ with a descriptive filename.
-
-  ```text
-  notes.md
-  PLAN.md
-  time_log.md
-  scratchpad.py
   ```
 
 - `copy-suffix`: Version, new, final, backup, old, copy, and date suffixes in filenames are
@@ -92,8 +67,8 @@ same ids its findings print. The full list with every shape the check looks for 
   .Rproj.user/
   ```
 
-- `notebook-output`: Committed Jupyter notebooks must have empty cell outputs. To fix it: Clear
-  outputs before committing; the configured pre-commit hook performs this step.
+- `notebook-output`: Committed Jupyter notebooks must have empty cell outputs. To fix it: Clear the
+  outputs before committing.
 
 - `machine-path`: Paths tied to an individual machine or user account are prohibited. To fix it:
   Supply paths through arguments, configuration, or environment variables.
@@ -106,8 +81,8 @@ same ids its findings print. The full list with every shape the check looks for 
   ```
 
 - `silenced-check`: A silenced lint, type or test check names the rule it silences and the reason,
-  on the same line. The pytest marker needs("reason") is the way to mark a test the hosted check
-  cannot run. To fix it: Fix the finding, or write the rule code and the reason after the marker.
+  on the same line. The pytest marker needs("reason") is the way to mark a test the check cannot
+  run. To fix it: Fix the finding, or write the rule code and the reason after the marker.
 
   ```text
   # noqa
@@ -145,34 +120,15 @@ same ids its findings print. The full list with every shape the check looks for 
   .github repository cites where it is published. To fix it: Read the value from the environment or
   a file outside the repo. For a public test fixture, add the comment and the cited allowlist entry.
 
-- `standards-copy`: The caller workflow and local hooks must reference the same full commit SHA.
-  Shared coding-agent files must match that release. The hosted check verifies the executing
-  workflow revision. Repository-specific text below the marker in AGENTS.md and CLAUDE.md is
-  excluded from comparison. This comparison runs on pull requests; local hooks use their pinned
-  version. To fix it: Use standards-adopt with the selected release commit to update the workflow,
-  local hooks, and agent files together.
-
-- `stray-markdown`: New Markdown files outside docs/ must be listed under a Docs added heading in
-  the pull request description. README.md files and root AGENTS.md, CLAUDE.md, CHANGELOG.md,
-  NEWS.md, LICENSE.md, and HOSTING.md are exempt. To fix it: Place the document under docs/ or list
-  its filename and purpose under that heading.
-
-- `dependency-added`: Dependencies added to pyproject.toml, requirements files, environment.yml,
-  DESCRIPTION, or package.json must be identified on a Dependencies: line in the pull request
-  description. To fix it: List each added package and its purpose.
-
-- `test-removed`: Removed test functions must be identified under a Tests removed or skipped heading
-  in the pull request description. To fix it: List each removed test and the reason, or retain the
-  test.
-
-- `fix-without-test`: Changes to source under src/, R/, or packages/ must include at least one added
-  line under tests/ or a No test because line in the pull request description. To fix it: Add a
-  regression test that fails without the change, or explain why a test change is unnecessary.
+- `test-removed`: A change that removes a test function must say why in a commit message of the
+  change, on a line that begins `Tests removed or skipped:`. A later commit of the same change may
+  carry the line. To fix it: Write the removed tests and the reason after those words, on the same
+  line, or retain the test.
 
 - `attribution`: Commit messages and pull request descriptions must omit coding-tool attribution,
   including model-vendor co-author trailers, generated-with statements, and vendor noreply
-  addresses. To fix it: Remove the attribution and use the repository settings that disable
-  automatic tool credits.
+  addresses. To fix it: Remove the attribution and turn off the coding tool's automatic credit in
+  your own settings.
 
   ```text
   Co-authored-by: Claude <noreply@anthropic.com>
@@ -198,89 +154,6 @@ same ids its findings print. The full list with every shape the check looks for 
   file again. A large or growing collection belongs in object storage, named in data/README.md.
 
 ## Rules that warn
-
-- `contrast`: State requirements directly. Rhetorical contrast constructions are flagged for review.
-  To fix it: Remove the unnecessary comparison.
-
-  ```text
-  not X, but Y
-  isn't X, it's Y
-  it's X, never Y
-  this is X, not Y
-  ```
-
-- `narration`: Comments describe constraints and behavior. Conversational instructions and accounts
-  of the editing process are flagged. To fix it: Replace editing commentary with the relevant
-  technical information, or remove it.
-
-  ```text
-  now we handle
-  updated to fix
-  as requested
-  changed this to
-  per your feedback
-  ```
-
-- `banner`: Comment blocks of three or more consecutive lines and decorative divider lines are
-  flagged. Configuration files, roxygen comments, and block comments in languages using slash-style
-  comments are exempt. To fix it: Use concise comments; place longer explanations in docstrings or
-  documentation.
-
-- `docstring-history`: Dates and change-history language in comments and docstrings are flagged. To
-  fix it: Describe current purpose and behavior. Preserve change history in commits and pull
-  requests.
-
-  ```text
-  2023-04-01
-  originally
-  historically
-  because the previous
-  ```
-
-- `typography`: No em dashes or emoji anywhere; no bold in Markdown; none of the words below written
-  in capitals for emphasis in a comment or Markdown. A capitalized identifier or acronym is fine,
-  and a LICENSE.md is not read for capitals. To fix it: Use a comma, a period or a plain word.
-
-  ```text
-  NOT
-  NEVER
-  ALWAYS
-  MUST
-  SHOULD
-  DO
-  DONT
-  IMPORTANT
-  CRITICAL
-  WARNING
-  NOTE
-  REQUIRED
-  ONLY
-  ALL
-  ANY
-  EVERY
-  ```
-
-- `sales-vocabulary`: No sales vocabulary. To fix it: Say what the code does.
-
-  ```text
-  robust
-  comprehensive
-  seamless
-  production-ready
-  ```
-
-- `british-spelling`: Project prose uses American English. The check excludes code identifiers and
-  library argument names. Inline backtick literals and Markdown block quotations are excluded from
-  spelling checks. To fix it: Replace flagged spellings with their American English equivalents.
-
-  ```text
-  colour
-  behaviour
-  analyse
-  centre
-  labelled
-  grey
-  ```
 
 - `silent-default`: Fallback values for required inputs are flagged for review. To fix it: Raise an
   error when required input is absent, or document why the default is valid.

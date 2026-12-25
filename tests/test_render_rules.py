@@ -28,6 +28,13 @@ def test_blocking_and_advisory_requirements_are_separate():
         assert f"\n### {rule.id}\n" in section
 
 
+def test_no_rule_names_a_hook_the_hosted_check_or_a_copied_file():
+    gone = ("pre-commit", "hosted", "repository settings", "standards-adopt")
+    for rule in rules.RULES:
+        text = f"{rule.scope} {rule.rule} {rule.fix}".lower()
+        assert [word for word in gone if word in text] == [], rule.id
+
+
 def test_rule_ids_are_unique_and_kebab_case():
     ids = [rule.id for rule in rules.RULES]
     assert len(ids) == len(set(ids))

@@ -76,6 +76,7 @@ def versions(source, address, change, work):
     main = checkout.commit_of(store, ref)
 
     def command(commit, what):
+        """Return the command line of the version at a commit of the store."""
         at = f"git+{store.as_uri()}@{commit}"
         return hand_over.command_of(at, what, source)
 

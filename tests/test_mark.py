@@ -515,8 +515,8 @@ def test_a_run_that_cannot_reach_the_remote_checks_and_posts_no_mark(
     github.repository.git("remote", "set-url", "origin", gone)
     result = github.run("mark")
     assert f"An earlier run on commit {commit} passed" in result.stdout
-    assert "The remote could not be reached" in result.stdout
-    assert "so no mark is posted" in result.stdout
+    assert "git could not read the remote, so the change" in result.stdout
+    assert "git could not read the remote, so no mark" in result.stdout
     assert result.returncode == 2
     assert github.marks() == []
 

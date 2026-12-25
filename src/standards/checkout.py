@@ -50,7 +50,7 @@ class Checkout:
     home holds what the check keeps for the repository, folder is the
     checkout in it, source is the person's repository, and address and
     repository are its remote's address and owner/name, or None. unreached
-    is why the remote did not answer, or None when it did.
+    is why git could not read the remote, or None when it could.
     """
 
     home: Path
@@ -187,10 +187,10 @@ def fetch_remote(folder, address):
 
 
 def fetch_base(folder, address):
-    """Fetch the remote; return (default branch, why it did not answer).
+    """Fetch the remote; return (default branch, why git could not read it).
 
-    A remote that does not answer leaves what an earlier run fetched in
-    place. With no earlier run there is no base, and the run stops.
+    A remote git cannot read leaves what an earlier run fetched in place.
+    With no earlier run there is no base, and the run stops.
     """
     seen = folder / ".git" / SEEN
     try:

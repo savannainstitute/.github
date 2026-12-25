@@ -141,7 +141,7 @@ def post(gh, made, outcome, installed):
     """Post the outcome of the check on the commit it ran on."""
     if made.unreached:
         raise CannotRunError(
-            "the remote could not be reached, so no mark is posted."
+            "git could not read the remote, so no mark is posted."
         )
     if os.environ.get(update.NOT_UPDATED):
         raise CannotRunError(

@@ -234,7 +234,7 @@ def checked(
         made = checkout.prepare(source, revision, data)
         if made.unreached:
             print(
-                "The remote could not be reached, so the change is read "
+                "git could not read the remote, so the change is read "
                 "against the base last fetched from it:\n"
                 f"{made.unreached}",
                 flush=True,

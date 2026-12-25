@@ -61,6 +61,7 @@ def command(repository, main_branch, tmp_path):
     address = main_branch.origin.as_uri()
 
     def run(*arguments, installed=INSTALLED, **variables):
+        """Run the command in the repository and return what it did."""
         env = {
             name: value
             for name, value in os.environ.items()

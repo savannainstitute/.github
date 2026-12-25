@@ -15,25 +15,34 @@ their versions are held by renv.
 - `data/README.md`: where each input comes from and how to fetch it.
 - `renv.lock`, `.Rprofile` and `renv/`: written by renv.
 
+The first commit holds the README, the license, `.gitignore`, `.gitattributes`, `data/README.md`,
+`.Rprofile`, `renv/` and `renv.lock`, and none of `run.R`, `scripts/`, `R/` and `tests/`. Those come
+with the first step, in the first change, so for this kind no code is written before the first
+commit: the check refuses a repository that holds R code and no test, and a tests folder with no
+test file in it. Until then the README neither names them nor tells its reader to run them, since
+the check also refuses a README that names a file the repository does not hold.
+
 Under `data`, the inputs go in a folder named `raw`, and no script changes one. What the scripts
 compute goes in a folder named `derived`, and figures in an output folder. Both can be made again,
 so add them to `.gitignore`, with the line `.Rapp.history`.
 
 ## renv
 
-Set it up once from the project's folder. The first two lines make the files, and the third installs
-the packages the code uses:
+Set it up once from the project's folder, before the first commit. The first line installs renv, the
+second makes `.Rprofile` and `renv/`, the third installs the packages the code uses, and the fourth
+writes `renv.lock`:
 
 ```text
 Rscript -e "install.packages('renv', repos = 'https://packagemanager.posit.co/cran/latest')"
 Rscript -e "renv::init(bare = TRUE)"
 Rscript -e "renv::install('testthat', prompt = FALSE)"
+Rscript -e "renv::snapshot(prompt = FALSE)"
 ```
 
-Once the code and the tests are written, `Rscript -e "renv::snapshot(prompt = FALSE)"` records every
-package they use in `renv.lock`. Run it again after a package is added or updated, and commit
-`renv.lock` with the code that needs it. On another computer
-`Rscript -e "renv::restore(prompt = FALSE)"` installs what the file lists.
+Run the fourth line again once the code and the tests are written, since it records every package
+they use in `renv.lock`, and after a package is added or updated. Commit `renv.lock` with the code
+that needs it. On another computer `Rscript -e "renv::restore(prompt = FALSE)"` installs what the
+file lists.
 
 No package address in `renv.lock` holds a date: each one ends in `latest` or is
 `https://cloud.r-project.org`. Leave it so, since an address with a date in it serves old builds.

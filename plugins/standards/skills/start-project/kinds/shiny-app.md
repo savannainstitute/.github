@@ -22,8 +22,8 @@ Add `.Rapp.history` to `.gitignore`.
 
 ## renv
 
-Set it up once from the project's folder. The first two lines make the files, and the third installs
-the packages the code uses:
+Set it up once from the project's folder. The first line installs renv, the second makes `.Rprofile`
+and `renv/`, and the third installs the packages the code uses:
 
 ```text
 Rscript -e "install.packages('renv', repos = 'https://packagemanager.posit.co/cran/latest')"
@@ -31,9 +31,9 @@ Rscript -e "renv::init(bare = TRUE)"
 Rscript -e "renv::install(c('shiny', 'shinytest2', 'testthat'), prompt = FALSE)"
 ```
 
-Once the code and the tests are written, `Rscript -e "renv::snapshot(prompt = FALSE)"` records every
-package they use in `renv.lock`. Run it again after a package is added or updated, and commit
-`renv.lock` with the code that needs it. On another computer
+Once the code and the tests are written, `Rscript -e "renv::snapshot(prompt = FALSE)"` writes
+`renv.lock` with every package they use. Run it again after a package is added or updated, and
+commit `renv.lock` with the code that needs it. On another computer
 `Rscript -e "renv::restore(prompt = FALSE)"` installs what the file lists.
 
 No package address in `renv.lock` holds a date: each one ends in `latest` or is

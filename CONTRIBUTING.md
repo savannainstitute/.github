@@ -4,8 +4,10 @@ You need a GitHub account. A change reaches a repository through a pull request,
 it. A check on your own computer looks at the change first and posts the result on GitHub as a mark
 named `standards`.
 
-If you write code in the innovation program, use Claude Code with the organization's plugin. Install
-it once, from a terminal:
+If you write code in the innovation program, use Claude Code with the organization's plugin. Claude
+Code and git have to be on your computer first: get them from
+[Claude Code's setup page](https://code.claude.com/docs/en/setup) and
+[git's download page](https://git-scm.com/downloads). Then install the plugin once, from a terminal:
 
 ```text
 claude plugin marketplace add savannainstitute/.github
@@ -61,8 +63,8 @@ you have not committed is not looked at.
 - Format and style: Python, R, JavaScript and TypeScript with their types, YAML, Markdown and
   Dockerfiles. An R package's help pages must match its code.
 - Tests: Python, R and JavaScript tests must pass. Each file of code that defines a function or
-  class needs a test file. Coverage, the lines no test ran, blocks only where the repository has set
-  a target.
+  class needs a test file. Coverage, the share of lines the tests ran, blocks only where the
+  repository has set a target.
 - The organization's [rules](https://github.com/savannainstitute/.github/blob/main/docs/RULES.md),
   such as no paths tied to your computer, no saved notebook output, binary files in Git LFS, and no
   credit to a coding tool. Some block a merge and some only warn.
@@ -85,8 +87,10 @@ Read what the command printed. There are three different outcomes.
    conda or Node, or says something could not be fetched. This says nothing about your work. Install
    what it names, or reconnect to the network, and run it again.
 3. The work passed and GitHub has not heard: the pull request still has no `standards` mark. You ran
-   only `standards check`, or posting failed for lack of network, sign-in or write access. Run
-   `standards send` again, or `standards mark` if GitHub already has the commit.
+   only `standards check`, or posting failed for lack of network or sign-in. Run `standards send`
+   again, or `standards mark` if GitHub already has the commit. If you lack write access, sending
+   again fails the same way: ask the repository's owner for write access, or ask the owner to run
+   the check and mark the change.
 
 A commit made on GitHub's website, such as an edit in the browser or an updated branch, has no mark.
 Ask Claude to check and mark the pull request, or run these, with the pull request's number in place

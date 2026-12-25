@@ -16,6 +16,10 @@ end, gives none.
 These push nothing and are given as pushes: git --help push, the words git
 push after a separator in a string nested in another one's $( ) or ${ },
 and a push after a separator in a PowerShell block kept in a variable.
+
+A push is given too where an earlier part of a Bash line sends it to another
+remote out of sight: in a quoted $( ), through sh -c or a variable that holds
+git, or in a heredoc a shell reads.
 """
 
 import os

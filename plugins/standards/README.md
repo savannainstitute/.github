@@ -51,6 +51,9 @@ merge without one. It lets a push go when it is not certain where the push runs 
 It also refuses a few commands that push nothing: `git --help push`, `git push` written after a `;`
 in a string inside another string, and a PowerShell block kept in a variable that holds a push.
 
+And it refuses a push that an earlier part of a Bash line sent to another remote out of its sight:
+in a quoted `$(...)`, through `sh -c` or a variable that holds `git`, or in a heredoc a shell reads.
+
 It writes no file of its own into a project. The setup changes your own Claude Code settings in two
 places: it turns off the credit Claude Code adds to commits and pull requests, and it turns on this
 plugin's automatic update.

@@ -243,8 +243,8 @@ def mark(folder, installed, gh=github.call):
         """Stop where the default branch holds more than a first commit."""
         if is_in(made, default) and checkout.parents_of(source, commit):
             raise CannotRunError(
-                f"{default} already holds commit {commit}. A merge there "
-                "needed the mark before it, so nothing is left to do."
+                f"{default} already holds commit {commit}. The mark is for a "
+                "pull request's commit, so nothing is left to do."
             )
 
     text = "\n\n".join(texts)

@@ -230,6 +230,7 @@ def assert_mark_refuses(github):
     assert github.marks() == before, result.stdout
     assert result.returncode == 2, result.stdout
     assert "No mark was posted: main already holds commit" in result.stdout
+    assert "The mark is for a pull request's commit" in result.stdout
     assert "nothing is left to do" in result.stdout
     assert STEPS not in result.stdout
 

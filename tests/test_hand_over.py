@@ -1,0 +1,86 @@
+"""In the standards repository a commit is checked by its own check."""
+
+import json
+from pathlib import Path
+
+import pytest
+from conftest import Repository
+
+ROOT = Path(__file__).parents[1]
+README = "# Planted\n\nA planted repository.\n"
+# A package whose standards command prints its text and its arguments.
+STUB = {
+    "README.md": README,
+    "pyproject.toml": '[build-system]\nrequires = ["setuptools>=75"]\n'
+    'build-backend = "setuptools.build_meta"\n\n'
+    '[project]\nname = "savannainstitute-standards"\nversion = "0"\n\n'
+    '[project.scripts]\nstandards = "stub:main"\n\n'
+    '[tool.setuptools]\npy-modules = ["stub"]\n',
+}
+CODE = """import sys
+
+
+def main():
+    print("{text}", *sys.argv[1:])
+    return 0 if "--help" in sys.argv else {code}
+"""
+
+
+@pytest.fixture
+def own(tmp_path):
+    """Return a clone of a stand-in for the standards repository."""
+    return Repository(tmp_path, ".github")
+
+
+def test_a_commit_of_the_standards_repository_runs_its_own_check(
+    own, standards, tmp_path
+):
+    text = tmp_path / "a text.txt"
+    text.write_text("Why.\n", encoding="utf-8")
+    first = own.commit(STUB | {"stub.py": CODE.format(text="first", code=1)})
+    second = own.commit({"stub.py": CODE.format(text="second", code=2)})
+    own.write({"stub.py": CODE.format(text="not committed", code=0)})
+    earlier = standards(own, "check", first)
+    assert f"first check {first}\n" in earlier.stdout, earlier.stdout
+    assert earlier.returncode == 1
+    newest = standards(own, "check", "--pr-text", str(text))
+    given = f"second check {second} --pr-text {text}\n"
+    assert given in newest.stdout, newest.stdout
+    assert newest.returncode == 2
+    assert "second mark\n" in standards(own, "mark").stdout
+    sent = standards(own, "send", "--pr-text", str(text)).stdout
+    assert f"second send --pr-text {text}\n" in sent
+
+
+def test_a_commit_that_does_not_install_ends_as_not_finished(own, standards):
+    commit = own.commit({"README.md": README, "pyproject.toml": "[project\n"})
+    result = standards(own, "check")
+    assert result.returncode == 2, result.stdout
+    assert f"could not start the check of commit {commit}" in result.stdout
+
+
+def test_the_version_of_a_run_here_is_the_commit_checked(own, standards, data):
+    """The planted commit is this package, and it is the run's version."""
+    package = {
+        path.relative_to(ROOT).as_posix(): path.read_text(encoding="utf-8")
+        for path in (ROOT / "src" / "standards").rglob("*")
+        if path.is_file() and "__pycache__" not in path.parts
+    }
+    manifest = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    commit = own.commit(
+        {"README.md": README, "pyproject.toml": manifest, **package}
+    )
+    result = standards(own, "check")
+    kept = data / "repos" / "savannainstitute--.github" / "results"
+    path = kept / f"{commit}.json"
+    assert path.is_file(), result.stdout
+    assert json.loads(path.read_text("utf-8"))["version"] == commit
+
+
+def test_another_repository_is_checked_by_the_installed_command(
+    repository, standards
+):
+    repository.commit(STUB | {"stub.py": CODE.format(text="mine", code=0)})
+    result = standards(repository, "check")
+    assert "mine check" not in result.stdout
+    assert "== Summary" in result.stdout

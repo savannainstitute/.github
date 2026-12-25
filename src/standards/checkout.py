@@ -206,11 +206,16 @@ def top(folder):
     return Path(git(folder, "rev-parse", "--show-toplevel").strip())
 
 
-def prepare(source, revision, data):
-    """Return the Checkout of a revision of the repository at source."""
-    commit = git(
+def commit_of(source, revision):
+    """Return the full id of the commit a revision names."""
+    return git(
         source, "rev-parse", "--verify", f"{revision}^{{commit}}"
     ).strip()
+
+
+def prepare(source, revision, data):
+    """Return the Checkout of a revision of the repository at source."""
+    commit = commit_of(source, revision)
     if git(source, "rev-parse", "--is-shallow-repository").strip() == "true":
         raise CannotRunError(
             "This clone holds only part of the history. "

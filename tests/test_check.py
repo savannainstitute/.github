@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from standards import rules_check
+from standards import machine, rules_check
 
 FIXTURES = Path(__file__).parent / "fixtures"
 # One finding of the rule check, as `path:line: level: rule: ...`.
@@ -257,6 +257,7 @@ def test_a_clean_repository_passes_and_its_result_is_kept(
         "commit": commit,
         "base": repository.git("rev-parse", "origin/main"),
         "version": None,
+        "pr_text": machine.digest(""),
         "outcome": "passed",
     }
 

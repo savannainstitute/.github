@@ -47,9 +47,3 @@ def test_fields_are_sent_as_json(call):
 def test_what_gh_answers_to_a_call_that_failed_is_told(call):
     with pytest.raises(CannotRunError, match="GET repos/gone.*HTTP 404"):
         call("GET", "repos/gone")
-
-
-def test_a_missing_gh_is_named_with_its_install(tmp_path):
-    nowhere = str(tmp_path)
-    with pytest.raises(CannotRunError, match="gh is not installed. .*cli"):
-        github.find(search=nowhere, place=nowhere)

@@ -80,6 +80,12 @@ def test_a_missing_program_is_named_with_its_install_line(name):
     assert machine.INSTALL[name] in str(error.value)
 
 
+def test_a_missing_gh_is_named_with_its_install_and_its_sign_in():
+    told = "gh is not installed. Run: .*cli.*, then: gh auth login"
+    with pytest.raises(CannotRunError, match=told):
+        machine.find("gh", places=[], search="")
+
+
 def test_a_program_is_found_where_its_installer_puts_it(tmp_path):
     """The shell's PATH is empty, as one opened before the install lacks it."""
     program = tmp_path / ("node.exe" if machine.WINDOWS else "node")

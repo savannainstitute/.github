@@ -1,7 +1,7 @@
 """The formatters use the shipped settings, whatever the repository holds.
 
-PLANTS holds one failure of each markdownlint rule the check ran with, and
-the rules rumdl reports for that text. Both tools were run on each text.
+PLANTS holds texts that break a Markdown rule, each with the rules rumdl
+reports for it.
 """
 
 import json
@@ -110,7 +110,7 @@ def plant(folder):
     return expected
 
 
-def test_each_lint_failure_the_check_caught_is_still_reported(tmp_path):
+def test_each_planted_lint_failure_is_reported_by_its_rule(tmp_path):
     expected = plant(tmp_path)
     assert reported(tmp_path) == expected
 

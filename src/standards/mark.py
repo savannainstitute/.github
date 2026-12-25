@@ -19,6 +19,7 @@ STATES = {PASSED: "success", FAILED: "failure"}
 PAGE = 100
 # The line CONTRIBUTING.md gives for starting a change.
 NEW_BRANCH = "Run: git switch -c a-short-name"
+AGAIN = "Put that right, then run:"
 
 
 def repository(source, installed, gh):
@@ -83,8 +84,7 @@ def branch_to_send(source, default):
     if existing == branch:
         raise CannotRunError(
             f"{branch} is the default branch, which takes a change only by a "
-            f"pull request. {NEW_BRANCH}, then send again. To mark a commit "
-            f"of {branch} that GitHub has, run: standards mark"
+            f"pull request. {NEW_BRANCH}, then send again."
         )
     return branch, existing is not None
 
@@ -158,11 +158,17 @@ def post(gh, made, outcome, installed):
     )
 
 
-def not_heard(outcome, error, again):
+def not_heard(outcome, error, advice):
     """Say that the check ended and its mark is not on GitHub; return 2."""
     print(f"The check {outcome}, and GitHub has not heard: {error}")
-    print(f"Put that right, then run: {again}")
+    print(advice)
     return check.EXIT[None]
+
+
+def is_in(made, branch):
+    """Whether the remote's branch already holds the commit."""
+    shared = checkout.merge_base(made.folder, made.commit, branch)
+    return shared == made.commit
 
 
 def send(folder, pr_text, installed, gh=github.call):
@@ -176,24 +182,35 @@ def send(folder, pr_text, installed, gh=github.call):
             "the pull request needs a text that says what the change is and "
             "why. Write it to a file and run: standards send --pr-text FILE"
         )
-    made, outcome = check.checked(source, commit, pr_text, installed)
+
+    def refuse(made):
+        """Stop where the branch has nothing to send."""
+        if by_pull_request and is_in(made, default):
+            raise CannotRunError(
+                f"{branch} holds nothing that {default} lacks."
+            )
+
+    made, outcome = check.checked(
+        source, commit, pr_text, installed, refuse=refuse
+    )
     if outcome != PASSED:
         print("Nothing was pushed.")
         return check.EXIT[outcome]
-    if by_pull_request and commit == checkout.merge_base(
-        made.folder, commit, default
-    ):
-        raise CannotRunError(f"{branch} holds nothing that {default} lacks.")
-    again = "standards send, with the same text"
+    advice = f"{AGAIN} standards send, with the same text"
     try:
         push(source, made, branch)
         if by_pull_request:
             set_pull_request(gh, source, made, branch, default, pr_text)
+        elif checkout.parents_of(source, commit):
+            advice = (
+                f"The commits are on GitHub, and {default} needs no mark, so "
+                "nothing is left to do."
+            )
         else:
-            again = "standards mark"
+            advice = f"{AGAIN} standards mark"
         post(gh, made, outcome, installed)
     except (CannotRunError, OSError) as error:
-        return not_heard(outcome, error, again)
+        return not_heard(outcome, error, advice)
     return check.EXIT[outcome]
 
 
@@ -201,11 +218,12 @@ def mark(folder, installed, gh=github.call):
     """Mark the commit checked out, which GitHub has; return the exit code.
 
     The rules read the text of each open pull request that ends at the
-    commit.
+    commit. A commit the default branch holds is refused, save one with no
+    parent, since nothing there tells its whole change apart.
     """
     source = checkout.top(folder)
     commit = checkout.commit_of(source, "HEAD")
-    name = repository(source, installed, gh)[0]
+    name, default = repository(source, installed, gh)
     try:
         gh("GET", f"repos/{name}/commits/{commit}")
     except CannotRunError as error:
@@ -220,8 +238,18 @@ def mark(folder, installed, gh=github.call):
     ]
     if not texts:
         print(f"No open pull request ends at commit {commit}.")
+
+    def refuse(made):
+        """Stop where the default branch holds more than a first commit."""
+        if is_in(made, default) and checkout.parents_of(source, commit):
+            raise CannotRunError(
+                f"{default} already holds commit {commit}. A merge there "
+                "needed the mark before it, so nothing is left to do."
+            )
+
+    text = "\n\n".join(texts)
     made, outcome = check.checked(
-        source, commit, "\n\n".join(texts), installed, reuse=True
+        source, commit, text, installed, reuse=True, refuse=refuse
     )
     if outcome is None:
         print("No mark was posted.")
@@ -229,5 +257,5 @@ def mark(folder, installed, gh=github.call):
     try:
         post(gh, made, outcome, installed)
     except (CannotRunError, OSError) as error:
-        return not_heard(outcome, error, "standards mark")
+        return not_heard(outcome, error, f"{AGAIN} standards mark")
     return check.EXIT[outcome]

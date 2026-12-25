@@ -47,6 +47,8 @@ website or a pull request from a fork. Check it out first:
   gh pr checkout NUMBER
   standards mark
 
+It marks a commit of a pull request, or a new repository's single first commit.
+
 It runs the check, unless an earlier run of the same check on the same commit
 and text finished, and posts what the check found. The check runs the
 change's tests on your computer, so read a fork's change first."""

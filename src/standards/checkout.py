@@ -188,8 +188,13 @@ def base_of(folder, commit, branch):
     shared = merge_base(folder, commit, branch)
     if shared != commit:
         return shared
-    parents = git(folder, "rev-parse", f"{commit}^@").split()
+    parents = parents_of(folder, commit)
     return parents[0] if parents else empty(folder)
+
+
+def parents_of(folder, commit):
+    """Return the ids of the commit's parents, none for a first commit."""
+    return git(folder, "rev-parse", f"{commit}^@").split()
 
 
 def merge_base(folder, commit, branch):

@@ -222,14 +222,49 @@ def test_a_first_commit_that_send_refused_is_marked_as_failed(empty):
     assert result.returncode == 1, result.stdout
 
 
-def test_a_commit_that_failed_on_its_branch_fails_on_the_default_one(github):
-    commit = github.repository.commit({"a.txt": "one\n"}, credit())
-    github.repository.git("push", "-q", "origin", "work")
-    assert github.run("mark").returncode == 1
-    github.repository.push()
+def assert_mark_refuses(github):
+    """Run mark on a commit main holds; it posts nothing and says why."""
+    __tracebackhide__ = True
+    before = github.marks()
     result = github.run("mark")
-    assert github.marks() == [(commit, "failure"), (commit, "failure")]
+    assert github.marks() == before, result.stdout
+    assert result.returncode == 2, result.stdout
+    assert "No mark was posted: main already holds commit" in result.stdout
+    assert "nothing is left to do" in result.stdout
+    assert STEPS not in result.stdout
+
+
+def test_a_first_push_of_two_commits_is_not_marked_afterwards(empty):
+    """The credit is in the first of the two."""
+    empty.repository.commit({"README.md": GOOD}, credit())
+    empty.repository.commit({"a.txt": "one\n"}, "Add a")
+    assert empty.run("send").returncode == 1
+    empty.repository.push()
+    assert_mark_refuses(empty)
+
+
+def test_a_branch_is_marked_until_the_default_branch_moves_to_it(github):
+    github.repository.commit({"a.txt": "one\n"}, credit())
+    commit = github.repository.commit({"b.txt": "one\n"}, "Add b")
+    github.repository.git("push", "-q", "origin", "work")
+    result = github.run("mark")
     assert result.returncode == 1, result.stdout
+    assert github.marks() == [(commit, "failure")]
+    github.repository.push()
+    assert_mark_refuses(github)
+
+
+def test_a_merge_and_the_commits_it_brought_are_not_marked(github):
+    git = github.repository.git
+    github.repository.commit({"a.txt": "one\n"}, credit())
+    github.repository.commit({"b.txt": "one\n"}, "Add b")
+    git("switch", "-q", "main")
+    github.repository.commit({"c.txt": "one\n"}, "Add c")
+    git("merge", "-q", "--no-ff", "-m", "Merge work", "work")
+    github.repository.push()
+    assert_mark_refuses(github)
+    git("switch", "-q", "work")
+    assert_mark_refuses(github)
 
 
 def test_a_first_commit_pushed_by_hand_that_passes_is_marked(empty):
@@ -256,6 +291,20 @@ def test_a_first_commit_whose_mark_did_not_post_is_marked_with_no_new_run(
     assert result.returncode == 0, result.stdout
 
 
+def test_a_first_push_of_two_commits_whose_mark_did_not_post_needs_none(
+    empty,
+):
+    empty.repository.commit({"README.md": GOOD}, "Start")
+    commit = empty.repository.commit({"a.txt": "one\n"}, "Add a")
+    empty.change(refuses=["POST repos/savannainstitute/planted/statuses"])
+    result = empty.run("send")
+    assert result.returncode == 2, result.stdout
+    assert "The check passed, and GitHub has not heard" in result.stdout
+    assert "commits are on GitHub, and main needs no mark" in result.stdout
+    assert "run:" not in result.stdout
+    assert empty.branches() == {"main": commit}
+
+
 def test_the_first_commit_goes_to_no_other_branch(empty):
     empty.repository.commit({"README.md": GOOD}, "Start")
     empty.repository.git("switch", "-q", "-c", "work")
@@ -272,6 +321,7 @@ def test_a_default_branch_that_exists_is_refused_before_the_check(github):
     result = github.send()
     assert result.returncode == 2
     assert "git switch -c a-short-name" in result.stdout
+    assert "standards mark" not in result.stdout
     assert STEPS not in result.stdout
     assert github.branches() == before
     assert github.state["statuses"] == []
@@ -316,6 +366,7 @@ def test_a_branch_with_nothing_new_is_not_sent(github):
     result = github.send()
     assert result.returncode == 2
     assert "holds nothing that main lacks" in result.stdout
+    assert STEPS not in result.stdout
     assert list(github.branches()) == ["main"]
 
 

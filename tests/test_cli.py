@@ -20,6 +20,11 @@ def test_sends_help_shows_how_to_give_the_text(repository, standards):
     assert "standards send --pr-text FILE" in text
 
 
+def test_marks_help_says_which_commits_it_marks(repository, standards):
+    text = " ".join(standards(repository, "mark", "--help").stdout.split())
+    assert "a commit of a pull request, or a new repository's single" in text
+
+
 @pytest.mark.parametrize("command", ["check", "send"])
 def test_a_text_file_in_another_encoding_ends_as_not_finished(
     repository, standards, command

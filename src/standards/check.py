@@ -202,18 +202,21 @@ def earlier(source, about):
     return outcome if result == about else None
 
 
-def checked(folder, revision, pr_text, installed, reuse=False):
+def checked(folder, revision, pr_text, installed, reuse=False, refuse=None):
     """Check one commit; return its Checkout and passed, failed or None.
 
     None is a run that did not finish. installed is the version of the
     check. With reuse, the result of an earlier run on the same repository,
-    commit, base, version and text stands in for a run.
+    commit, base, version and text stands in for a run. refuse is given the
+    Checkout before any step, and raises to stop the run.
     """
     data = machine.data_folder()
     source = checkout.top(folder)
     home = checkout.home_of(data, source, checkout.remote(source)[0])
     with machine.locked(home / "run.lock"):
         made = checkout.prepare(source, revision, data)
+        if refuse:
+            refuse(made)
         about = subject(made, pr_text, installed)
         outcome = earlier(made, about) if reuse else None
         if outcome:

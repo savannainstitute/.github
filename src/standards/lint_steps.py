@@ -67,7 +67,8 @@ def dockerfiles(run):
         return not_needed("no Dockerfile is tracked")
     hadolint = machine.downloaded("hadolint", run.data)
     config = tools.config_path("hadolint.yaml")
-    return ended(run.each([hadolint, "--config", config], paths))
+    command = [hadolint, "--config", config]
+    return ended(tools.each(command, paths, run.checkout.folder, run.env))
 
 
 def python_lint(run):
@@ -94,7 +95,7 @@ def yaml(run):
         return not_needed("no YAML file is tracked")
     command = [machine.own_program("yamllint")]
     command += ["-c", tools.config_path("yamllint.yaml")]
-    return ended(run.each(command, paths))
+    return ended(tools.each(command, paths, run.checkout.folder, run.env))
 
 
 def rules(run):
@@ -129,7 +130,8 @@ def markdown(run):
     paths = run.checkout.tracked("*.md")
     if not paths:
         return not_needed("no Markdown file is tracked")
-    code = run.each(tools.rumdl("check"), paths)
+    command = tools.rumdl("check")
+    code = tools.each(command, paths, run.checkout.folder, run.env)
     return ended(code, "Run standards fix, then correct what it leaves")
 
 

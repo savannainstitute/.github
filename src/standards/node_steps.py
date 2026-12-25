@@ -14,7 +14,7 @@ from standards import machine, tools
 from standards.machine import CannotRunError, StepFailedError
 from standards.run import call, ended, not_needed
 
-# The version checks.yml set up; a newer one runs and is named in the output.
+# The major version checks.yml installs; a newer one runs too.
 NODE = 24
 FILES = (
     "package.json",
@@ -125,7 +125,7 @@ def formatting(run):
     if not paths:
         return not_needed("no file Prettier formats is tracked")
     command = tools.prettier(run.node, "--check")
-    code = run.each(command, paths, env=run.node.env)
+    code = tools.each(command, paths, run.checkout.folder, run.node.env)
     return ended(code, "Run: standards fix")
 
 

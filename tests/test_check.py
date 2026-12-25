@@ -203,6 +203,45 @@ def test_a_missing_r_fails_the_run_and_names_its_install(
     assert not (kept / f"{commit}.json").exists()
 
 
+@pytest.mark.parametrize(
+    ("path", "text", "step"),
+    [
+        ("pyproject.toml", '[project\nname = "a"\n', "Python environment"),
+        ("renv.lock", '{"R": {"Version": "4.6', "R and its packages"),
+        ("renv.lock", '{"Packages": {}}\n', "R and its packages"),
+    ],
+)
+def test_a_file_that_does_not_parse_fails_its_step_and_no_other_stops(
+    repository, standards, path, text, step
+):
+    repository.commit(
+        {
+            "README.md": README,
+            path: text,
+            "R/a.R": FORMATTED["R"][1],
+            "tests/test_a.py": "def test_sum():\n    assert 1 + 1 == 2\n",
+        }
+    )
+    result = standards(repository, "check")
+    found = states(result.stdout)
+    assert found[step] == "failed", result.stdout
+    assert re.search(f"failed +{step}: .*{path}", result.stdout)
+    assert list(found)[-1] == "Coverage"
+    assert result.returncode == 1
+
+
+def test_git_variables_of_the_caller_do_not_choose_what_is_read(
+    repository, standards
+):
+    """An alias of git sets GIT_DIR, and that folder has no empty base."""
+    repository.commit({"README.md": README})
+    result = standards(
+        repository, "check", GIT_DIR=str(repository.folder / ".git")
+    )
+    assert states(result.stdout)["Rules"] == "passed", result.stdout
+    assert result.returncode == 0
+
+
 def test_a_clean_repository_passes_and_its_result_is_kept(
     repository, standards, data
 ):

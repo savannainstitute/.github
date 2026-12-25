@@ -8,7 +8,6 @@ not start, and none failed, is not finished and writes nothing.
 """
 
 import json
-import subprocess
 from importlib import metadata
 
 from standards import (
@@ -123,8 +122,6 @@ def answer(run, function):
         return Outcome(FAILED, str(error))
     except (CannotRunError, OSError, SystemExit) as error:
         return Outcome(COULD_NOT_RUN, str(error))
-    except subprocess.CalledProcessError as error:
-        return Outcome(COULD_NOT_RUN, f"{error} {error.stderr or ''}".strip())
 
 
 def run_steps(run, steps=STEPS):

@@ -91,12 +91,6 @@ class Run:
         self.left_out += LEFT_OUT.findall(output)
         return code, output
 
-    def each(self, command, paths, env=None):
-        """Run a program over the paths in batches; return the worst code."""
-        return max(
-            self.call(*command, *batch, env=env)[0] for batch in batches(paths)
-        )
-
     def has(self, *patterns):
         """Whether git tracks a path that matches one of the patterns."""
         return bool(self.checkout.tracked(*patterns))

@@ -3,7 +3,8 @@
 In the standards repository, the check of a commit is that commit's own: a
 run there is handed to the command as the commit under check has it,
 installed from the person's clone at that commit. So a change to the check is
-checked, and marked, by its own version.
+checked, and marked, by its own version. Where uv cannot start it, it is
+started from what uv has kept.
 """
 
 import subprocess
@@ -61,7 +62,16 @@ def hand_over(folder, commit, arguments):
     """Run the command of a commit in the folder and return its exit code."""
     address = f"git+{checkout.top(folder).as_uri()}@{commit}"
     print(f"The check of commit {commit} is its own.", flush=True)
-    command = command_of(address, f"the check of commit {commit}", folder)
+    what = f"the check of commit {commit}"
+    try:
+        command = command_of(address, what, folder)
+    except CannotRunError:
+        print(
+            f"uv could not start {what} as it stands, so it is started from "
+            "what uv has kept, with no network.",
+            flush=True,
+        )
+        command = command_of(address, what, folder, offline=True)
     return subprocess.run(
         [*command, *arguments], cwd=folder, env=environment(), check=False
     ).returncode

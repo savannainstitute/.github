@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from conftest import Repository
+from conftest import Repository, uv_without_network
 from test_mark import GitHub
 
 TESTS = Path(__file__).parent
@@ -106,11 +106,11 @@ def test_mains_command_gets_arguments_the_installed_one_does_not_know(
 
 
 def test_with_no_network_the_last_main_resolved_runs_offline(
-    command, main_branch
+    command, main_branch, tmp_path
 ):
     assert "first check" in command("check").stdout
     lose(main_branch)
-    result = command("check")
+    result = command("check", PATH=uv_without_network(tmp_path / "programs"))
     assert "The command could not update" in result.stdout, result.stdout
     assert "first check started 1 held 1" in result.stdout, result.stdout
     assert result.returncode == 1

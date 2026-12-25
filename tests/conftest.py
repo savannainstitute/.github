@@ -6,6 +6,8 @@ import sys
 
 import pytest
 
+from standards import machine
+
 
 def pytest_configure(config):
     """Declare the needs marker for a run that does not load the plugin."""
@@ -86,6 +88,21 @@ def stand_in(folder, name, code):
         program.write_text(line, encoding="utf-8")
         program.chmod(0o755)
     return f"{folder}{os.pathsep}{os.environ['PATH']}"
+
+
+def uv_without_network(folder):
+    """Plant a uv that reaches no network, and return a PATH with it.
+
+    It refuses a call without --offline and passes every other one to uv.
+    """
+    code = (
+        "import subprocess\nimport sys\n\n"
+        'if "--offline" not in sys.argv:\n'
+        '    sys.exit("error: Failed to fetch: planted, with no network")\n'
+        f"uv = {machine.find('uv')!r}\n"
+        "sys.exit(subprocess.run([uv, *sys.argv[1:]]).returncode)\n"
+    )
+    return stand_in(folder, "uv", code)
 
 
 @pytest.fixture

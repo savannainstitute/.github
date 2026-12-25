@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
-from conftest import Repository
+from conftest import Repository, uv_without_network
 
 ROOT = Path(__file__).parents[1]
 README = "# Planted\n\nA planted repository.\n"
@@ -50,6 +50,18 @@ def test_a_commit_of_the_standards_repository_runs_its_own_check(
     assert "second mark\n" in standards(own, "mark").stdout
     sent = standards(own, "send", "--pr-text", str(text)).stdout
     assert f"second send --pr-text {text}\n" in sent
+
+
+def test_with_no_network_the_commits_own_check_starts_from_what_uv_kept(
+    own, standards, tmp_path
+):
+    commit = own.commit(STUB | {"stub.py": CODE.format(text="kept", code=1)})
+    assert "kept check" in standards(own, "check").stdout
+    path = uv_without_network(tmp_path / "programs")
+    result = standards(own, "check", PATH=path)
+    assert "from what uv has kept" in result.stdout, result.stdout
+    assert f"kept check {commit}\n" in result.stdout
+    assert result.returncode == 1
 
 
 def test_the_commits_own_check_is_told_to_update_no_further(own, standards):

@@ -121,19 +121,21 @@ class GitHub:
 
 
 def updating():
-    """Return cli.main's arguments for an update from a planted repository.
+    """Return what cli.main runs ahead of a subcommand.
 
-    PLANTED_SOURCE is its address. PLANTED_OFF leaves the update as shipped.
+    That is nothing, so that no run here reaches the real standards
+    repository, unless PLANTED_SOURCE gives the address of a planted one.
+    PLANTED_OFF then leaves the update as shipped.
     """
     source = os.environ.get("PLANTED_SOURCE")
     if not source:
-        return {}
+        return lambda *_: None
     from standards import update
 
     given = {"source": source}
     if not os.environ.get("PLANTED_OFF"):
         given["on"] = True
-    return {"before": functools.partial(update.before, **given)}
+    return functools.partial(update.before, **given)
 
 
 if __name__ == "__main__":
@@ -143,6 +145,6 @@ if __name__ == "__main__":
             arguments,
             gh=GitHub(state),
             installed=lambda: version,
-            **updating(),
+            before=updating(),
         )
     )

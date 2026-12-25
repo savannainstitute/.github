@@ -96,6 +96,14 @@ def test_the_newest_main_runs_in_the_commands_place(command, main_branch):
     assert "second fix started 1" in result.stdout, result.stdout
 
 
+def test_mains_command_gets_arguments_the_installed_one_does_not_know(
+    command,
+):
+    """An old install hands over before it reads the command line."""
+    result = command("added-later", "--new")
+    assert "first added-later --new started 1" in result.stdout, result.stdout
+
+
 def test_with_no_network_the_last_main_resolved_runs_offline(
     command, main_branch
 ):

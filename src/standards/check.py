@@ -5,7 +5,7 @@ step should have made. A finished run writes repos/<repository>/results/
 <commit>.json under the check's data folder: the repository, the commit, the
 base, the version of the check, a hash of the pull request's text it read and
 the outcome. A run in which a step could not start, and none failed, is not
-finished and writes nothing.
+finished and writes nothing, and neither does a run that left the tests out.
 """
 
 import json

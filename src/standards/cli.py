@@ -207,20 +207,22 @@ def main(
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
     arguments = sys.argv[1:] if argv is None else argv
-    args = parser().parse_args(arguments)
-    # The rules it renders are those of the clone it runs in.
-    if args.command == "render-rules":
-        return render_rules.update(Path.cwd(), args.check)
+    command = arguments[0] if arguments else None
     try:
-        ran = before(arguments, installed)
-        if ran is not None:
-            return ran
+        # Ahead of the parser, which may not know what a newer version takes.
+        if command != "render-rules":
+            ran = before(arguments, installed)
+            if ran is not None:
+                return ran
+        args = parser().parse_args(arguments)
+        if args.command == "render-rules":
+            return render_rules.update(Path.cwd(), args.check)
         if args.command == "fix":
             return fix.fix(Path.cwd())
         if args.command == "try":
             return trial.run(Path.cwd(), args.tests, gh)
         return run_check(args, Path.cwd(), gh, installed())
     except (CannotRunError, OSError) as error:
-        stopped = STOPPED.get(args.command, "The check could not finish")
+        stopped = STOPPED.get(command, "The check could not finish")
         print(f"{stopped}: {error}", file=sys.stderr)
         return check.EXIT[None]

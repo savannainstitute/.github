@@ -1,7 +1,7 @@
 # Policy for Savanna Institute repositories
 
-This guide says how Savanna Institute repositories are kept. Active repositories meet it by March
-5, 2027.
+This guide says how Savanna Institute repositories are kept. Active repositories meet it by March 5,
+2027.
 
 The [automated check reference](https://github.com/savannainstitute/.github/blob/main/docs/RULES.md)
 describes the available checks.

@@ -154,10 +154,10 @@ These local hooks use that environment so they check the working source and its 
 exceptions. Consumer repositories use the versioned hooks described above.
 
 Open a pull request here. The rule list is `src/standards/rules.py`; `docs/RULES.md` is rendered
-from it with `standards render-rules` and the files for coding agents with `render-agent`, and the self-test
-fails if either is out of date or if a rule has no planted example. Repositories adopt a release
-commit through an update pull request. The workflow and local hooks must reference that same commit;
-agent files must match the selected release. Do not update hooks independently with
+from it with `standards render-rules` and the files for coding agents with `render-agent`, and the
+self-test fails if either is out of date or if a rule has no planted example. Repositories adopt a
+release commit through an update pull request. The workflow and local hooks must reference that same
+commit; agent files must match the selected release. Do not update hooks independently with
 `pre-commit autoupdate`.
 
 ## Adopting and rolling back a release

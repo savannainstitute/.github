@@ -68,7 +68,7 @@ expect_no_lint <- function(result) {
   testthat::expect_identical(result$status, 0L)
 }
 
-test_that("a function of R/ may call functions of another file of R/", {
+test_that("a function of the R folder may call functions of its other files", {
   files <- list(
     define("tallest", "widest(shortest(values))"),
     paste0(
@@ -80,7 +80,7 @@ test_that("a function of R/ may call functions of another file of R/", {
   expect_no_lint(run_lintr_on(files))
 })
 
-test_that("a function of R/ may be passed as a value from another file", {
+test_that("a function of the R folder may be passed as a value across files", {
   files <- list(
     define("plot_mean", "mean(values)"),
     define("all_means", "lapply(values, plot_mean)")
@@ -128,7 +128,7 @@ test_that("a package that is not installed is reported across files", {
   expect_identical(reported(result$output), c("plot_mean", "1 lint(s)"))
 })
 
-test_that("a subfolder, an if and a file outside R/ declare no name", {
+test_that("a subfolder, an if and a file at the top declare no name", {
   files <- list(
     define("nested_mean", "mean(values)"),
     paste0(
@@ -155,7 +155,7 @@ test_that("a subfolder, an if and a file outside R/ declare no name", {
   )
 })
 
-test_that("no file of R/ is run", {
+test_that("no file of the R folder is run", {
   files <- list('stop("the lint runs no file")')
   names(files) <- in_r("stops.R")
   expect_no_lint(run_lintr_on(files))
@@ -176,7 +176,7 @@ test_that("a file that does not parse leaves the other files' names", {
   )
 })
 
-test_that("a repository with no R/ folder is linted as it is", {
+test_that("a repository with no R folder is linted as it is", {
   files <- list("values <- c(1, 2, 3)\nprint(mean(values))")
   names(files) <- "analysis.R"
   expect_no_lint(run_lintr_on(files))
@@ -191,7 +191,7 @@ test_that("a file that starts with a byte order mark declares its names", {
   expect_no_lint(run_lintr_on(files))
 })
 
-test_that("an operator that another file of R/ defines is known", {
+test_that("an operator that another file of the R folder defines is known", {
   files <- list(
     "`%+%` <- function(left, right) {\n  paste0(left, right)\n}",
     define("greet", 'values %+% "!"')

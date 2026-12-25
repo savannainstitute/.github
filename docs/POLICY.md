@@ -17,9 +17,9 @@ required of members and outside collaborators by March 5, 2027.
 
 Changes to the default branch go through pull requests, including the owner's work. Only the owner
 merges. Owners may merge their own pull requests once required checks pass; a second GitHub approval
-is not generally required. Scientific review below is a separate responsibility. The default branch
-is never pushed to directly, force pushed, or deleted. Each repository's protections are turned on
-with its owner, once the check has passed there.
+is not generally required. Scientific review below is a separate responsibility. After its first
+commit, the default branch is never pushed to directly, and it is never force pushed or deleted.
+Each repository's protections are turned on with its owner, once the check has passed there.
 
 A new repository starts private. An organization owner makes it public after a look at its full
 history for secrets, personal data, unpublished results, sensitive locations, and partner

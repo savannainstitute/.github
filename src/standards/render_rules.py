@@ -1,4 +1,8 @@
-"""Render docs/RULES.md from the rule list, or check that it is current."""
+"""Render the rule list for people and for the plugin, or check both files.
+
+docs/RULES.md is the reference a person reads. plugins/standards/rules.md is
+what the plugin gives Claude at the start of a session, one item a rule.
+"""
 
 from pathlib import Path
 
@@ -39,6 +43,14 @@ INTRO = [
     "does not require a change to an external interface or scientific "
     "meaning.",
 ]
+
+PLUGIN_INTRO = (
+    "The `standards` command reads each commit of a Savanna Institute "
+    "repository against these rules. A rule that blocks fails the check, and "
+    "a rule that warns is printed and fails nothing. The "
+    "[reference](https://github.com/savannainstitute/"
+    ".github/blob/main/docs/RULES.md) shows the shapes each rule looks for."
+)
 
 
 def wrap(paragraph):
@@ -89,22 +101,40 @@ def render():
     return "".join(parts).rstrip("\n") + "\n"
 
 
-def target(root):
-    """Path of the rendered file inside the standards checkout at root."""
-    return Path(root) / "docs" / "RULES.md"
+def render_plugin():
+    """Return the rule list as the plugin gives it, one item a rule."""
+    parts = ["# The rules the check reads\n\n", wrap(PLUGIN_INTRO)]
+    for heading, blocks in (
+        ("Rules that block", True),
+        ("Rules that warn", False),
+    ):
+        parts.append(f"## {heading}\n\n")
+        parts.extend(
+            fill(f"`{rule.id}`: {rule.rule} {rule.fix}", "- ", "  ") + "\n"
+            for rule in RULES
+            if rule.blocks == blocks
+        )
+        parts.append("\n")
+    return "".join(parts).rstrip("\n") + "\n"
+
+
+FILES = {
+    "docs/RULES.md": render,
+    "plugins/standards/rules.md": render_plugin,
+}
 
 
 def update(root, check):
-    """Write the file under root, or with check return 1 if it is stale."""
-    path = target(root)
-    text = render()
-    if check:
-        current = path.read_text(encoding="utf-8") if path.is_file() else ""
-        if current != text:
+    """Write each file under root, or with check return 1 if one is stale."""
+    stale = 0
+    for name, rendered in FILES.items():
+        path = Path(root) / name
+        text = rendered()
+        if not check:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8", newline="\n")
+            print(f"wrote {path}")
+        elif not path.is_file() or path.read_text("utf-8") != text:
             print(f"{path} is stale; run standards render-rules")
-            return 1
-        return 0
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8", newline="\n")
-    print(f"wrote {path}")
-    return 0
+            stale = 1
+    return stale

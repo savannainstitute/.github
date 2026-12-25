@@ -3,9 +3,9 @@
 python github_stand_in.py STATE VERSION ARGUMENTS...
 
 STATE is the JSON file: the repository's name and default branch, whether the
-person may push, the bare repository that holds its commits, its pull
-requests and the statuses posted. VERSION stands for the commit the command
-was installed from.
+person may push, the bare repository that holds its commits, the statuses its
+default branch asks for, its pull requests and the statuses posted. VERSION
+stands for the commit the command was installed from.
 """
 
 import functools
@@ -113,6 +113,19 @@ class GitHub:
         pull = self.state["pulls"][int(rest) - 1]
         pull.update(fields)
         return pull
+
+    def get_rules(self, rest, query, _fields):
+        """Return one page of the rules of the default branch."""
+        assert rest == f"branches/{self.state['default_branch']}"
+        checks = [{"context": name} for name in self.state["asked"]]
+        rules = [
+            {"type": "deletion"},
+            {
+                "type": "required_status_checks",
+                "parameters": {"required_status_checks": checks},
+            },
+        ]
+        return self.page(rules, query)
 
     def post_statuses(self, rest, _query, fields):
         """Post a status on a commit GitHub holds."""

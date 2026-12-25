@@ -1,4 +1,4 @@
-"""docs/RULES.md is what the rule list renders, and every rule renders once."""
+"""Each rendered file is what the rule list gives, and a rule renders once."""
 
 from pathlib import Path
 
@@ -8,8 +8,20 @@ ROOT = Path(__file__).parents[1]
 
 
 def test_rules_doc_is_current():
-    rendered = render_rules.target(ROOT).read_text(encoding="utf-8")
+    rendered = (ROOT / "docs" / "RULES.md").read_text(encoding="utf-8")
     assert rendered == render_rules.render()
+
+
+def test_the_plugins_rules_are_current():
+    path = ROOT / "plugins" / "standards" / "rules.md"
+    rendered = path.read_text(encoding="utf-8")
+    assert rendered == render_rules.render_plugin()
+
+
+def test_the_plugins_rules_hold_the_words_of_every_rule():
+    text = " ".join(render_rules.render_plugin().split())
+    for rule in rules.RULES:
+        assert f"- `{rule.id}`: {rule.rule} {rule.fix}" in text
 
 
 def test_every_rule_has_a_heading():

@@ -7,6 +7,7 @@ standards repository, `standards try` shows what a change to the check does.
 """
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from standards import (
     github,
     hand_over,
     mark,
+    plugin_hooks,
     render_rules,
     trial,
     update,
@@ -74,6 +76,14 @@ by the change's, and what the change adds and removes is printed. The public
 repositories' part is also written to a file for the pull request; the private
 ones appear on the screen alone. It ends with 0 when both versions read every
 repository, and 2 when one was not read or it could not start."""
+HOOK = """Answer a hook of the plugin. Claude Code runs it, and nobody has to.
+
+session-start prints what the setup has left to do in your Claude Code
+settings, or nothing. before-push reads a tool call on its standard input and
+prints a refusal where the call pushes to a repository that asks for the
+check's mark. It ends with 0 either way."""
+# What answers at once, and is never handed to a newer version.
+AT_ONCE = {"render-rules", "hook"}
 # How the message of a command that could not finish begins.
 STOPPED = {
     "send": "Nothing was sent",
@@ -150,15 +160,22 @@ def parser():
     )
     rendering = commands.add_parser(
         "render-rules",
-        help="write docs/RULES.md of the standards repository",
-        description="Write docs/RULES.md from the rule list. Run it in the "
-        "standards repository after a rule changes.",
+        help="write the rendered rules of the standards repository",
+        description="Write docs/RULES.md and the plugin's rules.md from the "
+        "rule list. Run it in the standards repository after a rule changes.",
     )
     rendering.add_argument(
         "--check",
         action="store_true",
-        help="write nothing, and exit with 1 when the file is stale",
+        help="write nothing, and exit with 1 when a file is stale",
     )
+    hooking = commands.add_parser(
+        "hook",
+        help="answer a hook of the Claude Code plugin",
+        description=HOOK,
+        **layout,
+    )
+    hooking.add_argument("event", choices=["session-start", "before-push"])
     return top
 
 
@@ -211,13 +228,17 @@ def main(
     command = arguments[0] if arguments else None
     try:
         # Ahead of the parser, which may not know what a newer version takes.
-        if command != "render-rules":
+        if command not in AT_ONCE:
             ran = before(arguments, installed)
             if ran is not None:
                 return ran
         args = parser().parse_args(arguments)
         if args.command == "render-rules":
             return render_rules.update(Path.cwd(), args.check)
+        if args.command == "hook":
+            if args.event == "session-start":
+                return plugin_hooks.session_start()
+            return plugin_hooks.before_push(json.load(sys.stdin.buffer), gh)
         if args.command == "fix":
             return fix.fix(Path.cwd())
         if args.command == "try":

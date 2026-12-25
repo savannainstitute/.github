@@ -15,7 +15,21 @@ DOCUMENTS = (
     "docs/RULES.md",
     "docs/scientific-review.md",
     "src/standards/overrides/README.md",
+    *(
+        path.relative_to(ROOT).as_posix()
+        for path in sorted((ROOT / "plugins").rglob("*.md"))
+    ),
 )
+
+
+def test_the_plugins_pages_are_among_the_documents():
+    """The README, a skill and a page two folders below it are found."""
+    skill = "plugins/standards/skills/start-project"
+    assert {
+        "plugins/standards/README.md",
+        f"{skill}/SKILL.md",
+        f"{skill}/kinds/r-package.md",
+    } <= set(DOCUMENTS)
 
 
 @pytest.mark.parametrize("document", DOCUMENTS)

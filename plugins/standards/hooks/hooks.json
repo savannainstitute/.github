@@ -1,11 +1,38 @@
 {
+  "description": "Gives a session the rules, and refuses a git push where GitHub asks for the mark. Each timeout is in seconds, from runs timed on one Windows laptop: before-push took up to 1.5 with its calls to GitHub and session-start up to 0.25, and 30 leaves room for a slow network or computer.",
   "hooks": {
     "SessionStart": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "echo standards-plugin-stub loaded from the SessionStart hook"
+            "command": "cat \"${CLAUDE_PLUGIN_ROOT}/rules.md\"; cat \"${CLAUDE_PLUGIN_ROOT}/instructions.md\""
+          },
+          {
+            "type": "command",
+            "command": "standards hook session-start || echo 'This session finds no standards command, or one older than this plugin, so no change can be checked here yet. The skill standards:set-up installs or updates it, before the first commit.'",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(git *push*)",
+            "command": "standards hook before-push; exit 0",
+            "timeout": 30,
+            "onFailure": "continue"
+          },
+          {
+            "type": "command",
+            "if": "PowerShell(git *push*)",
+            "command": "standards hook before-push; exit 0",
+            "timeout": 30,
+            "onFailure": "continue"
           }
         ]
       }

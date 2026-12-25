@@ -69,6 +69,25 @@ class Repository:
         self.git("push", "-q", "origin", "HEAD:refs/heads/main")
 
 
+def stand_in(folder, name, code):
+    """Plant a program that runs this Python code, and return a PATH with it.
+
+    A command run with that PATH finds it ahead of the computer's own.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    script = folder / f"planted_{name}.py"
+    script.write_text(code, encoding="utf-8")
+    if os.name == "nt":
+        line = f'@"{sys.executable}" "{script}" %*\n'
+        (folder / f"{name}.cmd").write_text(line, encoding="utf-8")
+    else:
+        program = folder / name
+        line = f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n'
+        program.write_text(line, encoding="utf-8")
+        program.chmod(0o755)
+    return f"{folder}{os.pathsep}{os.environ['PATH']}"
+
+
 @pytest.fixture
 def repository(tmp_path):
     """Return a new clone with its origin."""

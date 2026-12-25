@@ -47,11 +47,27 @@ def rig_answer(rig, *arguments):
         check=False,
     )
     try:
-        return json.loads(result.stdout)
+        answer = json.loads(result.stdout)
     except json.JSONDecodeError as error:
         raise CannotRunError(
             f"rig {' '.join(arguments)} did not answer: "
             + result.stderr.strip()
+        ) from error
+    # A rig that fails answers an object that holds its error.
+    if result.returncode:
+        raise CannotRunError(
+            f"rig {' '.join(arguments)} failed: {json.dumps(answer)}"
+        )
+    return answer
+
+
+def release(rig):
+    """Return the version of R that is the release, which rig asks for."""
+    try:
+        return rig_answer(rig, "resolve", "release")[0]["version"]
+    except CannotRunError as error:
+        raise CannotRunError(
+            f"rig could not ask which R is the release. {error}"
         ) from error
 
 
@@ -195,7 +211,7 @@ def packages(run):
     version = locked_version(folder) if kind == "renv" else None
     rig = machine.find("rig")
     if version is None:
-        version = rig_answer(rig, "resolve", "release")[0]["version"]
+        version = release(rig)
     path = rscript(version, rig_answer(rig, "list"))
     print(f"R {version}, for a repository of the kind {kind}")
     shared = tools_library(run, path, version)

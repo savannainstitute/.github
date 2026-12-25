@@ -1,17 +1,10 @@
 """Report coverage and enforce centrally reviewed repository targets.
 
-Usage:
-    coverage-gate --report FILE [--report FILE ...] [--repo-dir DIR]
-                  [--base SHA] [--head SHA] [--repo OWNER/NAME]
-                  [--standards-root DIR]
-
 Cobertura reports measure executed lines. Repository targets and rationale
-live in overrides/<repo>/coverage.yaml in the selected standards release.
+live in overrides/<repo>/coverage.yaml of this package.
 """
 
-import argparse
 import math
-import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path, PurePosixPath
 
@@ -27,7 +20,7 @@ def settings():
 
 
 def policy(standards_root, repo_name):
-    """Load and validate targets from the selected standards release."""
+    """Load and validate the repository's targets, or the defaults."""
     data = settings()
     file = rules_check.override_file(
         standards_root, repo_name, "coverage.yaml"
@@ -150,46 +143,26 @@ def decide(repo_percent, targets, changed_counts):
     return True, message
 
 
-def main(argv=None):
-    """Report coverage; return 1 for unmet targets or missing measurements."""
-    parser = argparse.ArgumentParser(
-        description=__doc__,
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )
-    parser.add_argument("--report", action="append", required=True)
-    parser.add_argument("--repo-dir", default=".")
-    parser.add_argument("--base")
-    parser.add_argument("--head", default="HEAD")
-    parser.add_argument("--repo")
-    parser.add_argument("--standards-root")
-    args = parser.parse_args(argv)
-    targets = policy(args.standards_root, args.repo)
+def gate(repo_dir, reports, base, head, repo_name, standards_root):
+    """Report coverage from the reports the test steps should have written.
+
+    Return (passes, message). A report that was not written fails, and so
+    does a repository with targets and nothing measured.
+    """
+    targets = policy(standards_root, repo_name)
     enforced = any(
         targets.get(key) is not None
         for key in ("floor_percent", "changed_lines_percent")
     )
-    reports = [r for r in args.report if Path(r).is_file()]
-    if not reports:
-        print("No coverage report was written; nothing to measure.")
-        return 1 if enforced else 0
-    lines = load_lines(args.repo_dir, reports)
+    missing = [str(report) for report in reports if not report.is_file()]
+    if missing:
+        return False, "A test step wrote no report: " + ", ".join(missing)
+    lines = load_lines(repo_dir, reports)
     covered, measured = total(lines)
     if not measured:
-        print("Coverage report contains no measured lines.")
-        return 1 if enforced else 0
-    repo_percent = 100 * covered / measured
-    added = {}
-    if args.base:
-        diff = rules_check.parse_diff(args.repo_dir, args.base, args.head)
-        added = {
-            path: [n for n, _ in change["added"]]
-            for path, change in diff.items()
-        }
-    changed_counts = changed(lines, added) if args.base else None
-    passes, message = decide(repo_percent, targets, changed_counts)
-    print(message)
-    return 0 if passes else 1
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+        return not enforced, "No line of code was measured."
+    diff = rules_check.parse_diff(repo_dir, base, head)
+    added = {
+        path: [n for n, _ in change["added"]] for path, change in diff.items()
+    }
+    return decide(100 * covered / measured, targets, changed(lines, added))

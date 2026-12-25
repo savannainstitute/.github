@@ -1,0 +1,101 @@
+"""A person's repository with its remote, and the command as they run it."""
+
+import os
+import subprocess
+import sys
+
+import pytest
+
+
+def pytest_configure(config):
+    """Declare the needs marker for a run that does not load the plugin."""
+    config.addinivalue_line(
+        "markers",
+        "needs(reason): the test needs what the reason names; "
+        "leave these out with -m 'not needs'",
+    )
+
+
+class Repository:
+    """A clone at folder whose origin is a bare repository beside it."""
+
+    def __init__(self, root, name="planted"):
+        """Make the bare origin savannainstitute/<name> and an empty clone."""
+        self.folder = root / "work" / name
+        self.origin = root / "remote" / "savannainstitute" / f"{name}.git"
+        self.folder.mkdir(parents=True)
+        self.origin.mkdir(parents=True)
+        self.git("init", "-q", "--bare", "-b", "main", folder=self.origin)
+        self.git("init", "-q", "-b", "main")
+        self.git("remote", "add", "origin", self.origin.as_posix())
+
+    def git(self, *args, folder=None):
+        """Run git with no setting of this machine and return its output."""
+        env = dict(
+            os.environ,
+            # A machine's own commit hook can refuse a planted message.
+            GIT_CONFIG_GLOBAL=os.devnull,
+            GIT_CONFIG_NOSYSTEM="1",
+            GIT_AUTHOR_NAME="t",
+            GIT_AUTHOR_EMAIL="t@example.org",
+            GIT_COMMITTER_NAME="t",
+            GIT_COMMITTER_EMAIL="t@example.org",
+        )
+        return subprocess.run(
+            ["git", "-C", str(folder or self.folder), *args],
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env=env,
+        ).stdout.strip()
+
+    def write(self, files):
+        """Write each path's text into the clone, with no line ending added."""
+        for path, text in files.items():
+            target = self.folder / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8", newline="\n")
+
+    def commit(self, files, message="Change"):
+        """Write the files, commit everything not ignored, return the id."""
+        self.write(files)
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", message)
+        return self.git("rev-parse", "HEAD")
+
+    def push(self):
+        """Push the commit checked out to the origin's main."""
+        self.git("push", "-q", "origin", "HEAD:refs/heads/main")
+
+
+@pytest.fixture
+def repository(tmp_path):
+    """Return a new clone with its origin."""
+    return Repository(tmp_path)
+
+
+@pytest.fixture(scope="session")
+def data(tmp_path_factory):
+    """Return the folder the command keeps its files in for these tests."""
+    return tmp_path_factory.mktemp("data")
+
+
+@pytest.fixture
+def standards(data):
+    """Return a function that runs the command in a repository's folder."""
+
+    def run(repository, *args, **variables):
+        return subprocess.run(
+            [sys.executable, "-m", "standards", *args],
+            cwd=repository.folder,
+            env={**os.environ, "STANDARDS_DATA": str(data), **variables},
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+
+    return run

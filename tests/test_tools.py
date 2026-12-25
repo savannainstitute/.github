@@ -1,16 +1,161 @@
-"""The tool entry points find the shipped settings and refuse bad usage."""
+"""The formatters use the shipped settings, whatever the repository holds.
 
-import shlex
+PLANTS holds one failure of each markdownlint rule the check ran with, and
+the rules rumdl reports for that text. Both tools were run on each text.
+"""
+
+import json
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
-import yaml
 
-from standards import tools
+from standards import markdown_wrap, rules_check, tools
+from standards.machine import environment
 
-CONFIGS = Path(__file__).parents[1] / "src" / "standards" / "configs"
+ROOT = Path(__file__).parents[1]
+CONFIGS = ROOT / "src" / "standards" / "configs"
+LONG = " ".join(["word"] * 25)
+PLANTS = {
+    "# T\n\n### Skipped\n": {"MD001"},
+    "# T\n\nTwo\n---\n\n## Three\n": {"MD003"},
+    "# T\n\n- a\n- b\n\nText.\n\n* c\n* d\n": {"MD004"},
+    "# T\n\n- a\n  - b\n   - c\n": {"MD005", "MD007"},
+    "# T\n\n- a\n    - b\n": {"MD007"},
+    "# T\n\nTrailing space. \n": {"MD009"},
+    "# T\n\nA\ttab.\n": {"MD010"},
+    "# T\n\n```text\n\ttab\n```\n": {"MD010"},
+    "# T\n\nSee (text)[https://example.org].\n": {"MD011"},
+    "# T\n\n\nText.\n": {"MD012"},
+    f"# T\n\n{LONG}\n": {"MD013"},
+    f"# {LONG}\n": {"MD013"},
+    f"# T\n\n- {LONG}\n": {"MD013"},
+    f"# T\n\n> {LONG}\n": {"MD013"},
+    "# T\n\nA short\nline pair.\n": {"MD013"},
+    "# T\n\n```sh\n$ ls\n```\n": {"MD014"},
+    "#T\n\nText.\n": {"MD018", "MD041"},
+    "#  T\n": {"MD019", "MD064"},
+    "#T#\n": {"MD018", "MD041"},
+    "#  T  #\n": {"MD019", "MD021", "MD064"},
+    "# T\nText.\n": {"MD022"},
+    "# T\n\n  ## Indented\n": {"MD023"},
+    "# T\n\n## A\n\n### Same\n\n## C\n\n### Same\n": {"MD024"},
+    "# T\n\nText.\n\n# U\n": {"MD025"},
+    "# Title.\n": {"MD026"},
+    "# T\n\n>  two spaces\n": {"MD027"},
+    "# T\n\n> a\n\n> b\n": {"MD028"},
+    "# T\n\n1. a\n3. b\n": {"MD029"},
+    "# T\n\n-  a\n": {"MD030"},
+    "# T\n\nText.\n```text\nx\n```\n": {"MD031"},
+    "# T\n\nText.\n- a\n": {"MD032"},
+    "# T\n\n<b>bold</b>\n": {"MD033"},
+    "# T\n\nhttps://example.org/a\n": {"MD034"},
+    "# T\n\n---\n\nText.\n\n***\n": {"MD035"},
+    "# T\n\n**Heading like**\n\nText.\n": {"MD036"},
+    "# T\n\nSome ** bold ** text.\n": {"MD037"},
+    "# T\n\nSome ` code` text.\n": {"MD038"},
+    "# T\n\nA [ link ](https://example.org) here.\n": {"MD039", "MD059"},
+    "# T\n\n```\nx\n```\n": {"MD040"},
+    "Text first.\n": {"MD041"},
+    "# T\n\nAn [empty]() link.\n": {"MD042"},
+    "# T\n\n![](a.png)\n": {"MD045"},
+    "# T\n\n```text\nx\n```\n\nText.\n\n    indented\n": {"MD046"},
+    "# T\n\nNo newline": {"MD047"},
+    "# T\n\n```text\nx\n```\n\n~~~text\ny\n~~~\n": {"MD048"},
+    "# T\n\nAn *a* and _b_ end.\n": {"MD049"},
+    "# T\n\nA **a** and __b__ end.\n": {"MD050"},
+    "# T\n\nA [name](#nowhere) end.\n": {"MD051"},
+    "# T\n\nA [text][missing] end.\n": {"MD052"},
+    "# T\n\nText.\n\n[unused]: https://example.org\n": {"MD053"},
+    "# T\n\n| a | b |\n| - | - |\n1 | 2\n": {"MD055", "MD060"},
+    "# T\n\n| a | b |\n| - | - |\n| 1 |\n": {"MD056", "MD060"},
+    "# T\n\nText.\n| a | b |\n| - | - |\n| 1 | 2 |\n": {"MD058"},
+    "# T\n\nClick [here](https://example.org).\n": {"MD059"},
+    "# T\n\n| a | bbbb |\n|---|--- |\n| 1 | 2 |\n": {"MD060"},
+    "# T\n\nTwo  spaces inside.\n": {"MD064"},
+}
+
+
+def rumdl(folder, *arguments):
+    """Run rumdl with the shipped settings and return its output."""
+    result = subprocess.run(
+        [*tools.rumdl(*arguments), *(p.name for p in folder.glob("*.md"))],
+        cwd=folder,
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert result.returncode in (0, 1), result.stderr
+    return result.stdout
+
+
+def reported(folder):
+    """Return {file name: rules} for what rumdl reports in the folder."""
+    found = {}
+    for line in rumdl(
+        folder, "check", "--output-format", "json-lines"
+    ).splitlines():
+        row = json.loads(line)
+        found.setdefault(Path(row["file"]).name, set()).add(row["rule"])
+    return found
+
+
+def plant(folder):
+    """Write each planted text to its own file; return {name: rules}."""
+    expected = {}
+    for number, (text, found) in enumerate(PLANTS.items()):
+        path = folder / f"{number}.md"
+        path.write_text(text, encoding="utf-8", newline="\n")
+        expected[path.name] = found
+    return expected
+
+
+def test_each_lint_failure_the_check_caught_is_still_reported(tmp_path):
+    expected = plant(tmp_path)
+    assert reported(tmp_path) == expected
+
+
+def test_one_fix_leaves_only_what_a_person_corrects(tmp_path):
+    """What stays is a rule with no safe fix; a second fix changes nothing."""
+    plant(tmp_path)
+    by_hand = {"MD001", "MD011", "MD013", "MD014", "MD018", "MD024", "MD025"}
+    by_hand |= {"MD026", "MD028", "MD033", "MD036", "MD037", "MD041", "MD042"}
+    by_hand |= {"MD045", "MD051", "MD052", "MD053", "MD059"}
+    rumdl(tmp_path, "fmt", "--silent")
+    assert set().union(*reported(tmp_path).values()) == by_hand
+    once = {p.name: p.read_bytes() for p in tmp_path.glob("*.md")}
+    rumdl(tmp_path, "fmt", "--silent")
+    assert once == {p.name: p.read_bytes() for p in tmp_path.glob("*.md")}
+
+
+def test_an_instruction_file_is_formatted_and_never_linted(tmp_path):
+    """The text has no heading, inline HTML, a bare URL and a short pair."""
+    text = "@AGENTS.md\n\n<b>See</b> https://example.org\nfor more.\n"
+    (tmp_path / "CLAUDE.md").write_text(text, encoding="utf-8")
+    assert reported(tmp_path) == {"CLAUDE.md": {"MD013"}}
+
+
+def test_generated_markdown_is_filled_to_the_width_of_the_settings():
+    text = (CONFIGS / "rumdl.toml").read_text(encoding="utf-8")
+    assert f"\nline-length = {markdown_wrap.WIDTH}\n" in text
+
+
+@pytest.mark.parametrize("write", [False, True])
+def test_air_reads_the_shipped_settings_and_no_other(tmp_path, write):
+    """At a width of 20 the first file would wrap; the second is a miss."""
+    files = {
+        "air.toml": "[format]\nline-width = 20\n",
+        "R/a.R": "values <- c(100000, 200000, 300000)\n",
+        "b.R": "x<-1\n",
+    }
+    for path, text in files.items():
+        (tmp_path / path).parent.mkdir(exist_ok=True)
+        (tmp_path / path).write_text(text, encoding="utf-8", newline="\n")
+    code, differ = tools.air(tmp_path, ["R/a.R", "b.R"], environment(), write)
+    assert (code, differ) == (0, ["b.R"])
+    after = (tmp_path / "b.R").read_text(encoding="utf-8")
+    assert after == ("x <- 1\n" if write else files["b.R"])
+    assert (tmp_path / "air.toml").read_text() == files["air.toml"]
 
 
 def test_config_path_is_the_shipped_file():
@@ -25,43 +170,12 @@ def test_unknown_config_names_itself():
         tools.config_path("x")
 
 
-@pytest.mark.parametrize("argv", [[], ["lint"]])
-def test_ruff_needs_check_or_format(argv):
-    with pytest.raises(SystemExit, match="usage: standards-ruff"):
-        tools.run_ruff(argv)
-
-
-def test_config_command_needs_one_name():
-    with pytest.raises(SystemExit, match="usage: standards-config NAME"):
-        tools.print_config_path(["a", "b"])
-
-
-def test_markdown_missing_node_explains_installation(monkeypatch):
-    """A missing Node installation produces an actionable prerequisite."""
-    monkeypatch.setattr(tools.shutil, "which", lambda _name: None)
-    with pytest.raises(SystemExit, match="Install Node.js 24"):
-        tools.main_markdown()
-
-
-def test_local_rules_hook_accepts_the_standards_repository():
-    """Rule examples pass when the hook loads their recorded exceptions."""
-    root = Path(__file__).parents[1]
-    config = yaml.safe_load((root / ".pre-commit-config.yaml").read_text())
-    hooks = config["repos"][0]["hooks"]
-    entry = next(
-        hook["entry"] for hook in hooks if hook["id"] == "rules-check"
+def test_this_repositorys_exceptions_are_read_from_the_package():
+    """The files exempt.yaml names hold the shapes the rules look for."""
+    name = "savannainstitute/.github"
+    exempt = rules_check.load_exempt(tools.PACKAGE, name)
+    assert "src/standards/rules.py" in {path for path, _ in exempt}
+    findings = rules_check.run(
+        ROOT, repo_name=name, standards_root=tools.PACKAGE
     )
-    result = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "standards.rules_check",
-            *shlex.split(entry)[1:],
-        ],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert "0 blocking finding(s)" in result.stdout
+    assert [f for f in findings if (f.path, f.rule) in exempt] == []

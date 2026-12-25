@@ -1,0 +1,243 @@
+"""The check's own checkout of one commit, apart from the person's files.
+
+prepare() reads the person's repository, never writes to it, and sets a
+checkout under the check's data folder to the exact commit: every file as
+committed, with no line-ending conversion and nothing else beside it. The
+branches and tags are fetched from the repository's remote first, and the
+base is the merge base of the commit and the remote's default branch, or an
+empty commit for a remote that has no branch yet.
+"""
+
+import hashlib
+import re
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+from standards import machine
+from standards.machine import CannotRunError
+
+# The same commit on every computer, so a new repository has a stable base.
+EMPTY = {
+    "GIT_AUTHOR_NAME": "standards",
+    "GIT_AUTHOR_EMAIL": "standards@example.org",
+    "GIT_AUTHOR_DATE": "2000-01-01T00:00:00Z",
+    "GIT_COMMITTER_NAME": "standards",
+    "GIT_COMMITTER_EMAIL": "standards@example.org",
+    "GIT_COMMITTER_DATE": "2000-01-01T00:00:00Z",
+}
+SETTINGS = """[core]
+\tautocrlf = false
+\teol = lf
+\tlongpaths = true
+\thooksPath = /dev/null
+\tfsmonitor = false
+[gc]
+\tauto = 0
+[maintenance]
+\tauto = false
+"""
+# In info/attributes this wins over the repository's own text and eol lines.
+AS_COMMITTED = "* -text\n"
+
+
+@dataclass(frozen=True)
+class Checkout:
+    """One commit set out for the check.
+
+    home holds what the check keeps for the repository, folder is the
+    checkout in it, source is the person's repository, and address and
+    repository are its remote's address and owner/name, or None.
+    """
+
+    home: Path
+    folder: Path
+    commit: str
+    base: str
+    source: Path
+    address: str | None
+    repository: str | None
+
+    def git(self, *args, **variables):
+        """Run git in the checkout and return its output."""
+        return git(self.folder, *args, **variables)
+
+    def tracked(self, *patterns):
+        """Return the tracked paths that match any of the git patterns."""
+        out = self.git("ls-files", "-z", "--", *patterns)
+        return [path for path in out.split("\0") if path]
+
+
+def git(folder, *args, **variables):
+    """Run git in a folder and return its output, or raise CannotRunError."""
+    result = subprocess.run(
+        ["git", "-C", str(folder), *args],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        env=machine.environment(GIT_TERMINAL_PROMPT="0", **variables),
+    )
+    if result.returncode:
+        raise CannotRunError(
+            f"git {' '.join(args[:2])} failed in {folder}: "
+            + result.stderr.strip()
+        )
+    return result.stdout
+
+
+def repository_name(address):
+    """Return owner/name, the last two parts of a remote's address."""
+    parts = re.split(r"[/:\\]+", address.rstrip("/\\"))
+    if len(parts) < 2:
+        raise CannotRunError(f"The remote's address {address} names no owner.")
+    return f"{parts[-2]}/{parts[-1].removesuffix('.git')}"
+
+
+def remote(source):
+    """Return (name, address to fetch) of origin, or (None, None)."""
+    if "origin" not in git(source, "remote").split():
+        return None, None
+    # get-url applies the person's insteadOf lines; the name must not.
+    named = git(source, "config", "--get", "remote.origin.url").strip()
+    return repository_name(named), git(
+        source, "remote", "get-url", "origin"
+    ).strip()
+
+
+def home_of(data, source, name):
+    """Return the folder the check keeps for one repository."""
+    if name:
+        folder = name.replace("/", "--")
+    else:
+        key = hashlib.sha256(str(source).encode()).hexdigest()[:12]
+        folder = f"no-remote--{source.name}-{key}"
+    return data / "repos" / folder
+
+
+def initialize(folder):
+    """Make the checkout's repository, or write its settings again."""
+    config = folder / ".git" / "config"
+    config.unlink(missing_ok=True)
+    folder.mkdir(parents=True, exist_ok=True)
+    git(folder, "init", "-q", "--template=")
+    with open(config, "a", encoding="utf-8", newline="\n") as stream:
+        stream.write(SETTINGS)
+    info = folder / ".git" / "info"
+    info.mkdir(exist_ok=True)
+    (info / "attributes").write_text(AS_COMMITTED, encoding="utf-8")
+
+
+def fetch_commit(folder, source, commit):
+    """Bring the commit and its history from the person's repository."""
+    git(
+        folder,
+        "-c",
+        "protocol.version=2",
+        "fetch",
+        "--quiet",
+        "--no-tags",
+        "--no-write-fetch-head",
+        str(source),
+        commit,
+    )
+
+
+def default_branch(folder, address):
+    """Return the remote's default branch, or None when it has no branch."""
+    out = git(folder, "ls-remote", "--symref", address, "HEAD", "refs/heads/*")
+    if not out.strip():
+        return None
+    head = re.search(r"^ref: refs/heads/(\S+)\tHEAD$", out, re.M)
+    if head is None or f"\trefs/heads/{head[1]}\n" not in out:
+        raise CannotRunError(
+            f"{address} has branches, and its default branch is none of them."
+        )
+    return head[1]
+
+
+def fetch_remote(folder, address):
+    """Bring every branch and tag of the remote, dropping the ones it lost."""
+    git(
+        folder,
+        "fetch",
+        "--quiet",
+        "--force",
+        "--prune",
+        "--no-write-fetch-head",
+        address,
+        "+refs/heads/*:refs/remotes/origin/*",
+        "+refs/tags/*:refs/tags/*",
+    )
+
+
+def base_of(folder, commit, branch):
+    """Return the merge base with the branch, or an empty commit for None."""
+    if branch is None:
+        tree = git(folder, "mktree").strip()
+        return git(folder, "commit-tree", tree, "-m", "Empty", **EMPTY).strip()
+    try:
+        return git(
+            folder, "merge-base", commit, f"refs/remotes/origin/{branch}"
+        ).strip()
+    except CannotRunError as error:
+        raise CannotRunError(
+            f"Commit {commit} shares no history with the remote's {branch}."
+        ) from error
+
+
+def set_to(folder, commit):
+    """Leave exactly the commit's files in the checkout."""
+    git(folder, "clean", "-ffdxq")
+    git(
+        folder,
+        "checkout",
+        "--quiet",
+        "--force",
+        "--detach",
+        commit,
+        # The LFS step brings these files, so that a missing one is reported.
+        GIT_LFS_SKIP_SMUDGE="1",
+    )
+
+
+def top(folder):
+    """Return the top folder of the repository a folder is in."""
+    return Path(git(folder, "rev-parse", "--show-toplevel").strip())
+
+
+def prepare(source, revision, data):
+    """Return the Checkout of a revision of the repository at source."""
+    commit = git(
+        source, "rev-parse", "--verify", f"{revision}^{{commit}}"
+    ).strip()
+    if git(source, "rev-parse", "--is-shallow-repository").strip() == "true":
+        raise CannotRunError(
+            "This clone holds only part of the history. "
+            "Run: git fetch --unshallow"
+        )
+    name, address = remote(source)
+    home = home_of(data, source, name)
+    folder = home / "checkout"
+    try:
+        initialize(folder)
+        if has_commit(folder):
+            set_to(folder, "HEAD")
+    except CannotRunError:
+        # A run that was stopped can leave a lock or half a file.
+        machine.remove(folder)
+        initialize(folder)
+    fetch_commit(folder, source, commit)
+    branch = None
+    if address:
+        branch = default_branch(folder, address)
+        fetch_remote(folder, address)
+    set_to(folder, commit)
+    base = base_of(folder, commit, branch)
+    return Checkout(home, folder, commit, base, source, address, name)
+
+
+def has_commit(folder):
+    """Whether an earlier run set the checkout to a commit."""
+    head = folder / ".git" / "HEAD"
+    return head.is_file() and not head.read_text("utf-8").startswith("ref:")

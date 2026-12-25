@@ -8,8 +8,8 @@ Repository policies and exceptions are reviewed through pull requests.
 
 ## A file exempt from a rule
 
-`overrides/<repository>/exempt.yaml` lists paths and the rules they are exempt from, each with a
-reason:
+`src/standards/overrides/<repository>/exempt.yaml` lists paths and the rules they are exempt from,
+each with a reason:
 
 ```yaml
 exempt:
@@ -24,7 +24,7 @@ An entry with no reason, or naming a rule that does not exist, stops the check w
 
 A test account password that a public project publishes in its own documentation, such as a database
 image's default login, may appear in source if the line says so and the fixture is listed in
-`overrides/<repository>/public_fixtures.yaml` with the page it comes from:
+`src/standards/overrides/<repository>/public_fixtures.yaml` with the page it comes from:
 
 ```yaml
 public_fixtures:
@@ -42,7 +42,7 @@ any numeric targets based on the project's intended use, consequences of failure
 tests. Record the behavior and failure cases that need testing in the project documentation,
 including scientific reference cases where applicable. A percentage does not replace that evidence.
 
-To enforce targets, add `overrides/<repository>/coverage.yaml` in this repository:
+To enforce targets, add `src/standards/overrides/<repository>/coverage.yaml` in this repository:
 
 ```yaml
 floor_percent: 60
@@ -52,10 +52,10 @@ rationale: Preserve the tested import and export paths while extending validatio
 
 The numbers illustrate configuration; they are not recommended defaults. Each target is optional and
 must be between 0 and 100. A rationale is required. The overall target applies to every measured
-run; the changed-line target applies whenever a pull request base is supplied, even if overall
-coverage exceeds its target. A change with no measured executable lines has no changed-line target
-to evaluate. Push runs without a base report that the changed-line comparison was not performed.
-Missing or empty reports fail when either target is configured. Malformed policies fail validation.
+run, and the changed-line target applies even if overall coverage exceeds its target. A change with
+no measured executable lines has no changed-line target to evaluate. A report that a test step
+should have written and did not fails the check. An empty report fails when either target is
+configured. Malformed policies fail validation.
 
 Review the policy, test cases, measurement scope, and expected pass/fail results together before
 adopting the release containing it. Targets are read from the selected standards release, not from

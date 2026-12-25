@@ -1,0 +1,273 @@
+"""`standards check` and `standards fix`, run as a person runs them."""
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from standards import rules_check
+
+FIXTURES = Path(__file__).parent / "fixtures"
+# One finding of the rule check, as `path:line: level: rule: ...`.
+FINDING = re.compile(r"^(\S+):(\d+): (?:error|warning): ([a-z-]+): ", re.M)
+README = "# Planted\n\nA planted repository.\n"
+# Each language's file as its formatter writes it, and the same file missed.
+FORMATTED = {
+    "Python": ("src/a.py", '"""Hold one value."""\n\nVALUE = [1, 2]\n'),
+    "R": ("R/a.R", "values <- c(1, 2)\n"),
+    "Markdown": ("docs/a.md", "# A\n\n- one\n- two\n"),
+    "TypeScript": ("src/a.ts", "export const values = [1, 2];\n"),
+}
+MISSED = {
+    "Python": '"""Hold one value."""\n\nVALUE = [1,2]\n',
+    "R": "values <- c(1,2)\n",
+    "Markdown": "# A\n\n* one\n* two\n",
+    "TypeScript": "export const values = [1,2]\n",
+}
+STEP = {
+    "Python": "Python format",
+    "R": "R format",
+    "Markdown": "Markdown",
+    "TypeScript": "JavaScript and TypeScript format",
+}
+PACKAGE = {
+    "package.json": '{\n  "name": "planted",\n  "private": true\n}\n',
+    "package-lock.json": '{\n  "name": "planted",\n  "lockfileVersion": 3,\n'
+    '  "requires": true,\n  "packages": { "": { "name": "planted" } }\n}\n',
+}
+NODE = pytest.mark.needs("Node 24 and the npm registry")
+LANGUAGES = [
+    "Python",
+    "R",
+    "Markdown",
+    pytest.param("TypeScript", marks=NODE),
+]
+
+
+def states(output):
+    """Return {step: state} from the summary a run prints last."""
+    rows = re.findall(
+        r"^  (passed|failed|not needed|could not run) +([^:\n]+)", output, re.M
+    )
+    return {step.strip(): state for state, step in rows}
+
+
+def test_planted_findings_are_the_rule_checks_own(repository, standards):
+    scenario = json.loads((FIXTURES / "planted_a.json").read_text("ascii"))
+    base = repository.commit(scenario["base"], "Base")
+    repository.push()
+    for path in set(scenario["base"]) - set(scenario["head"]):
+        (repository.folder / path).unlink()
+    head = repository.commit(scenario["head"], scenario["commit_message"])
+    text = repository.folder.parent / "text.txt"
+    text.write_text(scenario["pr_body"], encoding="utf-8", newline="\n")
+    result = standards(repository, "check", "--pr-text", str(text))
+    printed = {
+        (rule, path, int(line))
+        for path, line, rule in FINDING.findall(result.stdout)
+    }
+    own = {
+        (f.rule, f.path, f.line)
+        for f in rules_check.run(
+            repository.folder, base, head, scenario["pr_body"]
+        )
+    }
+    expected = json.loads((FIXTURES / "expected_a.json").read_text("ascii"))
+    assert printed == {tuple(row) for row in expected}, result.stdout
+    assert printed == own
+    assert states(result.stdout)["Rules"] == "failed"
+    assert result.returncode == 1
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_a_formatting_miss_is_reported_and_gone_after_fix(
+    repository, standards, language
+):
+    path, formatted = FORMATTED[language]
+    files = {"README.md": README, path: MISSED[language]}
+    if language == "TypeScript":
+        files |= PACKAGE
+    repository.commit(files)
+    missed = standards(repository, "check")
+    assert states(missed.stdout)[STEP[language]] == "failed", missed.stdout
+    assert Path(path).name in missed.stdout
+    fixed = standards(repository, "fix")
+    assert fixed.returncode == 0, fixed.stdout
+    assert path in fixed.stdout
+    written = (repository.folder / path).read_text(encoding="utf-8")
+    assert written == formatted
+    repository.commit({})
+    again = standards(repository, "check")
+    assert states(again.stdout)[STEP[language]] == "passed", again.stdout
+
+
+def test_fix_formats_a_new_file_and_leaves_an_ignored_one(
+    repository, standards
+):
+    repository.commit({"README.md": README, ".gitignore": "scratch/\n"})
+    miss = MISSED["Python"]
+    repository.write({"src/new.py": miss, "scratch/mine.py": miss})
+    result = standards(repository, "fix")
+    assert result.returncode == 0, result.stdout
+    folder = repository.folder
+    assert (folder / "src/new.py").read_text() == FORMATTED["Python"][1]
+    assert (folder / "scratch/mine.py").read_text() == miss
+
+
+def test_a_repositorys_own_settings_do_not_decide(repository, standards):
+    """Each file is formatted at the shared width, 80 in R and 79 in Python."""
+    repository.commit(
+        {
+            "README.md": README,
+            "air.toml": "[format]\nline-width = 20\n",
+            "ruff.toml": "line-length = 20\n",
+            ".rumdl.toml": "[MD013]\nreflow = false\nline-length = 20\n",
+            "R/a.R": "values <- c(100000, 200000, 300000)\n",
+            "src/a.py": '"""Hold values."""\n\nVALUES = [100000, 200000]\n',
+        }
+    )
+    checked = standards(repository, "check")
+    found = states(checked.stdout)
+    for step in ("R format", "Python format", "Markdown"):
+        assert found[step] == "passed", checked.stdout
+    assert standards(repository, "fix").returncode == 0
+    assert repository.git("status", "--porcelain") == ""
+
+
+def test_only_the_commit_is_read(repository, standards):
+    """The test in it passes with ignored.txt, which no other clone has."""
+    repository.commit(
+        {
+            "README.md": README,
+            ".gitignore": "ignored.txt\n",
+            "src/a.py": MISSED["Python"],
+            "tests/test_a.py": "from pathlib import Path\n\n\n"
+            "def test_reads_a_file():\n"
+            '    assert Path("ignored.txt").read_text() == "here"\n',
+        }
+    )
+    clean = standards(repository, "check")
+    repository.write(
+        {
+            "ignored.txt": "here",
+            "src/a.py": FORMATTED["Python"][1],
+            "docs/untracked.md": "* not a commit's\n",
+        }
+    )
+    changed = standards(repository, "check")
+    assert states(changed.stdout) == states(clean.stdout)
+    assert states(clean.stdout)["Python format"] == "failed"
+    assert changed.returncode == clean.returncode == 1
+    status = repository.git("status", "--porcelain").splitlines()
+    assert status == ["M src/a.py", "?? docs/"]
+
+
+def test_an_ignored_file_a_test_reads_is_absent(repository, standards):
+    repository.commit(
+        {
+            "README.md": README,
+            ".gitignore": "ignored.txt\n",
+            "tests/test_a.py": "from pathlib import Path\n\n\n"
+            "def test_reads_a_file():\n"
+            '    assert Path("ignored.txt").read_text() == "here"\n',
+        }
+    )
+    repository.write({"ignored.txt": "here"})
+    result = standards(repository, "check")
+    assert states(result.stdout)["Python tests"] == "failed", result.stdout
+    assert "FileNotFoundError" in result.stdout
+
+
+def test_a_missing_r_fails_the_run_and_names_its_install(
+    repository, standards, data
+):
+    """No machine holds R 1.0.0 through rig, which installs from 3.0 on."""
+    commit = repository.commit(
+        {
+            "README.md": README,
+            "R/a.R": FORMATTED["R"][1],
+            "tests/testthat/test-a.R": 'test_that("two is two", {\n'
+            "  expect_identical(1 + 1, 2)\n})\n",
+            "renv.lock": '{"R": {"Version": "1.0.0"}, "Packages": {}}\n',
+        }
+    )
+    result = standards(repository, "check")
+    found = states(result.stdout)
+    assert found["R and its packages"] == "could not run", result.stdout
+    assert found["R lint"] == "could not run"
+    assert re.search(r"R and its packages: .*Run: .*rig", result.stdout)
+    assert "failed" not in found.values(), result.stdout
+    assert result.returncode == 2
+    kept = data / "repos" / "savannainstitute--planted" / "results"
+    assert not (kept / f"{commit}.json").exists()
+
+
+def test_a_clean_repository_passes_and_its_result_is_kept(
+    repository, standards, data
+):
+    repository.commit({"README.md": README}, "Start")
+    repository.push()
+    commit = repository.commit({"docs/a.md": FORMATTED["Markdown"][1]})
+    result = standards(repository, "check")
+    assert result.returncode == 0, result.stdout
+    kept = data / "repos" / "savannainstitute--planted" / "results"
+    assert json.loads((kept / f"{commit}.json").read_text()) == {
+        "repository": "savannainstitute/planted",
+        "commit": commit,
+        "base": repository.git("rev-parse", "origin/main"),
+        "version": None,
+        "outcome": "passed",
+    }
+
+
+def test_a_test_marked_with_a_need_is_counted_in_the_summary(
+    repository, standards
+):
+    repository.commit(
+        {
+            "README.md": README,
+            "tests/test_a.py": "import pytest\n\n\n"
+            "def test_sum():\n    assert 1 + 1 == 2\n\n\n"
+            '@pytest.mark.needs("a GPU")\n'
+            "def test_gpu():\n    assert 1 + 1 == 3\n",
+        }
+    )
+    result = standards(repository, "check")
+    assert states(result.stdout)["Python tests"] == "passed", result.stdout
+    summary = result.stdout[result.stdout.rindex("== Summary") :]
+    assert "1 test(s) left out because they need: a GPU" in summary
+
+
+def test_code_with_tests_and_no_manifest_is_told_what_to_add(
+    repository, standards
+):
+    repository.commit(
+        {
+            "README.md": README,
+            "a.py": FORMATTED["Python"][1],
+            "tests/test_a.py": "def test_sum():\n    assert 1 + 1 == 2\n",
+        }
+    )
+    result = standards(repository, "check")
+    assert states(result.stdout)["Python environment"] == "failed"
+    assert "Add a pyproject.toml or an environment.yml" in result.stdout
+    assert result.returncode == 1
+
+
+@pytest.mark.needs("R 4.6.1 through rig, and Posit's package server")
+def test_an_r_analysis_is_restored_linted_and_tested(repository, standards):
+    template = Path(__file__).parents[1] / "templates" / "r-analysis"
+    kept = ("R/", "tests/", "renv", ".Rprofile", "run.R", "scripts/")
+    files = {
+        path.relative_to(template).as_posix(): path.read_text(encoding="utf-8")
+        for path in template.rglob("*")
+        if path.is_file()
+        and path.relative_to(template).as_posix().startswith(kept)
+    }
+    repository.commit({"README.md": README, **files})
+    result = standards(repository, "check")
+    found = states(result.stdout)
+    for step in ("R and its packages", "R format", "R lint", "R tests"):
+        assert found[step] == "passed", result.stdout
+    assert found["R coverage"] == found["Coverage"] == "passed"

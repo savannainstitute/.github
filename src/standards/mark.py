@@ -143,6 +143,10 @@ def set_pull_request(gh, source, made, branch, default, pr_text):
 
 def post(gh, made, outcome, installed):
     """Post the outcome of the check on the commit it ran on."""
+    if made.unreached:
+        raise CannotRunError(
+            "the remote could not be reached, so no mark is posted."
+        )
     gh(
         "POST",
         f"repos/{made.repository}/statuses/{made.commit}",

@@ -4,7 +4,8 @@ prepare() reads the person's repository, never writes to it, and sets a
 checkout under the check's data folder to the exact commit: every file as
 committed, with no line-ending conversion and nothing else beside it. The
 branches and tags are fetched from the repository's remote first, and
-base_of() says which commit the change is read against.
+base_of() says which commit the change is read against. A remote that does
+not answer leaves what an earlier run fetched in its place.
 """
 
 import hashlib
@@ -38,6 +39,8 @@ SETTINGS = """[core]
 """
 # In info/attributes this wins over the repository's own text and eol lines.
 AS_COMMITTED = "* -text\n"
+# In the checkout's .git, so it goes when the fetched refs it names do.
+SEEN = "standards-default-branch"
 
 
 @dataclass(frozen=True)
@@ -46,7 +49,8 @@ class Checkout:
 
     home holds what the check keeps for the repository, folder is the
     checkout in it, source is the person's repository, and address and
-    repository are its remote's address and owner/name, or None.
+    repository are its remote's address and owner/name, or None. unreached
+    is why the remote did not answer, or None when it did.
     """
 
     home: Path
@@ -56,6 +60,7 @@ class Checkout:
     source: Path
     address: str | None
     repository: str | None
+    unreached: str | None = None
 
     def git(self, *args, **variables):
         """Run git in the checkout and return its output."""
@@ -142,9 +147,20 @@ def fetch_commit(folder, source, commit):
     )
 
 
+def heads(folder, address):
+    """Return what git ls-remote says of the remote's HEAD and branches."""
+    return git(
+        folder, "ls-remote", "--symref", address, "HEAD", "refs/heads/*"
+    )
+
+
 def default_branch(folder, address):
     """Return the remote's default branch, or None when it has no branch."""
-    out = git(folder, "ls-remote", "--symref", address, "HEAD", "refs/heads/*")
+    return named_default(heads(folder, address), address)
+
+
+def named_default(out, address):
+    """Return the default branch heads() listed, or None for no branch."""
     if not out.strip():
         return None
     head = re.search(r"^ref: refs/heads/(\S+)\tHEAD$", out, re.M)
@@ -168,6 +184,28 @@ def fetch_remote(folder, address):
         "+refs/heads/*:refs/remotes/origin/*",
         "+refs/tags/*:refs/tags/*",
     )
+
+
+def fetch_base(folder, address):
+    """Fetch the remote; return (default branch, why it did not answer).
+
+    A remote that does not answer leaves what an earlier run fetched in
+    place. With no earlier run there is no base, and the run stops.
+    """
+    seen = folder / ".git" / SEEN
+    try:
+        listed = heads(folder, address)
+        fetch_remote(folder, address)
+    except CannotRunError as error:
+        if not seen.is_file():
+            raise CannotRunError(
+                f"{error}\nNo earlier run fetched this repository, so there "
+                "is no base to read the change against."
+            ) from error
+        return seen.read_text("utf-8") or None, str(error)
+    branch = named_default(listed, address)
+    seen.write_text(branch or "", encoding="utf-8")
+    return branch, None
 
 
 def empty(folder):
@@ -256,13 +294,14 @@ def prepare(source, revision, data):
         machine.remove(folder)
         initialize(folder)
     fetch_commit(folder, source, commit)
-    branch = None
+    branch, unreached = None, None
     if address:
-        branch = default_branch(folder, address)
-        fetch_remote(folder, address)
+        branch, unreached = fetch_base(folder, address)
     set_to(folder, commit)
     base = base_of(folder, commit, branch)
-    return Checkout(home, folder, commit, base, source, address, name)
+    return Checkout(
+        home, folder, commit, base, source, address, name, unreached
+    )
 
 
 def has_commit(folder):

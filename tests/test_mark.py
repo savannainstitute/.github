@@ -504,6 +504,23 @@ def test_mark_reads_a_forks_pull_request_past_the_first_page(github):
     assert github.marks() == [(commit, "failure")]
 
 
+def test_a_run_that_cannot_reach_the_remote_checks_and_posts_no_mark(
+    github, tmp_path
+):
+    """GitHub's calls answer, and the fetch from origin does not."""
+    commit = github.repository.commit({"a.txt": "one\n"})
+    github.repository.git("push", "-q", "origin", "work")
+    assert github.run("check").returncode == 0
+    gone = (tmp_path / "gone" / "savannainstitute" / "planted.git").as_posix()
+    github.repository.git("remote", "set-url", "origin", gone)
+    result = github.run("mark")
+    assert f"An earlier run on commit {commit} passed" in result.stdout
+    assert "The remote could not be reached" in result.stdout
+    assert "so no mark is posted" in result.stdout
+    assert result.returncode == 2
+    assert github.marks() == []
+
+
 def test_mark_says_when_github_does_not_have_the_commit(github):
     github.repository.commit({"a.txt": "one\n"})
     result = github.run("mark")

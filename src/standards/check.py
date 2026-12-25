@@ -215,6 +215,13 @@ def checked(folder, revision, pr_text, installed, reuse=False, refuse=None):
     home = checkout.home_of(data, source, checkout.remote(source)[0])
     with machine.locked(home / "run.lock"):
         made = checkout.prepare(source, revision, data)
+        if made.unreached:
+            print(
+                "The remote could not be reached, so the change is read "
+                "against the base last fetched from it:\n"
+                f"{made.unreached}",
+                flush=True,
+            )
         if refuse:
             refuse(made)
         about = subject(made, pr_text, installed)

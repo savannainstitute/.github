@@ -83,7 +83,7 @@ def python_lint(run):
 
 
 def python_format(run):
-    """Compare the Python files and notebooks with their formatted form."""
+    """Compare the Python code, Markdown's too, with its formatted form."""
     if not run.has(*PYTHON):
         return not_needed("no Python file or notebook is tracked")
     command = tools.ruff("format", "--check", "--no-respect-gitignore", ".")

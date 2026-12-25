@@ -166,6 +166,27 @@ def test_fix_formats_a_stub(repository, standards):
     assert written == "VALUE = [1, 2]\n", fixed.stdout
 
 
+PAGE = "# A\n\n```python\nVALUE = [1,2]\n```\n"
+
+
+def test_a_python_block_in_markdown_is_a_finding_that_fix_clears(
+    repository, standards
+):
+    path, code = FORMATTED["Python"]
+    repository.commit({"README.md": README, path: code, "docs/a.md": PAGE})
+    missed = standards(repository, "check")
+    assert states(missed.stdout)["Python format"] == "failed", missed.stdout
+    fixed = standards(repository, "fix")
+    assert fixed.returncode == 0, fixed.stdout
+    written = (repository.folder / "docs/a.md").read_text(encoding="utf-8")
+    assert written == PAGE.replace("[1,2]", "[1, 2]"), fixed.stdout
+    repository.commit({})
+    again = standards(repository, "check")
+    found = states(again.stdout)
+    assert found["Python format"] == "passed", again.stdout
+    assert found["Markdown"] == "passed", again.stdout
+
+
 def test_fix_formats_a_new_file_and_leaves_an_ignored_one(
     repository, standards
 ):

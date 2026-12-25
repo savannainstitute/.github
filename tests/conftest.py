@@ -3,8 +3,11 @@
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
+
+from standards import machine
 
 
 def pytest_configure(config):
@@ -67,6 +70,41 @@ class Repository:
     def push(self):
         """Push the commit checked out to the origin's main."""
         self.git("push", "-q", "origin", "HEAD:refs/heads/main")
+
+
+def stand_in(folder, name, code):
+    """Plant a program that runs this Python code, and return a PATH with it.
+
+    A command run with that PATH finds it ahead of the computer's own.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    script = folder / f"planted_{name}.py"
+    script.write_text(code, encoding="utf-8")
+    if os.name == "nt":
+        line = f'@"{sys.executable}" "{script}" %*\n'
+        (folder / f"{name}.cmd").write_text(line, encoding="utf-8")
+    # git's own shell, on Windows too, runs this one and not a .cmd.
+    program = folder / name
+    python = Path(sys.executable).as_posix()
+    line = f'#!/bin/sh\nexec "{python}" "{script.as_posix()}" "$@"\n'
+    program.write_text(line, encoding="utf-8", newline="\n")
+    program.chmod(0o755)
+    return f"{folder}{os.pathsep}{os.environ['PATH']}"
+
+
+def uv_without_network(folder):
+    """Plant a uv that reaches no network, and return a PATH with it.
+
+    It refuses a call without --offline and passes every other one to uv.
+    """
+    code = (
+        "import subprocess\nimport sys\n\n"
+        'if "--offline" not in sys.argv:\n'
+        '    sys.exit("error: Failed to fetch: planted, with no network")\n'
+        f"uv = {machine.find('uv')!r}\n"
+        "sys.exit(subprocess.run([uv, *sys.argv[1:]]).returncode)\n"
+    )
+    return stand_in(folder, "uv", code)
 
 
 @pytest.fixture

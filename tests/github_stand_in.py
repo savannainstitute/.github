@@ -8,7 +8,9 @@ requests and the statuses posted. VERSION stands for the commit the command
 was installed from.
 """
 
+import functools
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -51,6 +53,12 @@ class GitHub:
             if f"{method} {path}".startswith(refused):
                 raise CannotRunError("HTTP 502")
         address = urlsplit(path)
+        query = parse_qs(address.query)
+        if "calls" in self.state:
+            self.state["calls"].append(method)
+            self.write()
+        if address.path == "orgs/savannainstitute/repos":
+            return self.page(self.state["repositories"], query)
         top = f"repos/{self.state['answers_to']}"
         if address.path == top:
             return {
@@ -59,11 +67,18 @@ class GitHub:
                 "permissions": {"push": self.state["push"]},
             }
         kind, _, rest = address.path.removeprefix(f"{top}/").partition("/")
-        answer = getattr(self, f"{method.lower()}_{kind}")(
-            rest, parse_qs(address.query), fields
-        )
-        self.path.write_text(json.dumps(self.state), encoding="utf-8")
+        answer = getattr(self, f"{method.lower()}_{kind}")(rest, query, fields)
+        self.write()
         return answer
+
+    def write(self):
+        """Keep the state in its file."""
+        self.path.write_text(json.dumps(self.state), encoding="utf-8")
+
+    def page(self, items, query):
+        """Return the page of a list the query asks for."""
+        size, page = int(query["per_page"][0]), int(query["page"][0])
+        return items[size * (page - 1) : size * page]
 
     def get_commits(self, rest, _query, _fields):
         """Return one commit."""
@@ -72,9 +87,8 @@ class GitHub:
     def get_pulls(self, _rest, query, _fields):
         """Return one page of the open pull requests."""
         assert query["state"] == ["open"]
-        size, page = int(query["per_page"][0]), int(query["page"][0])
         shown = [self.shown(pull) for pull in self.state["pulls"]]
-        return shown[size * (page - 1) : size * page]
+        return self.page(shown, query)
 
     def post_pulls(self, _rest, _query, fields):
         """Open a pull request."""
@@ -106,6 +120,31 @@ class GitHub:
         return fields
 
 
+def updating():
+    """Return what cli.main runs ahead of a subcommand.
+
+    That is nothing, so that no run here reaches the real standards
+    repository, unless PLANTED_SOURCE gives the address of a planted one.
+    PLANTED_OFF then leaves the update as shipped.
+    """
+    source = os.environ.get("PLANTED_SOURCE")
+    if not source:
+        return lambda *_: None
+    from standards import update
+
+    given = {"source": source}
+    if not os.environ.get("PLANTED_OFF"):
+        given["on"] = True
+    return functools.partial(update.before, **given)
+
+
 if __name__ == "__main__":
     state, version, *arguments = sys.argv[1:]
-    sys.exit(cli.main(arguments, gh=GitHub(state), installed=lambda: version))
+    sys.exit(
+        cli.main(
+            arguments,
+            gh=GitHub(state),
+            installed=lambda: version,
+            before=updating(),
+        )
+    )

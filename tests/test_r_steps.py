@@ -1,10 +1,13 @@
 """R comes from rig, at the version the repository's kind asks for."""
 
 import json
+import os
+import shutil
 
 import pytest
+from conftest import stand_in
 
-from standards import r_steps
+from standards import checkout, r_steps
 from standards.machine import CannotRunError, StepFailedError
 
 
@@ -53,6 +56,49 @@ def test_another_version_does_not_stand_in(tmp_path):
     listed = [installed(tmp_path, "4.5.1")]
     with pytest.raises(CannotRunError, match="Run: rig add 4.5.2$"):
         r_steps.rscript("4.5.2", listed)
+
+
+def test_a_release_rig_cannot_ask_for_is_named_and_none_is_guessed(
+    repository, standards, tmp_path
+):
+    """With no network rig answers an object that holds an error."""
+    answer = {"causes": [], "error": "Cannot download JSON"}
+    code = f"print({json.dumps(json.dumps(answer))})\nraise SystemExit(1)\n"
+    repository.commit(
+        {
+            "README.md": "# Planted\n\nPlanted.\n",
+            "a.R": "values <- c(1, 2)\n",
+            "tests/testthat/test-a.R": 'test_that("two ones are two", {\n'
+            "  expect_identical(1 + 1, 2)\n})\n",
+        }
+    )
+    path = stand_in(tmp_path / "programs", "rig", code)
+    result = standards(repository, "check", PATH=path)
+    named = "could not run: rig could not ask which R is the release."
+    assert named in result.stdout, result.stdout
+    assert "Cannot download JSON" in result.stdout
+    assert "== Summary" in result.stdout
+    assert result.returncode == 2
+
+
+@pytest.mark.parametrize(
+    ("unreached", "raised"),
+    [("git failed", CannotRunError), (None, StepFailedError)],
+    ids=["remote unread", "remote read"],
+)
+def test_packages_that_do_not_install_are_a_finding_only_with_the_remote_read(
+    tmp_path, unreached, raised
+):
+    made = checkout.Checkout(
+        *(tmp_path, tmp_path, "0" * 40, "0" * 40, tmp_path, None, None),
+        unreached,
+    )
+    path = stand_in(tmp_path / "programs", "Rscript", "raise SystemExit(1)\n")
+    program = shutil.which("Rscript", path=path)
+    with pytest.raises(raised, match="did not install"):
+        r_steps.install(
+            made, tmp_path, program, dict(os.environ), "restore_lock.R"
+        )
 
 
 @pytest.mark.parametrize(

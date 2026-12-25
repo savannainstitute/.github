@@ -47,11 +47,27 @@ def rig_answer(rig, *arguments):
         check=False,
     )
     try:
-        return json.loads(result.stdout)
+        answer = json.loads(result.stdout)
     except json.JSONDecodeError as error:
         raise CannotRunError(
             f"rig {' '.join(arguments)} did not answer: "
             + result.stderr.strip()
+        ) from error
+    # A rig that fails answers an object that holds its error.
+    if result.returncode:
+        raise CannotRunError(
+            f"rig {' '.join(arguments)} failed: {json.dumps(answer)}"
+        )
+    return answer
+
+
+def release(rig):
+    """Return the version of R that is the release, which rig asks for."""
+    try:
+        return rig_answer(rig, "resolve", "release")[0]["version"]
+    except CannotRunError as error:
+        raise CannotRunError(
+            f"rig could not ask which R is the release. {error}"
         ) from error
 
 
@@ -132,11 +148,11 @@ def why_not(output, windows):
     return "The R packages did not install; see above."
 
 
-def install(folder, path, env, name, *arguments):
-    """Run one install script in the folder, or raise StepFailedError."""
+def install(checkout, folder, path, env, name, *arguments):
+    """Run one install script in the folder, or raise what failing there is."""
     code, output = call([path, script(name), *arguments], folder, env)
     if code:
-        raise StepFailedError(why_not(output, machine.WINDOWS))
+        raise checkout.not_installed(why_not(output, machine.WINDOWS))
 
 
 def tools_library(run, path, version):
@@ -148,7 +164,10 @@ def tools_library(run, path, version):
         address = server(SNAPSHOT)
         env = variables(run, folder)
         # In the checkout a .Rprofile that starts renv would install into it.
-        install(folder, path, env, "install_tools.R", ".", address, *TOOLS)
+        install(
+            *(run.checkout, folder, path, env),
+            *("install_tools.R", ".", address, *TOOLS),
+        )
 
     folder = run.data / "r" / f"{version}-{SNAPSHOT}"
     return machine.kept(folder, key, make)
@@ -169,7 +188,7 @@ def package_library(run, path, version, shared):
     def make(library):
         library.mkdir(parents=True)
         install(
-            *(library, path, variables(run, library, shared)),
+            *(run.checkout, library, path, variables(run, library, shared)),
             *("install_package.R", folder, library, server("latest")),
             roxygen[1],
         )
@@ -195,7 +214,7 @@ def packages(run):
     version = locked_version(folder) if kind == "renv" else None
     rig = machine.find("rig")
     if version is None:
-        version = rig_answer(rig, "resolve", "release")[0]["version"]
+        version = release(rig)
     path = rscript(version, rig_answer(rig, "list"))
     print(f"R {version}, for a repository of the kind {kind}")
     shared = tools_library(run, path, version)
@@ -205,7 +224,7 @@ def packages(run):
         env = variables(run, library, shared)
     elif kind == "renv":
         env = variables(run) | own
-        install(folder, path, env, "restore_lock.R", shared)
+        install(run.checkout, folder, path, env, "restore_lock.R", shared)
     else:
         env = variables(run, shared)
     run.r = R(path, kind, env | own)

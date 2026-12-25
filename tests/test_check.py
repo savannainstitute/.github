@@ -5,8 +5,12 @@ import re
 from pathlib import Path
 
 import pytest
+from conftest import stand_in
+from test_python_steps import CONDA
+from test_python_steps import PACKAGE as PYTHON_PACKAGE
 
-from standards import machine, rules_check
+from standards import check, checkout, machine, rules_check
+from standards.run import Outcome, Run
 
 FIXTURES = Path(__file__).parent / "fixtures"
 # One finding of the rule check, as `path:line: level: rule: ...`.
@@ -278,6 +282,131 @@ def test_a_test_marked_with_a_need_is_counted_in_the_summary(
     assert states(result.stdout)["Python tests"] == "passed", result.stdout
     summary = result.stdout[result.stdout.rindex("== Summary") :]
     assert "1 test(s) left out because they need: a GPU" in summary
+
+
+def test_a_run_that_leaves_the_tests_out_keeps_no_result(
+    repository, standards, data
+):
+    """A kept pass would let mark post one for tests that never ran."""
+    commit = repository.commit(
+        {
+            "README.md": README,
+            "tests/test_a.py": "def test_sum():\n    assert 1 + 1 == 3\n",
+        }
+    )
+    result = standards(repository, "check", "--no-tests")
+    assert result.returncode == 0, result.stdout
+    for step in ("Python environment", "Python tests", "Coverage"):
+        assert states(result.stdout)[step] == "not needed"
+    kept = data / "repos" / "savannainstitute--planted" / "results"
+    assert not (kept / f"{commit}.json").exists()
+
+
+def lose(repository):
+    """Point origin where nothing is, as a remote git cannot read."""
+    gone = repository.folder.parent / "gone" / "savannainstitute"
+    address = (gone / repository.origin.name).as_posix()
+    repository.git("remote", "set-url", "origin", address)
+
+
+def test_a_run_whose_remote_was_not_read_keeps_no_result(
+    repository, standards, data
+):
+    repository.commit({"README.md": README})
+    repository.push()
+    standards(repository, "check")
+    lose(repository)
+    commit = repository.commit({"a.txt": "one\n"})
+    result = standards(repository, "check")
+    assert result.returncode == 0, result.stdout
+    kept = data / "repos" / "savannainstitute--planted" / "results"
+    assert not (kept / f"{commit}.json").exists()
+
+
+UNREAD = (
+    "could not run  Python environment: git could not read the remote, so "
+    "the network may be down. "
+)
+TESTED = {
+    "README.md": README,
+    "pyproject.toml": PYTHON_PACKAGE["pyproject.toml"],
+    "src/planted/__init__.py": '"""Planted."""\n',
+    "src/planted/sums.py": '"""Sums."""\n\n\ndef add(a, b):\n'
+    '    """Return the sum."""\n    return a + b\n',
+    "tests/test_sums.py": PYTHON_PACKAGE["tests/test_sums.py"],
+}
+
+
+def test_packages_uv_does_not_hold_are_no_failure_with_the_remote_unread(
+    repository, standards, tmp_path
+):
+    """An empty uv cache holds nothing, and offline uv fetches nothing."""
+    data = str(tmp_path / "data")
+    repository.commit(TESTED)
+    repository.push()
+    first = standards(repository, "check", STANDARDS_DATA=data)
+    assert first.returncode == 0, first.stdout
+    lose(repository)
+    repository.commit({"a.txt": "one\n"})
+    cache = str(tmp_path / "cache")
+    result = standards(
+        repository, "check", STANDARDS_DATA=data, UV_CACHE_DIR=cache
+    )
+    assert UNREAD in result.stdout, result.stdout
+    assert "Correct what it names" not in result.stdout
+    assert result.returncode == 2
+
+
+def test_a_conda_environment_is_no_failure_with_the_remote_unread(
+    repository, standards, tmp_path
+):
+    """The stand-in for conda makes nothing, read or unread."""
+    repository.commit(
+        {
+            "README.md": README,
+            "environment.yml": CONDA,
+            "tests/test_a.py": "def test_sum():\n    assert 1 + 1 == 2\n",
+        }
+    )
+    repository.push()
+    path = stand_in(tmp_path / "programs", "conda", "raise SystemExit(1)\n")
+    read = standards(repository, "check", PATH=path)
+    assert states(read.stdout)["Python environment"] == "failed", read.stdout
+    lose(repository)
+    result = standards(repository, "check", PATH=path)
+    named = f"{UNREAD}environment.yml did not make an environment."
+    assert named in result.stdout, result.stdout
+    assert "Correct what it names" not in result.stdout
+    assert result.returncode == 2
+
+
+@pytest.mark.parametrize(
+    ("unreached", "state"),
+    [("git failed", "could not run"), (None, "failed")],
+    ids=["remote unread", "remote read"],
+)
+def test_a_fetch_that_fails_is_a_finding_only_with_the_remote_read(
+    tmp_path, unreached, state
+):
+    """Large files and the Node packages fetch and do nothing else."""
+
+    def refused(_run):
+        """Fail as the Node step does where npm ci ends with an error."""
+        raise machine.StepFailedError("npm ci failed")
+
+    steps = (
+        ("Large files", lambda _: Outcome("failed", "no content"), ()),
+        (check.NODE, refused, ()),
+        ("Rules", lambda _: Outcome("failed"), ()),
+    )
+    made = checkout.Checkout(
+        *(tmp_path, tmp_path, "0" * 40, "0" * 40, tmp_path, None, None),
+        unreached,
+    )
+    run = Run(made, tmp_path)
+    check.run_steps(run, steps)
+    ended = [outcome.state for outcome in run.outcomes.values()]
+    assert ended == [state, state, "failed"]
 
 
 def test_code_with_tests_and_no_manifest_is_told_what_to_add(

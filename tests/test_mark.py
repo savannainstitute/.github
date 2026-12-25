@@ -230,6 +230,7 @@ def assert_mark_refuses(github):
     assert github.marks() == before, result.stdout
     assert result.returncode == 2, result.stdout
     assert "No mark was posted: main already holds commit" in result.stdout
+    assert "The mark is for a pull request's commit" in result.stdout
     assert "nothing is left to do" in result.stdout
     assert STEPS not in result.stdout
 
@@ -501,6 +502,50 @@ def test_mark_reads_a_forks_pull_request_past_the_first_page(github):
     result = github.run("mark")
     assert "pull-request-body:3: error: attribution" in result.stdout
     assert github.marks() == [(commit, "failure")]
+
+
+def test_a_run_that_cannot_reach_the_remote_checks_and_posts_no_mark(
+    github, tmp_path
+):
+    """GitHub's calls answer, and the fetch from origin does not."""
+    commit = github.repository.commit({"a.txt": "one\n"})
+    github.repository.git("push", "-q", "origin", "work")
+    assert github.run("check").returncode == 0
+    gone = (tmp_path / "gone" / "savannainstitute" / "planted.git").as_posix()
+    github.repository.git("remote", "set-url", "origin", gone)
+    result = github.run("mark")
+    assert f"An earlier run on commit {commit} passed" in result.stdout
+    assert "git could not read the remote, so the change" in result.stdout
+    assert "git could not read the remote, so no mark" in result.stdout
+    assert result.returncode == 2
+    assert github.marks() == []
+
+
+@pytest.mark.parametrize("command", ["send", "mark"])
+@pytest.mark.parametrize(
+    ("readme", "found", "code"),
+    [(GOOD, "passed", 2), (FINDING, "failed", 1)],
+    ids=["passing", "failing"],
+)
+def test_where_github_does_not_answer_the_check_runs_and_nothing_is_posted(
+    github, command, readme, found, code
+):
+    files = {"README.md": readme, f"unheard-{command}-{found}.txt": "one\n"}
+    commit = github.repository.commit(files)
+    github.change(refuses=["GET repos/"])
+    result = github.send() if command == "send" else github.run("mark")
+    assert f"The check {found} on commit {commit}" in result.stdout, (
+        result.stdout
+    )
+    assert f"The check {found}, and GitHub has not heard." in result.stdout
+    assert result.returncode == code
+    assert list(github.branches()) == ["main"]
+    assert github.state["pulls"] == []
+    assert github.marks() == []
+    kept = github.data / "repos" / "savannainstitute--planted" / "results"
+    assert not (kept / f"{commit}.json").exists()
+    unread = "The pull request's text could not be read" in result.stdout
+    assert unread is (command == "mark")
 
 
 def test_mark_says_when_github_does_not_have_the_commit(github):

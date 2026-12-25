@@ -111,6 +111,33 @@ def test_a_remote_that_does_not_answer_stops_the_run(repository, tmp_path):
         checkout.prepare(repository.folder, "HEAD", tmp_path / "data")
 
 
+def test_a_remote_that_stops_answering_leaves_the_base_last_fetched(
+    repository, tmp_path
+):
+    left = repository.commit({"a.txt": "one\n"})
+    repository.push()
+    repository.git("switch", "-q", "-c", "work")
+    data = tmp_path / "data"
+    checkout.prepare(repository.folder, "HEAD", data)
+    head = repository.commit({"b.txt": "two\n"})
+    repository.origin.rename(repository.origin.with_name("away.git"))
+    made = checkout.prepare(repository.folder, "HEAD", data)
+    assert (made.commit, made.base) == (head, left)
+    assert "ls-remote" in made.unreached
+
+
+def test_a_remote_last_seen_with_no_branch_keeps_the_empty_base(
+    repository, tmp_path
+):
+    repository.commit({"a.txt": "one\n"})
+    data = tmp_path / "data"
+    first = checkout.prepare(repository.folder, "HEAD", data)
+    repository.origin.rename(repository.origin.with_name("away.git"))
+    made = checkout.prepare(repository.folder, "HEAD", data)
+    assert made.base == first.base
+    assert made.git("ls-tree", made.base) == ""
+
+
 def test_a_clone_with_part_of_the_history_stops_the_run(repository, tmp_path):
     repository.commit({"a.txt": "one\n"})
     repository.commit({"a.txt": "two\n"})

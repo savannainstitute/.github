@@ -7,7 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from standards import rules_check
+from standards import lint_steps, rules_check
+from standards.checkout import Checkout
+from standards.run import Run
 
 FIXTURES = Path(__file__).parent / "fixtures"
 STANDARDS_ROOT = Path(__file__).parents[1]
@@ -177,23 +179,16 @@ def test_exempt_entry_without_reason_is_refused(tmp_path):
         findings_for(tmp_path, scenario, tmp_path / "standards")
 
 
-def test_blocking_exit_code(tmp_path):
-    scenario, _ = load("a")
+def test_a_blocking_finding_fails_the_step_and_is_counted(tmp_path, capsys):
+    scenario, expected = load("a")
     repo = tmp_path / "repo"
     repo.mkdir()
     base, head, body = build(repo, scenario)
-    code = rules_check.main(
-        [
-            "--repo-dir",
-            str(repo),
-            "--base",
-            base,
-            "--head",
-            head,
-            "--pr-body",
-            str(body),
-            "--repo",
-            "savannainstitute/planted",
-        ]
-    )
-    assert code == 1
+    name = "savannainstitute/planted"
+    made = Checkout(tmp_path, repo, head, base, repo, None, name)
+    text = body.read_text(encoding="utf-8")
+    assert lint_steps.rules(Run(made, tmp_path, text)).state == "failed"
+    blocking = sum(rule in BLOCKING for rule, _, _ in expected)
+    warnings = len(expected) - blocking
+    count = f"{blocking} blocking finding(s), {warnings} warning(s)"
+    assert count in capsys.readouterr().out

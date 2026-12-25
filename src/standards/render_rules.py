@@ -1,10 +1,5 @@
-"""Render docs/RULES.md from the rule list, or check that it is current.
+"""Render docs/RULES.md from the rule list, or check that it is current."""
 
-Usage: render-rules [--check]
-"""
-
-import argparse
-import sys
 from pathlib import Path
 
 from standards.markdown_wrap import fill
@@ -35,7 +30,7 @@ INTRO = [
     "insufficient coverage or missing measurements. Failed tests block "
     "independently of coverage targets. See "
     "[coverage policy configuration]"
-    "(../overrides/README.md#coverage-targets).",
+    "(../src/standards/overrides/README.md#coverage-targets).",
     "Scientific validation is a review responsibility described in "
     "CONTRIBUTING. Automated tests and coverage cannot establish that a "
     "method, reference result, or scientific interpretation is correct.",
@@ -86,7 +81,7 @@ def render():
     parts.append(
         wrap(
             "The rule descriptions are generated from "
-            "`src/standards/rules.py` using `render-rules`. "
+            "`src/standards/rules.py` using `standards render-rules`. "
             "Update that source and regenerate this file "
             "when revising a rule description."
         )
@@ -99,29 +94,17 @@ def target(root):
     return Path(root) / "docs" / "RULES.md"
 
 
-def main(argv=None):
-    """Write the file, or with --check exit 1 if it is stale."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--check", action="store_true", help="exit 1 if docs/RULES.md is stale"
-    )
-    parser.add_argument(
-        "--root", default=".", help="the checkout of the .github repository"
-    )
-    args = parser.parse_args(argv)
-    path = target(args.root)
+def update(root, check):
+    """Write the file under root, or with check return 1 if it is stale."""
+    path = target(root)
     text = render()
-    if args.check:
+    if check:
         current = path.read_text(encoding="utf-8") if path.is_file() else ""
         if current != text:
-            print(f"{path} is stale; run render-rules")
+            print(f"{path} is stale; run standards render-rules")
             return 1
         return 0
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8", newline="\n")
     print(f"wrote {path}")
     return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

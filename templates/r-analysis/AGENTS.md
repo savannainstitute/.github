@@ -116,9 +116,10 @@ same ids its findings print. The full list with every shape the check looks for 
   files or directories. To fix it: Correct the path or remove the invalid reference.
 
 - `secret-literal`: A string assigned to a name like password, token, secret or api_key is not
-  committed unless the line says it is a public fixture and the repo's entry under overrides/ in the
-  .github repository cites where it is published. To fix it: Read the value from the environment or
-  a file outside the repo. For a public test fixture, add the comment and the cited allowlist entry.
+  committed unless the line says it is a public fixture and the repo's entry under
+  src/standards/overrides/ in the .github repository cites where it is published. To fix it: Read
+  the value from the environment or a file outside the repo. For a public test fixture, add the
+  comment and the cited allowlist entry.
 
 - `test-removed`: A change that removes a test function must say why in a commit message of the
   change, on a line that begins `Tests removed or skipped:`. A later commit of the same change may

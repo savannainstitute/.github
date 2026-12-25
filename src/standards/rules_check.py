@@ -3,29 +3,21 @@
 Tree rules read every tracked file. Diff rules read the pull request's
 changes between a base and a head commit, and the commit messages in that
 range. The attribution rule reads those messages and the pull request text.
-Each finding names the rule, the file and the line; a blocking finding makes
-the exit code 1.
-
-Usage:
-    rules-check [--repo-dir DIR] [--base SHA] [--head SHA] [--pr-body FILE]
-               [--repo OWNER/NAME] [--standards-root DIR]
-
-Without --base only the tree rules run, which is how the pre-commit hook
-uses it.
+Each finding names the rule, the file and the line, and says whether it
+blocks. Without a base only the tree rules run.
 """
 
-import argparse
 import json
 import os
 import re
-import subprocess
-import sys
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 import yaml
 
 from standards import rules
+from standards.checkout import git
+from standards.machine import CannotRunError
 
 CODE_SUFFIXES = {
     ".py",
@@ -340,18 +332,6 @@ class Report:
         self.findings.append(Finding(rule, path, line, message))
 
 
-def git(repo_dir, *args):
-    """Run git in the repo and return its standard output."""
-    return subprocess.run(
-        ["git", "-C", str(repo_dir), *args],
-        check=True,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    ).stdout
-
-
 def tracked_files(repo_dir):
     """Return every path git tracks except tool-written ones, from the root."""
     out = git(repo_dir, "ls-files", "-z")
@@ -646,7 +626,7 @@ def binary_outside_lfs(repo_dir, head, path):
 
 
 def override_file(standards_root, repo_name, name):
-    """Path of one file under overrides/<repo>/ in the standards checkout."""
+    """Path of one file under overrides/<repo>/ of the standards package."""
     if not standards_root or not repo_name:
         return None
     short = repo_name.split("/")[-1]
@@ -814,7 +794,7 @@ def head_file(repo_dir, head, path):
     """Text of the file at the head commit, or '' when it is not there."""
     try:
         return git(repo_dir, "show", f"{head}:{path}")
-    except subprocess.CalledProcessError:
+    except CannotRunError:
         return ""
 
 
@@ -877,48 +857,3 @@ def print_findings(findings):
                 f"::{level} file={f.path},line={max(f.line, 1)},"
                 f"title={f.rule}::{f.message}"
             )
-
-
-def main(argv=None):
-    """Command line entry point; returns 1 when any finding blocks."""
-    parser = argparse.ArgumentParser(
-        description=__doc__,
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )
-    parser.add_argument("--repo-dir", default=".")
-    parser.add_argument(
-        "--base",
-        help="base commit of the pull request; omit to run tree rules only",
-    )
-    parser.add_argument("--head", default="HEAD")
-    parser.add_argument("--pr-body", help="file holding the pull request text")
-    parser.add_argument(
-        "--repo",
-        default=os.environ.get("GITHUB_REPOSITORY"),
-        help="owner/name, used to find the repo's entry under overrides/",
-    )
-    parser.add_argument(
-        "--standards-root",
-        help="checkout of the .github repository, which holds overrides/",
-    )
-    args = parser.parse_args(argv)
-    body = ""
-    if args.pr_body:
-        body = Path(args.pr_body).read_text(encoding="utf-8")
-    findings = run(
-        args.repo_dir,
-        args.base,
-        args.head,
-        body,
-        args.repo,
-        args.standards_root,
-    )
-    print_findings(findings)
-    blocking = sum(f.blocks for f in findings)
-    warnings = len(findings) - blocking
-    print(f"{blocking} blocking finding(s), {warnings} warning(s)")
-    return 1 if blocking else 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

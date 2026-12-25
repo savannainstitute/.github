@@ -1,0 +1,9 @@
+# The one environment for work on this repository; standards check runs its tests in a copy.
+name: savannainstitute-standards
+channels:
+  - conda-forge
+dependencies:
+  - python=3.13
+  - pip
+  - pip:
+      - -e .

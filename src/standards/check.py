@@ -64,6 +64,8 @@ R = "R and its packages"
 FETCHES = ("Large files", NODE, "Python environment", R)
 # Of those, the ones that read no file, so each of their failures is a fetch's.
 ONLY_FETCH = ("Large files", NODE)
+# Said of such a step that could not run in a run with the remote unread.
+UNREAD = "git could not read the remote, so the network may be down."
 # The linters that walk the folder come before anything installs into it.
 STEPS = (
     ("Large files", lint_steps.large_files, ()),
@@ -151,7 +153,7 @@ def unfetched(name, outcome):
         state = COULD_NOT_RUN
     if state != COULD_NOT_RUN:
         return outcome
-    return Outcome(state, f"the network was not reached. {outcome.note}")
+    return Outcome(state, f"{UNREAD} {outcome.note}")
 
 
 def run_steps(run, steps=STEPS, left_out=()):

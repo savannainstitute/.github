@@ -323,7 +323,10 @@ def test_a_run_whose_remote_was_not_read_keeps_no_result(
     assert not (kept / f"{commit}.json").exists()
 
 
-UNREAD = "could not run  Python environment: the network was not reached. "
+UNREAD = (
+    "could not run  Python environment: git could not read the remote, so "
+    "the network may be down. "
+)
 TESTED = {
     "README.md": README,
     "pyproject.toml": PYTHON_PACKAGE["pyproject.toml"],

@@ -388,6 +388,7 @@ def test_a_fetch_that_fails_is_a_finding_only_with_the_remote_read(
     """Large files and the Node packages fetch and do nothing else."""
 
     def refused(_run):
+        """Fail as the Node step does where npm ci ends with an error."""
         raise machine.StepFailedError("npm ci failed")
 
     steps = (

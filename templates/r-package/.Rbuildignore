@@ -1,9 +1,0 @@
-^LICENSE\.md$
-^\.github$
-^\.pre-commit-config\.yaml$
-^AGENTS\.md$
-^CLAUDE\.md$
-^\.claude$
-^\.gemini$
-^data-raw$
-^docs$

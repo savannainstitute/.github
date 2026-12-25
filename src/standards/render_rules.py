@@ -13,31 +13,33 @@ INTRO = [
     "These are the rules the check reads in Savanna Institute repositories. "
     "Active repositories meet them by March 5, 2027.",
     "The check becomes required in a repository once it has passed there. "
-    "Each repository is checked in full after its initial cleanup; rules "
-    "identified as change-specific inspect the pull request's changes. The "
-    "same requirements apply to all authors, including work produced with "
-    "coding agents.",
-    "Blocking findings fail the check and prevent merging. Advisory "
-    "findings are warnings for review and do not fail the check. Each "
-    "entry gives the rule ID reported in the log, its scope, the "
-    "requirement, and the corrective action. Examples illustrate detected "
-    "patterns; they are not an exhaustive specification.",
-    "The shared workflow also runs language-specific formatting, static "
-    "analysis, tests, coverage checks, and secret scanning. Those tools "
-    "can fail independently of the rules below. See "
-    "[CONTRIBUTING](https://github.com/savannainstitute/"
+    "Each run reads the whole repository; rules identified as "
+    "change-specific inspect the pull request's changes. The same "
+    "requirements apply to all authors, including work produced with coding "
+    "agents.",
+    "Blocking findings fail the check, and where the check is required a "
+    "failing change cannot merge. Advisory findings are warnings for review "
+    "and do not fail the check. Each entry gives the rule ID reported in the "
+    "output, its scope, the requirement, and the corrective action. Examples "
+    "illustrate detected patterns; they are not an exhaustive "
+    "specification.",
+    "The `standards` command that reads these rules also runs "
+    "language-specific formatting, static analysis, tests, coverage checks, "
+    "and secret scanning. Those can fail independently of the rules below. "
+    "See [CONTRIBUTING](https://github.com/savannainstitute/"
     ".github/blob/main/CONTRIBUTING.md) "
-    "for the pull request process and handling failed checks.",
+    "for how to send a change and what to do when the check fails.",
     "Coverage reports identify untested lines. Numeric coverage targets "
     "are optional and repository-specific, recorded with a rationale in "
-    "the selected standards release. Configured targets block on "
-    "insufficient coverage or missing measurements. Failed tests block "
-    "independently of coverage targets. See "
-    "[coverage policy configuration]"
+    "the standards repository. Configured targets block on insufficient "
+    "coverage or missing measurements. Failed tests block independently of "
+    "coverage targets. See [coverage policy configuration]"
     "(../src/standards/overrides/README.md#coverage-targets).",
-    "Scientific validation is a review responsibility described in "
-    "CONTRIBUTING. Automated tests and coverage cannot establish that a "
-    "method, reference result, or scientific interpretation is correct.",
+    "Scientific validation is a review responsibility described in the "
+    "[policy](https://github.com/savannainstitute/"
+    ".github/blob/main/docs/POLICY.md#scientific-validation). Automated "
+    "tests and coverage cannot establish that a method, reference result, "
+    "or scientific interpretation is correct.",
     "American English applies to project-authored prose. Preserve external "
     "identifiers, data values, quotations, and reference titles. A warning "
     "does not require a change to an external interface or scientific "

@@ -37,10 +37,11 @@ fixture" in a comment and its literal matches an entry whose `published_at` is a
 
 ## Coverage targets
 
-Coverage is reported by default. Failed tests still fail CI. A repository owner and reviewer select
-any numeric targets based on the project's intended use, consequences of failure, and existing
-tests. Record the behavior and failure cases that need testing in the project documentation,
-including scientific reference cases where applicable. A percentage does not replace that evidence.
+Coverage is reported by default. Failed tests still fail the check. A repository owner and reviewer
+select any numeric targets based on the project's intended use, consequences of failure, and
+existing tests. Record the behavior and failure cases that need testing in the project
+documentation, including scientific reference cases where applicable. A percentage does not replace
+that evidence.
 
 To enforce targets, add `src/standards/overrides/<repository>/coverage.yaml` in this repository:
 
@@ -58,8 +59,8 @@ should have written and did not fails the check. An empty report fails when eith
 configured. Malformed policies fail validation.
 
 Review the policy, test cases, measurement scope, and expected pass/fail results together before
-adopting the release containing it. Targets are read from the selected standards release, not from
-the project being checked. Changing them requires another reviewed standards release and adoption.
+merging it here. Targets are read from the version of the check that runs, never from the project
+being checked, so a changed target holds on a computer once its `standards` command has the change.
 
 Existing `start_percent` records with `measured_at_commit` remain enforceable as an overall minimum.
 They do not imply a changed-line target. Use either `start_percent` or `floor_percent`, not both.

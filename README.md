@@ -1,180 +1,129 @@
 # Savanna Institute standards
 
-This repository holds how Savanna Institute repositories are kept: the contribution guide, the check
-that runs on each pull request, its settings, and the project templates.
+This repository, `savannainstitute/.github`, holds the check of the Savanna Institute's
+repositories: the `standards` command, its rules and settings, the policy, and a Claude Code plugin.
+A repository needs no file copied from this one.
 
-[`CONTRIBUTING.md`](CONTRIBUTING.md) is the guide. GitHub shows it in every repository of the
-organization that has no copy of its own.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) is the one page on how to work: what to do, what the check
+  looks at, and what to do when it fails. GitHub shows it in every repository of the organization
+  that has no copy of its own.
+- [`docs/POLICY.md`](docs/POLICY.md) is the organization's policy: access, review, scientific
+  validation, writing, repository layout and data, compute and maintenance.
+- [`docs/RULES.md`](docs/RULES.md) lists each rule the check reads and whether it blocks or warns.
+- [The plugin's page](plugins/standards/README.md) says how to install it and what it does.
 
-To start a repository, copy a template folder from this repository's `main`. Its caller and its
-pre-commit configuration name the release a new repository starts on. A caller that names the former
-standards repository no longer runs, since that repository is gone. To adopt a release there, first
-set the `repo:` of the standards entry in its pre-commit configuration to
-<https://github.com/savannainstitute/.github>, then run the command below.
+## Where the check runs, and how it reaches a computer
 
-## What the check does
+The check runs on your own computer, by one command, `standards`. It reads a commit in a checkout of
+its own, so work you have not committed plays no part. GitHub runs the same command on the pull
+requests of this repository alone, by `.github/workflows/checks.yml`.
 
-When you open a pull request, a check named `checks / lint` runs. It looks at seven things, and
-skips the ones for a language the repository does not use:
+The command reaches a computer in one of two ways:
 
-1. Secrets. Any password, token or key committed anywhere in the repository's history fails the
-   check.
-2. Python style. Code is formatted and linted with ruff, using the settings in
-   `src/standards/configs/ruff.toml`. The settings cannot be changed inside your repository.
-3. R style. Code is formatted with Air and linted with lintr, using `src/standards/configs/air.toml`
-   and `src/standards/r/lintr_settings.R`. A package's help pages must match its code.
-4. JavaScript and TypeScript style and types, with ESLint, Prettier and the TypeScript compiler,
-   using the settings in `src/standards/configs/`.
-5. YAML files are well formed. Markdown is formatted like code: Prettier wraps it to 100 columns and
-   lines up its tables, and markdownlint checks the rest. Every Dockerfile passes hadolint with the
-   settings in `src/standards/configs/hadolint.yaml`.
-6. Tests. Python tests run with pytest, R tests with testthat and JavaScript tests with vitest.
-   Every file of code that defines a function needs its own test file. Coverage reports identify
-   untested lines. Numeric targets are set per repository through a reviewed policy in the selected
-   standards release; without a target, coverage is reported for review. See
-   [repository coverage policies](src/standards/overrides/README.md#coverage-targets) for
-   configuration.
-7. The rules in `docs/RULES.md`. Each rule says what it looks for, whether it blocks the merge or
-   only warns, and how to fix a finding.
+- With the plugin, for people who write code in the innovation program: Claude installs it when you
+  ask it to set up your computer.
+- By hand, on a computer that has git with Git LFS, uv and the GitHub CLI, signed in with
+  `gh auth login`:
 
-The rules about writing style (dashes and capitals, long comment blocks, a few phrasings and words)
-only warn. Blocking checks include secrets, machine-specific files, conversation fragments in
-source, unexplained suppression of checks, and unexplained removal of tests.
+  ```text
+  uv tool install --python 3.13 git+https://github.com/savannainstitute/.github
+  ```
 
-A failing check prints one line per finding: the file, the line, the rule, and what to change. Every
-part of the check runs even when an earlier part fails, so one push shows every finding. Fix them
-and push again; the check runs again on its own.
+Some languages need more: R through rig, Node 24, or conda. A run that lacks one names it and how to
+install it.
 
-## Running the checks on your own computer
+| Command                 | What it does                                                        |
+| ----------------------- | ------------------------------------------------------------------- |
+| `standards check`       | runs the whole check on a commit                                    |
+| `standards fix`         | formats your files; commits nothing                                 |
+| `standards send`        | checks a commit, pushes it, opens its pull request and marks it     |
+| `standards mark`        | marks a commit GitHub already has                                   |
+| `standards try`         | tries a change to the check on the organization's repositories      |
+| `standards render-rules`| writes the rendered rule lists of this repository                   |
 
-Each repository made from a template carries a pre-commit configuration that runs the same checks
-when you commit. Install Python 3.11 or later and Node.js 24 including npm. The Markdown hook
-downloads the pinned Prettier version into npm's cache on first use; subsequent runs reuse it.
-Install pre-commit once:
+## What gates a merge, and in which repositories
+
+A commit status named `standards`, the mark. `standards send` posts it once the check has passed on
+the commit, and a failing check pushes nothing. `standards mark` posts what the check found, passing
+or failing. An organization ruleset, also named `standards`, requires the status on the default
+branch. Where it applies, a pull request whose newest commit has no passing mark cannot merge.
+
+Today the rule covers only repositories whose names match `standards-test-*`. It is to widen to
+every repository of the organization but those it leaves out by name, and one of those joins when
+its name leaves that list.
+
+A test that needs a GPU, a licensed program or an outside service is marked with what it needs, and
+the check leaves it out and says so.
+[The page on the marker](plugins/standards/skills/start-project/needs-marker.md) shows how for
+Python, R and web projects.
+
+## How a rule is changed and tried
+
+1. Change the rule's words in `src/standards/rules.py` and what reads for it in
+   `src/standards/rules_check.py`. Plant a case in `tests/fixtures/planted_a.json` and list it in
+   `tests/fixtures/expected_a.json`: the self-test fails for a rule with no planted case.
+2. In the environment below, run `python -m standards render-rules`. It writes `docs/RULES.md` and
+   the plugin's `plugins/standards/rules.md` from the rule list.
+3. Run `python -m pytest tests`, and commit.
+4. Run `standards try` in your clone. It runs the check of `main` and your change's on the newest
+   commit of the default branch of each repository of the organization that is not archived and that
+   your GitHub sign-in can list, and prints what the change adds and removes. What it finds in
+   public repositories is also written to a file for the pull request. What it finds in private ones
+   appears on your screen alone. Tests are left out unless you add `--tests`, which runs each
+   repository's code on your computer.
+5. Open the pull request with `standards send --pr-text FILE`, the public findings in that file.
+
+A change to a setting in `src/standards/configs/` or to a tool's version goes the same way. In this
+repository `standards check`, `send` and `mark` run the check as the commit itself has it, so a
+change to the check is checked and marked by its own version.
+
+## The environment the work here uses
+
+One conda environment, `savannainstitute-standards`, made from `environment.yml`. In your main
+checkout of this repository:
 
 ```text
-pip install pre-commit
-pre-commit install
+conda env create -f environment.yml
+conda activate savannainstitute-standards
+python -m pytest tests
 ```
 
-After that, every commit runs the checks on the files you changed. To run them over the whole
-repository:
+It holds Python 3.13 and the package, installed from that checkout with the tools it pins. The tests
+also use git with Git LFS and uv from your computer. Some need R, Node or conda as well and say so;
+`python -m pytest tests -m "not needs"` leaves those out.
 
-```text
-pre-commit run --all-files
-```
+pytest does not run the R tests in `tests/testthat/`, those of the scripts in `src/standards/r/`
+among them. They run in the check's R tests step, so after a change there, commit and run
+`standards check`.
 
-The pull request rules (a new dependency with no explanation, a removed test, a changed source file
-with no test) need the pull request itself and run only on GitHub. The pull request template carries
-the headings those rules read; write under a heading when it applies and leave it alone when it does
-not.
+## Where a repository's exception is recorded
 
-## Tests the hosted check cannot run
+Here, and never in the repository it concerns. Each repository that needs one has a folder named for
+it on GitHub, and an exception reaches the check by a pull request here:
 
-A test that needs a GPU, a licensed program, another operating system or an outside service carries
-a marker that says what it needs:
+- `src/standards/overrides/<repository>/exempt.yaml` exempts a file from a rule, with a reason.
+- `src/standards/overrides/<repository>/public_fixtures.yaml` lists published test logins.
+- `src/standards/overrides/<repository>/coverage.yaml` sets coverage targets.
 
-```python
-@pytest.mark.needs("a Metashape license")
-def test_reconstruction(): ...
-```
+[Per-repository exceptions](src/standards/overrides/README.md) shows each file.
 
-The hosted check leaves those tests out and prints how many it left out and why. On your own
-machine, `pytest` with no options runs them all. R and JavaScript tests have the same marker: the R
-templates carry it as `needs("a reason")` in a helper file under their tests folder, and the web
-template carries it in its tests folder as well. Each template's README shows how to use it.
+## What happens when the check changes
 
-## Files for coding agents
-
-Every repository that runs the check carries the same seven files for people who work with a coding
-agent such as Claude Code, Codex or Gemini:
-
-- AGENTS.md: the rules, written as instructions. Codex reads it on its own.
-- CLAUDE.md: one line that makes Claude Code read AGENTS.md.
-- The Gemini settings make Gemini read AGENTS.md, and run the hook when Gemini ends its turn.
-- The Codex hooks file runs the hook when Codex ends its turn.
-- The Claude Code settings turn off the attribution lines Claude Code adds to commits and pull
-  requests, and run the hook below.
-- The hook, a Python file and its patterns. When the agent ends its turn, the hook runs pre-commit
-  on every file changed in the working tree, if pre-commit is installed, and reads those files for
-  the writing rules and for a decision credited to a person or a date. If pre-commit fails or a line
-  would be reported, it sends the agent back once with the list to fix. It also tells Claude Code,
-  after each file it writes, which lines the check will report, and stops it from deleting a folder
-  outside the project. It never refuses a write. The hook needs Python on your computer, as
-  `python`.
-
-Their source is `src/standards/agent/`, and each template holds a copy. This repository is the one
-exception: it has none at its root.
-
-Without pre-commit, the hook covers only the writing rules and `decision-attribution`, which it can
-read with Python alone. With pre-commit installed, the agent also gets Ruff's fixes and findings and
-the rule check before it finishes. Air, lintr, markdownlint and the tests run only in the check on
-the pull request.
-
-The hook scripts require Python; the full local check also requires pre-commit and Node.js as
-described above. Verify that the installed agent loads the project configuration and runs a planted
-test finding. Codex requires project trust and review of new or changed hooks through `/hooks`, as
-described in the [official hook documentation](https://learn.chatgpt.com/docs/hooks). A tested hook
-script does not establish that every client version loads it. Gemini CLI configuration does not
-establish Antigravity support. Run pre-commit explicitly if hooks are unavailable. Local hooks are
-optional; required pull-request checks provide enforcement.
-
-A repository may add its own notes to AGENTS.md and CLAUDE.md below the marker line; everything
-above it, and the other five files, must match that source, and the check says so when they do not.
+- The check has one current version, the `main` of this repository.
+- A computer gets it when you ask, with `uv tool upgrade savannainstitute-standards`. The command
+  does not update itself.
+- A mark says which version ran. A mark already posted stands, and the next commit meets the version
+  that checks it.
+- No repository has a copy to update.
+- The plugin is updated apart from the command, as its page says.
 
 ## Layout of this repository
 
 - `src/standards/`: the `standards` Python package. `src/standards/rules.py` is the rule list,
-  `src/standards/rules_check.py` is the check, `src/standards/configs/` holds the linter settings.
-- `src/standards/agent/`: the organization's copy of the files for coding agents. AGENTS.md and the
-  hook's patterns are rendered from the rule list with `render-agent`, which also refreshes the copy
-  in each template.
-- `docs/RULES.md`: the rule list, rendered from `src/standards/rules.py`.
-- `docs/scientific-review.md`: the record of who checked a change to a method or a result, and how.
-- `.github/workflows/checks.yml`: the workflow that runs the check on this repository's pull
-  requests.
-- `templates/`: one folder per kind of project. `templates/review-environment.yml` is the conda
-  environment of the check's R and Node tools, to run its steps on them by hand; gitleaks and
-  roxygen2 are installed beside it.
-- `src/standards/overrides/`: per-repository exceptions, each in a folder named for the repository.
+  `src/standards/rules_check.py` reads for it, `src/standards/configs/` holds the settings of the
+  tools, `src/standards/r/` the R scripts and `src/standards/overrides/` the exceptions.
+- `plugins/standards/`: the Claude Code plugin, listed by `.claude-plugin/marketplace.json`. Its
+  `standards:start-project` skill lays out a new project of seven kinds from a page of text each.
+- `docs/`: the policy, the rule list and `docs/scientific-review.md`, the record of who checked a
+  change to a method or a result, and how.
 - `tests/`: the self-test. Every rule is planted in a fixture and caught.
-
-## Changing a rule
-
-To work on this repository, activate a Python virtual environment and install the working copy and
-pre-commit before running the local checks:
-
-```sh
-python -m pip install -e . pre-commit
-pre-commit install
-pre-commit run --all-files
-```
-
-These local hooks use that environment so they check the working source and its repository-specific
-exceptions. Consumer repositories use the versioned hooks described above.
-
-Open a pull request here. The rule list is `src/standards/rules.py`; `docs/RULES.md` is rendered
-from it with `standards render-rules` and the files for coding agents with `render-agent`, and the
-self-test fails if either is out of date or if a rule has no planted example. Repositories adopt a
-release commit through an update pull request. The workflow and local hooks must reference that same
-commit; agent files must match the selected release. Do not update hooks independently with
-`pre-commit autoupdate`.
-
-## Adopting and rolling back a release
-
-The release is the commit the templates' callers name. A template copied from that commit itself
-still names the release before it, so copy templates from `main`. With the release commit available
-in a local checkout of this repository, prepare the consumer's update on a branch:
-
-```sh
-standards-adopt --repo-dir PROJECT --standards-root STANDARDS --revision FULL_COMMIT_SHA
-```
-
-The command reads committed files at the selected revision, updates the caller, hooks, and agent
-files together, and preserves project instructions below the agent-file marker. Other pre-commit
-repositories and configured hooks are retained. Inspect the diff, run local checks, and open a pull
-request. The command does not commit, push, merge, or change repository protections. It rejects a
-moving reference or missing release files before writing the bundle.
-
-To roll back, run the same command with the previous release's full SHA and test the resulting pull
-request. A failed update is left unmerged.

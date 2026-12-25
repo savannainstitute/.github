@@ -29,7 +29,8 @@ display.
 
 ## Worked reference case
 
-The Python package template computes per-plot means. Use these measurements:
+The method under review is the mean height of the trees measured in each plot. The reference data is
+[reference.csv](reference.csv):
 
 ```csv
 plot,height_cm
@@ -41,16 +42,31 @@ plot,height_cm
 For plot `001`, two measurements sum to 6 cm, so the mean is 3 cm. For plot `010`, one measurement
 gives a mean of 9 cm. Identifiers retain leading zeros. Zero is a measurement; a blank is missing.
 
-After installing the template package, save the data as `reference.csv` and run:
+This Python script is the implementation. Run it in the folder that holds the data:
 
-```text
-python -m packagename reference.csv --value height_cm --plot plot
+```python
+import csv
+from statistics import mean
+
+heights = {}
+with open("reference.csv", newline="") as table:
+    for row in csv.DictReader(table):
+        heights.setdefault(row["plot"], []).append(float(row["height_cm"]))
+for plot, values in heights.items():
+    print(plot, len(values), mean(values))
 ```
 
-The output must contain plot `001`, count 2, mean 3.0, and plot `010`, count 1, mean 9.0. A sum in
-place of a mean, a changed denominator, or an incorrect unit conversion must fail the comparison.
-Replacing a measurement with a blank must produce an explicit error. Choose reference cases for each
-project's actual risks; this example does not validate a biological model or research app.
+The expected output gives each plot with its count and its mean:
+
+```text
+001 2 3.0
+010 1 9.0
+```
+
+A sum in place of a mean, a changed denominator, or an incorrect unit conversion must fail the
+comparison. Replacing a measurement with a blank must produce an explicit error. Choose reference
+cases for each project's actual risks; this example does not validate a biological model or research
+app.
 
 ## Review outcome
 

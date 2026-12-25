@@ -1,7 +1,7 @@
-"""The rule list: one entry per check the slop check performs.
+"""The rule list: one entry per check the rule check performs.
 
 This module is the single source of the rule ids, their severity and their
-wording. The rendered list in docs/RULES.md is generated from it, and the slop
+wording. The rendered list in docs/RULES.md is generated from it, and the rule
 check reports findings by these ids. A rule that blocks fails the check; a
 rule that warns is printed and does not fail it. The examples are the shapes
 the check looks for; they are rendered inside a code block so that the

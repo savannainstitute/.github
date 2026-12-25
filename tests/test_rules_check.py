@@ -1,4 +1,4 @@
-"""The slop check reports exactly the planted findings, and nothing else."""
+"""The rule check reports exactly the planted findings, and nothing else."""
 
 import json
 import os

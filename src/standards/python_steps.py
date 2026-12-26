@@ -54,7 +54,7 @@ def check_manifest(folder):
         raise StepFailedError(
             f"pyproject.toml does not parse: {error}"
         ) from error
-    if not isinstance(declared.get("project", {}), dict):
+    if "project" in declared and not isinstance(declared["project"], dict):
         raise StepFailedError("In pyproject.toml, project is not a table.")
 
 

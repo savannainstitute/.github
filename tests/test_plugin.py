@@ -442,15 +442,60 @@ def test_the_first_change_starts_from_a_first_commit_just_sent(repository):
     assert repository.git("rev-parse", "HEAD") == commit
 
 
+def code_blocks(text):
+    """Return the text of each block of a page's commands."""
+    return re.findall(r"^```text\n(.*?)^```", text, re.M | re.S)
+
+
+@pytest.mark.parametrize(
+    ("here", "pushed_since", "files"),
+    [
+        (None, False, {"work.txt"}),
+        ([], False, {"work.txt"}),
+        (["local.txt"], False, {"work.txt", "local.txt"}),
+        (["local.txt"], True, {"work.txt", "local.txt", "since.txt"}),
+    ],
+    ids=["on-github-alone", "the-same", "computer-ahead", "each-ahead"],
+)
+def test_the_work_of_a_keys_branch_comes_over(
+    repository, tmp_path, here, pushed_since, files
+):
+    section = read_skill("send-change").split("## A key that was pushed")[1]
+    [block] = [b for b in code_blocks(section) if "merge --squash" in b]
+    repository.commit({"README.md": "# A\n"})
+    repository.push()
+    repository.git("switch", "-q", "-c", "a-short-name")
+    repository.commit({"work.txt": "work\n"})
+    repository.git("push", "-q", "origin", "a-short-name")
+
+    other = tmp_path / "other"
+    repository.git("clone", "-q", repository.origin.as_posix(), str(other))
+    if here is not None:
+        repository.git("switch", "-q", "a-short-name", folder=other)
+        for name in here:
+            (other / name).write_text("here\n", encoding="utf-8")
+            repository.git("add", name, folder=other)
+            repository.git("commit", "-q", "-m", "Here", folder=other)
+        repository.git("switch", "-q", "main", folder=other)
+    if pushed_since:
+        repository.commit({"since.txt": "since\n"})
+        repository.git("push", "-q", "origin", "a-short-name")
+    repository.git("fetch", "-q", "origin", folder=other)
+
+    for line in block.splitlines():
+        args = shlex.split(line.replace("DEFAULT", "main"))[1:]
+        repository.git(*args, folder=other)
+    staged = repository.git("diff", "--cached", "--name-only", folder=other)
+    assert set(staged.split()) == files
+
+
 @pytest.mark.parametrize("ignorecase", ["true", "false"])
 @pytest.mark.parametrize("committed", [True, False])
 def test_the_lines_for_a_capital_suffix_reach_the_check(
     repository, tmp_path, committed, ignorecase
 ):
     """Windows matches the lowercase pattern by any case; GitHub does not."""
-    blocks = re.findall(
-        r"^```text\n(.*?)^```", read_skill("start-project"), re.M | re.S
-    )
+    blocks = code_blocks(read_skill("start-project"))
     given = [block for block in blocks if '"*.JPG"' in block]
     assert len(given) == 2, "lines for a new file and for a committed one"
     new, already = given
@@ -564,8 +609,39 @@ REVISIONS = {
             "## A key that was pushed",
             "revoked where it was issued",
             "until no branch on GitHub holds",
-            "gh pr close NUMBER --delete-branch",
         ),
+        (),
+    ),
+    "the-keys-pull-request": (
+        SEND,
+        (
+            "gh pr list --head a-short-name --state all --json number,state",
+            "whose state is `OPEN`",
+            "gh pr close OLD --delete-branch",
+            "git push origin --delete a-short-name",
+        ),
+        ("gh pr close NUMBER --delete-branch",),
+    ),
+    "the-clean-run-again": (
+        SEND,
+        (
+            "git fetch --prune origin",
+            "close and reopen the pull request you are sending",
+        ),
+        (),
+    ),
+    "a-key-in-the-history": (
+        START,
+        (
+            "stop before any push",
+            "which commit holds what",
+            "the person's to decide",
+        ),
+        (),
+    ),
+    "the-push-step-3-gives": (
+        START,
+        ("In place of step 3's push line",),
         (),
     ),
     "test-extra": (

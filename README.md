@@ -55,9 +55,11 @@ Python, R and web projects.
 4. `.github/workflows/try.yml` runs on that pull request and writes to the run's summary what the
    change adds and removes in each public repository of the organization that is not archived. It
    runs the steps that need neither R, Node nor a repository's own packages: the secret scan, the
-   rules, the Python lint, and the Python, Markdown, YAML, Dockerfile and R format steps. A change
-   to any other step is shown by the tests here. It shows nothing of a private repository, which
-   meets the change at its next pull request.
+   rules, the Python lint, and the Python, Markdown, YAML, Dockerfile and R format steps. It reads
+   each repository whole, with no pull request, so the rule `test-removed` and what the rule
+   `attribution` reads in a pull request's text have nothing to read there. A change to either of
+   those, or to any other step, is shown by the tests here. It shows nothing of a private
+   repository, which meets the change at its next pull request.
 
 A change to a setting in `src/standards/configs/` or to a tool's version goes the same way. A pull
 request here is also checked, as in any other repository, by the check on `main`.
@@ -85,14 +87,19 @@ among them. They run in the check's R tests step, so GitHub runs them on the pul
 
 ## Where a repository's exception is recorded
 
-Here, and never in the repository it concerns. Each repository that needs one has a folder named for
-it on GitHub, and an exception reaches the check by a pull request here:
+Here. Each repository that needs one has a folder named for it on GitHub, and an exception reaches
+the check by a pull request here:
 
 - `src/standards/overrides/<repository>/exempt.yaml` exempts a file from a rule, with a reason.
 - `src/standards/overrides/<repository>/public_fixtures.yaml` lists published test logins.
 - `src/standards/overrides/<repository>/coverage.yaml` sets coverage targets.
 
 [Per-repository exceptions](src/standards/overrides/README.md) shows each file.
+
+What a rule itself accepts is written in the repository it concerns: a silenced finding with its
+reason, a test marked with what it needs, the `Tests removed or skipped:` line of a commit message,
+and the comment that names a published test login as a public fixture.
+[`docs/RULES.md`](docs/RULES.md) says what each rule asks.
 
 ## What happens when the check changes
 

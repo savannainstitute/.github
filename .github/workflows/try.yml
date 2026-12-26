@@ -1,0 +1,53 @@
+name: try
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+# What the change to the check adds and removes in each public repository goes on the run's summary.
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
+
+      # Where main declares no standards program, try lists every finding as added and says why.
+      - name: Install the command as main has it
+        env:
+          UV_TOOL_DIR: ${{ runner.temp }}/main/tools
+          UV_TOOL_BIN_DIR: ${{ runner.temp }}/main/bin
+        run: uv tool install --python 3.13 "git+https://github.com/$GITHUB_REPOSITORY@main"
+
+      # GITHUB_SHA is the pull request merged into its base branch.
+      - name: Install the command as the pull request has it
+        env:
+          UV_TOOL_DIR: ${{ runner.temp }}/change/tools
+          UV_TOOL_BIN_DIR: ${{ runner.temp }}/change/bin
+        run: uv tool install --python 3.13 "git+https://github.com/$GITHUB_REPOSITORY@$GITHUB_SHA"
+
+      - name: List the organization's public repositories that are not archived
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "orgs/$GITHUB_REPOSITORY_OWNER/repos?type=public" \
+            --jq '.[] | select(.archived | not) | .name' > "$RUNNER_TEMP/names.txt"
+
+      - name: Clone each with no sign-in
+        run: |
+          mkdir "$RUNNER_TEMP/clones"
+          while read -r name; do
+            git clone --quiet "https://github.com/$GITHUB_REPOSITORY_OWNER/$name.git" \
+              "$RUNNER_TEMP/clones/$name"
+          done < "$RUNNER_TEMP/names.txt"
+
+      - name: Call standards try
+        run: |
+          "$RUNNER_TEMP/change/bin/standards" try \
+            --old "$RUNNER_TEMP/main/bin/standards" \
+            --new "$RUNNER_TEMP/change/bin/standards" \
+            "$RUNNER_TEMP/clones"

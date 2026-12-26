@@ -1,4 +1,4 @@
-# The one environment for work on this repository; standards check runs its tests in a copy.
+# The one environment for work on this repository.
 name: savannainstitute-standards
 channels:
   - conda-forge

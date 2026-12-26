@@ -33,9 +33,9 @@ know about them goes in `docs`.
 
 ## Settings
 
-- The check asks of YAML one indent step through a file, no key twice in a mapping and lines of up
-  to 100 characters. Two spaces, and `true` and `false` in place of `yes` and `no`, are the
-  organization's convention.
+- The check reads YAML with yamllint, and a finding names the file and the line. The patch holds no
+  YAML change, so correct each finding by hand.
+- Two spaces, and `true` and `false` in place of `yes` and `no`, are the organization's convention.
 - No path that exists on one computer alone is in a settings file.
 
 A repository with no code and no JSON settings needs no test. One that holds JSON settings has this

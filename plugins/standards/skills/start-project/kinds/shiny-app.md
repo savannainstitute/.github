@@ -136,7 +136,6 @@ test_that("the app starts in a browser and shows the density", {
   It writes the actual value first.
 - An input that is not filled in yet is waited for with `shiny::req()`. A value that cannot be right
   stops with a message.
-- A password or token comes from the environment.
 
 ## Run it
 

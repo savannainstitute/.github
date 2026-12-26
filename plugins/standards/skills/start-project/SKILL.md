@@ -72,9 +72,23 @@ git lfs track "*.joblib" "*.npy" "*.npz" "*.zip" "*.tar" "*.gz" "*.tgz" "*.7z" "
 git lfs track "*.gpkg" "*.shp" "*.dbf" "*.parquet" "*.feather" "*.xlsx" "*.docx" "*.pptx"
 ```
 
-These patterns match by case on GitHub's machine, and the rule `binary-outside-lfs` does not. For a
-file whose name ends in capitals, such as `a.JPG`, run `git lfs track "*.JPG"` before `git add`. For
-such a file that is already committed, run `git add --renormalize FILE` after it, and commit.
+These patterns match by case on GitHub's machine, and the rule `binary-outside-lfs` does not. A file
+whose name ends in capitals, such as `a.JPG`, needs a line of its own, and `.gitattributes` is
+committed with it:
+
+```text
+git lfs track "*.JPG"
+git add .gitattributes a.JPG
+```
+
+For such a file that is already committed:
+
+```text
+git lfs track "*.JPG"
+git add .gitattributes
+git add --renormalize a.JPG
+git commit -m "Track JPG files with Git LFS"
+```
 
 `LICENSE` is the MIT license, the organization's default. `gh api licenses/mit --jq .body` prints
 its text. Put this year in place of `[year]` and `Savanna Institute` in place of `[fullname]`. An R
@@ -136,7 +150,14 @@ Run the tests as the kind's page says, then follow the skill `standards:send-cha
 ## A folder that already holds work
 
 Read what is there and name the kind whose page fits, and look at every file before any is added or
-sent. Where it is a repository on GitHub, make the layout's changes on a branch and send them as a
-change, as `standards:send-change` says. Where it is not one yet, make the first commit of the
-layout alone, as step 3 says, and bring the work in with the first change, so that the check reads
-it. Move and delete nothing the person did not agree to.
+sent. Move and delete nothing the person did not agree to.
+
+- A repository on GitHub: make the layout's changes on a branch and send them as a change, as
+  `standards:send-change` says.
+- A folder with no commit yet: make the first commit of the layout alone, as step 3 says, and bring
+  the work in with the first change, so that the check reads it.
+- A git repository with commits that is not on GitHub: the look before a push covers every commit,
+  which `git log -p --stat` shows, since the run's Secrets step reads all history. With the person's
+  word, its existing commits become the default branch: make the repository as step 3 says, and push
+  them with `git push -u origin HEAD:main`. Then make the layout's changes on a branch and send them
+  as a pull request, which gets the run.

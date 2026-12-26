@@ -80,7 +80,9 @@ fixes it. There are two different outcomes.
 1. The work needs a correction. Each finding names the file, what is wrong and what to change. Where
    the formatting is wrong, the summary page also offers a download named `standards`, kept seven
    days, which holds a file named `fix.patch`. Unpack it, and in your project's folder run
-   `git apply` with the path of that file. Correct the other findings by hand, commit and push.
+   `git apply` with the path of that file. Apply no patch from the run of a pull request that comes
+   from someone else's fork, since it was made from their code. Correct the other findings by hand,
+   commit and push.
 2. The check could not finish. The message names what stopped it, and it says nothing about your
    work. Where the cause is in the repository, such as a lock file that names a version of R that
    cannot be installed, correct it, commit and push. Where it is the network or GitHub, close the

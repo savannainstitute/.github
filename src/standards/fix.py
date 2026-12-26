@@ -134,12 +134,13 @@ def compared(run, name):
     return True
 
 
-def patch(run, path):
-    """Write to path what the formatters change, and put the files back.
+def patch(run):
+    """Return the bytes of what the formatters change; put the files back.
 
-    Only the tracked files are formatted, each by a formatter whose step runs,
-    and with no change to one no patch is written. A formatter that fails
-    leaves its files out of the patch, which the run's summary then says.
+    Only the tracked files are formatted, each by a formatter whose step runs.
+    With no change to one it returns None. Otherwise the run's folder holds
+    the patch too. A formatter that fails leaves its files out of the patch,
+    which the run's summary then says.
     """
     folder = run.checkout.folder
     print(f"Making {result.PATCH}", flush=True)
@@ -161,7 +162,7 @@ def patch(run, path):
     patterns = (*tools.PYTHON, "*.md", *tools.R_SOURCES, *tools.PRETTIER)
     before = {name: (folder / name).read_bytes() for name in listed(*patterns)}
     if not before:
-        return
+        return None
     variables = staged(run)
     made = run.folder / result.PATCH
     lacking = []
@@ -190,6 +191,9 @@ def patch(run, path):
             file = folder / name
             if not file.is_file() or file.read_bytes() != content:
                 file.write_bytes(content)
-    if made.stat().st_size:
-        shutil.copyfile(made, path)
-        run.lacking = lacking
+    content = made.read_bytes()
+    if not content:
+        made.unlink()
+        return None
+    run.lacking = lacking
+    return content

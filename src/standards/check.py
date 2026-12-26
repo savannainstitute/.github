@@ -208,6 +208,8 @@ def checked(folder, base, **options):
     None is a run that did not finish. base is the commit the change is read
     against, or None to read every tracked line. The options are the fields
     of Run a caller sets: pr_text, install_r, result and files_only.
+    The patch is made before the first step and written to the result after
+    the last, in place of what a step wrote there.
     """
     source = checkout.at(folder, base)
     print(f"Checking commit {source.commit}", flush=True)
@@ -219,10 +221,14 @@ def checked(folder, base, **options):
         )
     with machine.run_folder() as own:
         run = Run(source, own, **options)
-        if run.result is not None:
-            fix.patch(run, run.result / result.PATCH)
+        left, patch = run.result, None
+        if left is not None:
+            patch = fix.patch(run)
+            # A step's note reads here whether there is a patch.
+            run.result = own
         run_steps(run)
     told = summary(run)
     print("\n".join(["", "== Summary", *told]))
-    result.leave(run.result, version(), "\n".join([*told, *findings(run)]))
+    text = "\n".join([*told, *findings(run)])
+    result.leave(left, version(), text, patch)
     return result_of(run.outcomes)

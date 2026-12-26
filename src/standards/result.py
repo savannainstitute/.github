@@ -7,6 +7,7 @@ summary page where GitHub names one.
 import io
 import os
 import re
+import shutil
 from pathlib import Path
 
 SUMMARY = "summary.txt"
@@ -45,10 +46,13 @@ class Copied(io.TextIOBase):
 
 
 def clear(folder):
-    """Make the folder and remove what an earlier run left in it."""
+    """Make the folder and remove what has the summary's or patch's name."""
     folder.mkdir(parents=True, exist_ok=True)
-    for name in (SUMMARY, PATCH):
-        (folder / name).unlink(missing_ok=True)
+    for path in (folder / SUMMARY, folder / PATCH):
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path)
+        else:
+            path.unlink(missing_ok=True)
 
 
 def in_words(kind, properties, message):
@@ -113,13 +117,18 @@ def write_page(markdown, rest):
         stream.write(content)
 
 
-def leave(folder, version, text):
+def leave(folder, version, text, patch=None):
     """Write the summary to the folder, when one is given, and to the page.
 
-    version is the commit the check was installed from, or None.
+    version is the commit the check was installed from, or None. patch is the
+    patch's bytes, or None for a folder that is to hold no patch. What a step
+    wrote in the folder under either name is removed first.
     """
     named = version or "none, since it was installed from a folder"
     summary = f"Commit of the check: {named}\n{text}\n"
     if folder is not None and folder.is_dir():
+        clear(folder)
+        if patch is not None:
+            (folder / PATCH).write_bytes(patch)
         (folder / SUMMARY).write_text(summary, encoding="utf-8", newline="\n")
     write_page(fenced(summary.rstrip("\n")), f"{SUMMARY} holds it whole.")

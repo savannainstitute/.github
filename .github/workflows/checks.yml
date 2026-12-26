@@ -1,59 +1,38 @@
 name: checks
 
+# An organization ruleset starts this file, so it takes no cancel-in-progress concurrency setting.
 on:
   pull_request:
 
 permissions:
   contents: read
 
-# A stand-in for the trials of the hosted check, never merged: it shows what a ruleset run is given.
+# The command does the work: a step that can fail the job installs what it needs or calls it.
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Show what the run is given
-        env:
-          JOB: ${{ toJSON(job) }}
-          WORKFLOW_REF: ${{ github.workflow_ref }}
-          WORKFLOW_SHA: ${{ github.workflow_sha }}
-          REPOSITORY: ${{ github.repository }}
-          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          ACTION: ${{ github.event.action }}
-        run: |
-          echo "job context: $JOB"
-          echo "github.workflow_ref: $WORKFLOW_REF"
-          echo "github.workflow_sha: $WORKFLOW_SHA"
-          echo "github.repository: $REPOSITORY"
-          echo "head repository: $HEAD_REPOSITORY"
-          echo "base: $BASE_REF at $BASE_SHA"
-          echo "head: $HEAD_SHA"
-          echo "action: $ACTION"
-
       - name: Check out the pull request's last commit, with its whole history and its LFS files
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           lfs: true
-
-      - name: Say whether the checkout holds the base commit
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if git cat-file -e "$BASE_SHA^{commit}"; then
-            echo "base commit held: $BASE_SHA"
-            echo "merge base: $(git merge-base HEAD "$BASE_SHA")"
-          else
-            echo "base commit missing: $BASE_SHA"
-          fi
-          git branch --all --verbose
+          # The repository's own tests run later, so git's settings keep no token.
+          persist-credentials: false
 
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
+
+      - name: Install Node
+        if: hashFiles('package.json') != ''
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
 
       - name: Install conda
         if: hashFiles('environment.yml') != ''
@@ -61,70 +40,51 @@ jobs:
         with:
           miniforge-version: latest
 
-      - name: Install rig, and the R the lock file names
-        if: hashFiles('renv.lock') != ''
+      - name: Install rig, with which the command installs R
+        if: hashFiles('**/*.R', '**/*.r', '**/*.Rmd') != ''
+        working-directory: ${{ runner.temp }}
         env:
           RELEASES: https://github.com/r-lib/rig/releases/download
           VERSION: 0.12.1
           SHA256: 690c8554dbc41c64f7eb9690df9a7cc9280f6e074327e2832ad3961ff18a2c5d
         run: |
-          cd "$RUNNER_TEMP"
           curl -sSLf -o rig.tar.gz "$RELEASES/v$VERSION/rig-linux-x86_64-$VERSION.tar.gz"
           echo "$SHA256  rig.tar.gz" | sha256sum -c -
           sudo tar -xzf rig.tar.gz -C /usr/local
-          cd "$GITHUB_WORKSPACE"
-          version="$(jq -r .R.Version renv.lock)"
-          if rig add "$version"; then
-            echo "rig add without sudo: worked"
-          else
-            echo "rig add without sudo: ended with $?"
-            sudo rig add "$version"
-          fi
-          rig list
-          touch "$RUNNER_TEMP/before-plain"
-          rig list --json > /dev/null
-          echo "written under the home by a plain rig list:"
-          find "$HOME" -newer "$RUNNER_TEMP/before-plain" -type f 2>/dev/null | head -20
-          touch "$RUNNER_TEMP/before-moved"
-          XDG_CACHE_HOME="$RUNNER_TEMP/rig-cache" rig list --json > /dev/null
-          echo "written under the home with XDG_CACHE_HOME set:"
-          find "$HOME" -newer "$RUNNER_TEMP/before-moved" -type f 2>/dev/null | head -20
-          echo "written under the folder XDG_CACHE_HOME names:"
-          find "$RUNNER_TEMP/rig-cache" -type f 2>/dev/null | head -20
-          echo "end of the rig trial"
 
-      # The fallback is the trial's own, so one run answers the later steps where the context is empty.
-      - name: Install the command from the workflow's own repository and commit
+      - name: Install the standards command from this workflow's repository and commit
         env:
           FROM_REPOSITORY: ${{ job.workflow_repository }}
           FROM_SHA: ${{ job.workflow_sha }}
         run: |
-          echo "job.workflow_repository: '$FROM_REPOSITORY'"
-          echo "job.workflow_sha: '$FROM_SHA'"
-          repository="${FROM_REPOSITORY:-savannainstitute/.github}"
-          commit="${FROM_SHA:-trial/hosted}"
-          time uv tool install --python 3.13 "git+https://github.com/$repository@$commit"
-          command -v standards
+          uv tool install --python 3.13 "git+https://github.com/$FROM_REPOSITORY@$FROM_SHA"
+
+      - name: Trial, mark the time before the check
+        run: touch "$RUNNER_TEMP/before-check"
 
       - name: Call standards check
-        if: github.repository != job.workflow_repository
-        continue-on-error: true
         env:
           TEXT: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           printf '%s' "$TEXT" > "$RUNNER_TEMP/text.txt"
-          time standards check --pr-text "$RUNNER_TEMP/text.txt"
+          standards check --base "$BASE_SHA" --pr-text "$RUNNER_TEMP/text.txt" \
+            --result "$RUNNER_TEMP/result" --install-r
 
-      - name: Leave the patch the formatters make
-        if: always() && github.repository != job.workflow_repository
-        continue-on-error: true
+      - name: Trial, list what the check wrote outside the checkout and the temporary folders
+        if: always()
         run: |
-          mkdir -p "$RUNNER_TEMP/result"
-          standards fix > "$RUNNER_TEMP/result/summary.txt" 2>&1 || true
-          git diff > "$RUNNER_TEMP/result/fix.patch"
-          git checkout -- .
-          cat "$RUNNER_TEMP/result/summary.txt"
-          wc -c "$RUNNER_TEMP/result/fix.patch"
+          echo "TMPDIR=${TMPDIR:-unset} RUNNER_TEMP=$RUNNER_TEMP WORKSPACE=$GITHUB_WORKSPACE HOME=$HOME"
+          echo "files made or changed since the mark, counted by folder:"
+          sudo find / -xdev -cnewer "$RUNNER_TEMP/before-check" -type f \
+            -not -path "$GITHUB_WORKSPACE/*" -not -path "/tmp/*" -not -path "$RUNNER_TEMP/*" \
+            -not -path "/proc/*" -not -path "/sys/*" -not -path "/run/*" -not -path "/dev/*" 2>/dev/null \
+            | sed -E 's#^((/[^/]+){1,5}).*#\1#' | sort | uniq -c | sort -rn | head -80
+          echo "left in /tmp:"
+          ls -la /tmp | head -40
+          echo "owned by root under the temporary folders:"
+          sudo find /tmp "$RUNNER_TEMP" -user root 2>/dev/null | head -20
+          echo "end of the trial's list"
 
       - name: Upload the result
         if: always()
@@ -133,4 +93,5 @@ jobs:
         with:
           name: standards
           path: ${{ runner.temp }}/result
+          # The approved plan's design of this workflow keeps the result seven days.
           retention-days: 7

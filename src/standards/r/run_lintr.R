@@ -32,6 +32,23 @@ renv_scripts <- list.files(
 )
 renv_scripts <- renv_scripts[basename(dirname(renv_scripts)) == "renv"]
 
+# A file git does not track is no part of the repository.
+git_arguments <- c(
+  "-C",
+  shQuote(repo_dir),
+  "-c",
+  "core.quotePath=false",
+  "ls-files",
+  "--others",
+  "--",
+  shQuote("*.[Rr]*"),
+  shQuote("*.[Qq]md")
+)
+untracked <- system2("git", git_arguments, stdout = TRUE)
+if (!is.null(attr(untracked, "status"))) {
+  stop("git ls-files failed in ", repo_dir, call. = FALSE)
+}
+
 # With no package, lintr accepts the names declared for the global environment.
 if (!is_package) {
   local({
@@ -67,7 +84,9 @@ if (!is_package) {
       pattern = "[.][Rr]$",
       full.names = TRUE
     )
-    declared <- unlist(lapply(files[!dir.exists(files)], file_names))
+    is_tracked <- !file.path("R", basename(files)) %in% untracked
+    files <- files[is_tracked & !dir.exists(files)]
+    declared <- unlist(lapply(files, file_names))
     if (length(declared) > 0L) {
       invisible(utils::globalVariables(declared, package = globalenv()))
     }
@@ -78,7 +97,7 @@ lints <- lint_repo(
   repo_dir,
   linters = central_linters,
   parse_settings = FALSE,
-  exclusions = c(default_exclusions, as.list(renv_scripts))
+  exclusions = c(default_exclusions, as.list(c(renv_scripts, untracked)))
 )
 
 for (lint in lints) {

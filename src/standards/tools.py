@@ -1,8 +1,7 @@
 """The files this package ships, and each formatter with its settings.
 
 A formatter here takes a folder and paths inside it, so that `standards
-check` calls it on the check's own checkout and `standards fix` on the
-person's files with the same settings.
+check` and `standards fix` call it with the same settings.
 """
 
 import shutil
@@ -14,6 +13,8 @@ from standards import machine
 from standards.run import batches, call
 
 PACKAGE = Path(str(resources.files("standards")))
+# The Python files ruff 0.17.0 finds with the shipped settings (ruff check --show-files).
+PYTHON = ("*.py", "*.pyi", "*.pyw", "*.ipynb")
 R_SOURCES = ("*.R", "*.r")
 JAVASCRIPT = tuple(
     f"*.{suffix}"

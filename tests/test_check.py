@@ -5,12 +5,11 @@ import re
 from pathlib import Path
 
 import pytest
-from conftest import stand_in
+from conftest import Repository, stand_in
 from test_python_steps import CONDA
 from test_python_steps import PACKAGE as PYTHON_PACKAGE
 
-from standards import check, checkout, machine, rules_check
-from standards.run import Outcome, Run
+from standards import rules_check
 
 FIXTURES = Path(__file__).parent / "fixtures"
 # One finding of the rule check, as `path:line: level: rule: ...`.
@@ -60,13 +59,14 @@ def states(output):
 def test_planted_findings_are_the_rule_checks_own(repository, standards):
     scenario = json.loads((FIXTURES / "planted_a.json").read_text("ascii"))
     base = repository.commit(scenario["base"], "Base")
-    repository.push()
     for path in set(scenario["base"]) - set(scenario["head"]):
         (repository.folder / path).unlink()
     head = repository.commit(scenario["head"], scenario["commit_message"])
     text = repository.folder.parent / "text.txt"
     text.write_text(scenario["pr_body"], encoding="utf-8", newline="\n")
-    result = standards(repository, "check", "--pr-text", str(text))
+    result = standards(
+        repository, "check", "--base", base, "--pr-text", str(text)
+    )
     printed = {
         (rule, path, int(line))
         for path, line, rule in FINDING.findall(result.stdout)
@@ -93,7 +93,7 @@ def test_a_formatting_miss_is_reported_and_gone_after_fix(
     if language == "TypeScript":
         files |= PACKAGE
     repository.commit(files)
-    missed = standards(repository, "check")
+    missed = standards(repository, "check", "--whole")
     assert states(missed.stdout)[STEP[language]] == "failed", missed.stdout
     assert Path(path).name in missed.stdout
     fixed = standards(repository, "fix")
@@ -102,8 +102,121 @@ def test_a_formatting_miss_is_reported_and_gone_after_fix(
     written = (repository.folder / path).read_text(encoding="utf-8")
     assert written == formatted
     repository.commit({})
-    again = standards(repository, "check")
+    again = standards(repository, "check", "--whole")
     assert states(again.stdout)[STEP[language]] == "passed", again.stdout
+
+
+@NODE
+def test_the_patch_clears_each_formatting_miss_and_holds_no_more(
+    repository, standards, tmp_path
+):
+    """One test writes to tracked files, and one import is ruff's to remove."""
+    writes = (
+        "from pathlib import Path\n\n\ndef test_writes():\n"
+        '    Path("docs/a.md").write_text("* written\\n")\n'
+        '    Path("src/planted/written.py").write_text("WRITTEN = [1,2]\\n")\n'
+    )
+    sums = PYTHON_PACKAGE["src/planted/sums.py"]
+    files = {
+        "README.md": README,
+        "pyproject.toml": PYTHON_PACKAGE["pyproject.toml"],
+        **{"src/planted/__init__.py": "", "src/planted/written.py": ""},
+        "src/planted/sums.py": sums.replace("\n\n\n", "\n\nimport os\n\n", 1),
+        "tests/test_sums.py": PYTHON_PACKAGE["tests/test_sums.py"] + writes,
+        **{FORMATTED[name][0]: MISSED[name] for name in FORMATTED},
+        **PACKAGE,
+    }
+    repository.commit(files)
+    clone = tmp_path / "clone"
+    repository.git("clone", "-q", str(repository.folder), str(clone))
+    left = tmp_path / "result"
+    missed = standards(repository, "check", "--whole", "--result", str(left))
+    found = states(missed.stdout)
+    assert {found[STEP[name]] for name in FORMATTED} == {"failed"}
+    assert "Python tests" in found, missed.stdout
+    written = repository.folder / "src/planted/written.py"
+    assert written.read_text() == "WRITTEN = [1,2]\n", missed.stdout
+    patch = (left / "fix.patch").read_text("utf-8")
+    assert "written" not in patch.lower().replace("test_writes", "")
+    assert "-import os" not in patch
+    repository.git("apply", str(left / "fix.patch"), folder=clone)
+    for path, formatted in FORMATTED.values():
+        assert (clone / path).read_text("utf-8") == formatted
+    cloned = Repository(tmp_path / "other")
+    cloned.folder = clone
+    again = standards(cloned, "check", "--whole", "--result", str(left))
+    found = states(again.stdout)
+    assert {found[STEP[name]] for name in FORMATTED} == {"passed"}
+    assert not (left / "fix.patch").exists()
+
+
+def test_a_finding_names_the_patch_and_no_command(
+    repository, standards, tmp_path
+):
+    paths = {FORMATTED[n][0]: MISSED[n] for n in ("Python", "R", "Markdown")}
+    repository.commit({"README.md": README, **paths})
+    left = tmp_path / "result"
+    result = standards(repository, "check", "--whole", "--result", str(left))
+    notes = re.findall(
+        r"^  failed +(?:Python format|R format|Markdown): (.*)$",
+        result.stdout,
+        re.M,
+    )
+    assert len(notes) == 3, result.stdout
+    assert all("fix.patch in the result" in note for note in notes), notes
+    without = standards(repository, "check", "--whole")
+    for output in (result.stdout, without.stdout):
+        assert "standards fix" not in output
+    assert "With --result FOLDER the correction is in" in without.stdout
+
+
+def test_the_summary_holds_the_failed_steps_as_they_printed(
+    repository, standards, tmp_path
+):
+    """GitHub's log gets an annotation of each finding, the summary none."""
+    commit = repository.commit(
+        {"README.md": f"{README}\nSee `gone.md`.\n", "a.yml": "a: 1\n"}
+    )
+    left, page = tmp_path / "result", tmp_path / "page.md"
+    result = standards(
+        *(repository, "check", "--whole", "--result", str(left)),
+        GITHUB_ACTIONS="true",
+        GITHUB_STEP_SUMMARY=str(page),
+    )
+    finding = next(
+        line
+        for line in result.stdout.splitlines()
+        if line.startswith("README.md:5: error: readme-path")
+    )
+    assert "::error file=README.md" in result.stdout
+    summary = (left / "summary.txt").read_text("utf-8")
+    assert summary.startswith("Commit of the check: ")
+    assert f"The check failed on commit {commit}." in summary
+    assert f"\n== Rules\n{finding}\n1 blocking finding(s)" in summary
+    assert "\nfailed\n" in summary
+    assert "== YAML" not in summary
+    assert "::error" not in summary
+    assert page.read_text("utf-8") == f"```\n{summary}```\n"
+
+
+def test_a_run_that_could_not_start_says_so_in_its_result(
+    repository, standards, tmp_path
+):
+    """What an earlier run left in the folder is gone."""
+    repository.commit({"README.md": README})
+    left, page = tmp_path / "result", tmp_path / "page.md"
+    left.mkdir()
+    for name in ("summary.txt", "fix.patch"):
+        (left / name).write_text("earlier\n")
+    standards(
+        *(repository, "check", "--base", "a" * 40, "--result", str(left)),
+        GITHUB_STEP_SUMMARY=str(page),
+    )
+    summary = (left / "summary.txt").read_text("utf-8")
+    assert "The check could not finish: " in summary
+    assert f"holds no commit {'a' * 40}" in summary
+    assert "The check could not finish: " in page.read_text("utf-8")
+    assert [path.name for path in left.iterdir()] == ["summary.txt"]
 
 
 def notebook(source):
@@ -136,7 +249,7 @@ def test_a_notebook_with_no_py_file_is_linted_and_format_checked(
     repository, standards
 ):
     repository.commit(NOTEBOOK)
-    result = standards(repository, "check")
+    result = standards(repository, "check", "--whole")
     found = states(result.stdout)
     assert found["Python lint"] == "failed", result.stdout
     assert found["Python format"] == "failed", result.stdout
@@ -152,7 +265,7 @@ def test_fix_formats_and_fixes_a_notebook(repository, standards):
     source = "".join(json.loads(written)["cells"][0]["source"])
     assert source == "VALUE = [1, 2]", fixed.stdout
     repository.commit({})
-    checked = standards(repository, "check")
+    checked = standards(repository, "check", "--whole")
     found = states(checked.stdout)
     assert found["Python lint"] == "passed", checked.stdout
     assert found["Python format"] == "passed", checked.stdout
@@ -174,14 +287,14 @@ def test_a_python_block_in_markdown_is_a_finding_that_fix_clears(
 ):
     path, code = FORMATTED["Python"]
     repository.commit({"README.md": README, path: code, "docs/a.md": PAGE})
-    missed = standards(repository, "check")
+    missed = standards(repository, "check", "--whole")
     assert states(missed.stdout)["Python format"] == "failed", missed.stdout
     fixed = standards(repository, "fix")
     assert fixed.returncode == 0, fixed.stdout
     written = (repository.folder / "docs/a.md").read_text(encoding="utf-8")
     assert written == PAGE.replace("[1,2]", "[1, 2]"), fixed.stdout
     repository.commit({})
-    again = standards(repository, "check")
+    again = standards(repository, "check", "--whole")
     found = states(again.stdout)
     assert found["Python format"] == "passed", again.stdout
     assert found["Markdown"] == "passed", again.stdout
@@ -212,7 +325,7 @@ def test_a_repositorys_own_settings_do_not_decide(repository, standards):
             "src/a.py": '"""Hold values."""\n\nVALUES = [100000, 200000]\n',
         }
     )
-    checked = standards(repository, "check")
+    checked = standards(repository, "check", "--whole")
     found = states(checked.stdout)
     for step in ("R format", "Python format", "Markdown"):
         assert found[step] == "passed", checked.stdout
@@ -220,55 +333,146 @@ def test_a_repositorys_own_settings_do_not_decide(repository, standards):
     assert repository.git("status", "--porcelain") == ""
 
 
-def test_only_the_commit_is_read(repository, standards):
-    """The test in it passes with ignored.txt, which no other clone has."""
-    repository.commit(
-        {
-            "README.md": README,
-            ".gitignore": "ignored.txt\n",
-            "src/a.py": MISSED["Python"],
-            "tests/test_a.py": "from pathlib import Path\n\n\n"
-            "def test_reads_a_file():\n"
-            '    assert Path("ignored.txt").read_text() == "here"\n',
-        }
-    )
-    clean = standards(repository, "check")
-    repository.write(
-        {
-            "ignored.txt": "here",
-            "src/a.py": FORMATTED["Python"][1],
-            "docs/untracked.md": "* not a commit's\n",
-        }
-    )
-    changed = standards(repository, "check")
-    assert states(changed.stdout) == states(clean.stdout)
-    assert states(clean.stdout)["Python format"] == "failed"
-    assert changed.returncode == clean.returncode == 1
+TEST = "def test_sum():\n    assert 1 + 1 == 2\n"
+
+
+def test_a_file_git_does_not_track_is_read_by_no_linter(repository, standards):
+    """One is new and one is ignored, and each would be a finding."""
+    clean = {
+        "README.md": README,
+        ".gitignore": "mine/\n",
+        "tests/test_a.py": TEST,
+    }
+    repository.commit(clean)
+    for folder in ("new", "mine"):
+        repository.write(
+            {
+                f"{folder}/a.py": f"import os\n{MISSED['Python']}",
+                f"{folder}/a.R": MISSED["R"],
+                f"{folder}/a.md": MISSED["Markdown"],
+                f"{folder}/a.yml": "key:   value\n",
+                f"{folder}/Dockerfile": "FROM python\n",
+                f"{folder}/a copy.txt": "a\n",
+            }
+        )
+    result = standards(repository, "check", "--whole")
+    assert result.returncode == 0, result.stdout
+    assert set(states(result.stdout).values()) == {"passed", "not needed"}
+    assert states(result.stdout)["Python lint"] == "passed"
     status = repository.git("status", "--porcelain").splitlines()
-    assert status == ["M src/a.py", "?? docs/"]
+    assert "?? new/" in status
 
 
-def test_an_ignored_file_a_test_reads_is_absent(repository, standards):
+def test_work_not_committed_is_read_and_said_to_be(repository, standards):
+    path, formatted = FORMATTED["Python"]
     repository.commit(
-        {
-            "README.md": README,
-            ".gitignore": "ignored.txt\n",
-            "tests/test_a.py": "from pathlib import Path\n\n\n"
-            "def test_reads_a_file():\n"
-            '    assert Path("ignored.txt").read_text() == "here"\n',
-        }
+        {"README.md": README, path: formatted, "tests/test_a.py": TEST}
     )
-    repository.write({"ignored.txt": "here"})
-    result = standards(repository, "check")
-    assert states(result.stdout)["Python tests"] == "failed", result.stdout
-    assert "FileNotFoundError" in result.stdout
+    repository.write({path: MISSED["Python"]})
+    result = standards(repository, "check", "--whole")
+    assert states(result.stdout)["Python format"] == "failed", result.stdout
+    assert f"reads them as they are in the folder: {path}\n" in result.stdout
+
+
+TESTED = {
+    "README.md": README,
+    "pyproject.toml": PYTHON_PACKAGE["pyproject.toml"],
+    "src/planted/__init__.py": '"""Planted."""\n',
+    "src/planted/sums.py": '"""Sums."""\n\n\ndef add(a, b):\n'
+    '    """Return the sum."""\n    return a + b\n',
+    "tests/test_sums.py": PYTHON_PACKAGE["tests/test_sums.py"],
+}
+# Where the programs of a run keep things unless they are told otherwise.
+OUTSIDE = (
+    *("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"),
+    *("XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME"),
+    *("TMPDIR", "TEMP", "TMP"),
+)
+
+
+def paths_under(folder):
+    """Return the path of every file and folder under a folder."""
+    return sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*"))
+
+
+# A driver's own cache, which it makes when conda asks for the GPU.
+NOT_OURS = re.compile(r"/NVIDIA(/|$)")
+# This writes to the temporary folder, as a project's own tests do.
+WRITES = (
+    "import tempfile\n\n\ndef test_writes(tmp_path):\n"
+    '    (tmp_path / "a.txt").write_text("a")\n'
+    "    assert tempfile.mkdtemp()\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("files", "step"),
+    [
+        ({**TESTED, "tests/test_writes.py": WRITES}, "Python tests"),
+        pytest.param(
+            {"environment.yml": CONDA, "tests/test_writes.py": WRITES},
+            "Python tests",
+            marks=pytest.mark.needs("conda, and the conda-forge channel"),
+        ),
+        pytest.param(
+            {**PACKAGE, "src/a.ts": FORMATTED["TypeScript"][1]},
+            "JavaScript and TypeScript lint",
+            marks=NODE,
+        ),
+    ],
+    ids=["uv", "conda", "node"],
+)
+def test_a_run_leaves_nothing_outside_the_folder(
+    repository, standards, tmp_path, files, step
+):
+    repository.commit({"README.md": README, **files})
+    outside = tmp_path / "outside"
+    # A run on a conda project makes the last, empty, in a home without it.
+    for name in (*OUTSIDE, "USERPROFILE/AppData/Roaming"):
+        (outside / name).mkdir(parents=True)
+    named = {name: str(outside / name) for name in OUTSIDE}
+    before = {*paths_under(outside), *paths_under(repository.origin)}
+    result = standards(repository, "check", "--whole", **named)
+    assert states(result.stdout)[step] == "passed", result.stdout
+    after = {*paths_under(outside), *paths_under(repository.origin)}
+    left = sorted(path for path in after - before if not NOT_OURS.search(path))
+    assert not left, "\n".join(left)
+    work = repository.folder.parent
+    assert [path.name for path in work.iterdir()] == [repository.folder.name]
+
+
+def binaries(output):
+    """Return the paths the rule on binary files names."""
+    found = FINDING.findall(output)
+    return {path for path, _, rule in found if rule == "binary-outside-lfs"}
+
+
+@pytest.mark.parametrize("merged", [False, True], ids=["behind", "merged"])
+def test_the_rules_read_only_the_branchs_own_change(
+    repository, standards, merged
+):
+    """Main then drops one image, which the branch has, and adds another."""
+    repository.commit({"README.md": README, "docs/old.png": "old"})
+    repository.git("switch", "-q", "-c", "work")
+    repository.commit({"docs/own.png": "own"})
+    repository.git("switch", "-q", "main")
+    repository.git("rm", "-q", "docs/old.png")
+    moved = repository.commit({"docs/other.png": "other"})
+    repository.git("switch", "-q", "work")
+    if merged:
+        repository.git("merge", "-q", "--no-edit", "main")
+    result = standards(repository, "check", "--base", moved)
+    assert binaries(result.stdout) == {"docs/own.png"}, result.stdout
+    whole = standards(repository, "check", "--whole")
+    beside = "docs/other.png" if merged else "docs/old.png"
+    assert binaries(whole.stdout) == {"docs/own.png", beside}, whole.stdout
 
 
 def test_a_missing_r_fails_the_run_and_names_its_install(
-    repository, standards, data
+    repository, standards
 ):
     """No machine holds R 1.0.0 through rig, which installs from 3.0 on."""
-    commit = repository.commit(
+    repository.commit(
         {
             "README.md": README,
             "R/a.R": FORMATTED["R"][1],
@@ -277,15 +481,13 @@ def test_a_missing_r_fails_the_run_and_names_its_install(
             "renv.lock": '{"R": {"Version": "1.0.0"}, "Packages": {}}\n',
         }
     )
-    result = standards(repository, "check")
+    result = standards(repository, "check", "--whole")
     found = states(result.stdout)
     assert found["R and its packages"] == "could not run", result.stdout
     assert found["R lint"] == "could not run"
     assert re.search(r"R and its packages: .*Run: .*rig", result.stdout)
     assert "failed" not in found.values(), result.stdout
     assert result.returncode == 2
-    kept = data / "repos" / "savannainstitute--planted" / "results"
-    assert not (kept / f"{commit}.json").exists()
 
 
 @pytest.mark.parametrize(
@@ -308,7 +510,7 @@ def test_a_file_that_does_not_parse_fails_its_step_and_no_other_stops(
             "tests/test_a.py": "def test_sum():\n    assert 1 + 1 == 2\n",
         }
     )
-    result = standards(repository, "check")
+    result = standards(repository, "check", "--whole")
     found = states(result.stdout)
     assert found[step] == "failed", result.stdout
     assert re.search(f"failed +{step}: .*{path}", result.stdout)
@@ -319,32 +521,22 @@ def test_a_file_that_does_not_parse_fails_its_step_and_no_other_stops(
 def test_git_variables_of_the_caller_do_not_choose_what_is_read(
     repository, standards
 ):
-    """An alias of git sets GIT_DIR, and that folder has no empty base."""
+    """An alias of git sets GIT_DIR, here to a repository with no commit."""
     repository.commit({"README.md": README})
     result = standards(
-        repository, "check", GIT_DIR=str(repository.folder / ".git")
+        *(repository, "check", "--whole"),
+        GIT_DIR=str(repository.origin),
     )
     assert states(result.stdout)["Rules"] == "passed", result.stdout
     assert result.returncode == 0
 
 
-def test_a_clean_repository_passes_and_its_result_is_kept(
-    repository, standards, data
-):
-    repository.commit({"README.md": README}, "Start")
-    repository.push()
+def test_a_clean_change_passes_on_its_commit(repository, standards):
+    base = repository.commit({"README.md": README}, "Start")
     commit = repository.commit({"docs/a.md": FORMATTED["Markdown"][1]})
-    result = standards(repository, "check")
+    result = standards(repository, "check", "--base", base)
     assert result.returncode == 0, result.stdout
-    kept = data / "repos" / "savannainstitute--planted" / "results"
-    assert json.loads((kept / f"{commit}.json").read_text()) == {
-        "repository": "savannainstitute/planted",
-        "commit": commit,
-        "base": repository.git("rev-parse", "origin/main"),
-        "version": None,
-        "pr_text": machine.digest(""),
-        "outcome": "passed",
-    }
+    assert f"The check passed on commit {commit}." in result.stdout
 
 
 def test_a_test_marked_with_a_need_is_counted_in_the_summary(
@@ -359,135 +551,28 @@ def test_a_test_marked_with_a_need_is_counted_in_the_summary(
             "def test_gpu():\n    assert 1 + 1 == 3\n",
         }
     )
-    result = standards(repository, "check")
+    result = standards(repository, "check", "--whole")
     assert states(result.stdout)["Python tests"] == "passed", result.stdout
     summary = result.stdout[result.stdout.rindex("== Summary") :]
     assert "1 test(s) left out because they need: a GPU" in summary
 
 
-def test_a_run_that_leaves_the_tests_out_keeps_no_result(
-    repository, standards, data
-):
-    """A kept pass would let mark post one for tests that never ran."""
-    commit = repository.commit(
-        {
-            "README.md": README,
-            "tests/test_a.py": "def test_sum():\n    assert 1 + 1 == 3\n",
-        }
-    )
-    result = standards(repository, "check", "--no-tests")
-    assert result.returncode == 0, result.stdout
-    for step in ("Python environment", "Python tests", "Coverage"):
-        assert states(result.stdout)[step] == "not needed"
-    kept = data / "repos" / "savannainstitute--planted" / "results"
-    assert not (kept / f"{commit}.json").exists()
-
-
-def lose(repository):
-    """Point origin where nothing is, as a remote git cannot read."""
-    gone = repository.folder.parent / "gone" / "savannainstitute"
-    address = (gone / repository.origin.name).as_posix()
-    repository.git("remote", "set-url", "origin", address)
-
-
-def test_a_run_whose_remote_was_not_read_keeps_no_result(
-    repository, standards, data
-):
-    repository.commit({"README.md": README})
-    repository.push()
-    standards(repository, "check")
-    lose(repository)
-    commit = repository.commit({"a.txt": "one\n"})
-    result = standards(repository, "check")
-    assert result.returncode == 0, result.stdout
-    kept = data / "repos" / "savannainstitute--planted" / "results"
-    assert not (kept / f"{commit}.json").exists()
-
-
-UNREAD = (
-    "could not run  Python environment: git could not read the remote, so "
-    "the network may be down. "
-)
-TESTED = {
-    "README.md": README,
-    "pyproject.toml": PYTHON_PACKAGE["pyproject.toml"],
-    "src/planted/__init__.py": '"""Planted."""\n',
-    "src/planted/sums.py": '"""Sums."""\n\n\ndef add(a, b):\n'
-    '    """Return the sum."""\n    return a + b\n',
-    "tests/test_sums.py": PYTHON_PACKAGE["tests/test_sums.py"],
-}
-
-
-def test_packages_uv_does_not_hold_are_no_failure_with_the_remote_unread(
+def test_an_environment_yml_that_makes_nothing_fails_its_step(
     repository, standards, tmp_path
 ):
-    """An empty uv cache holds nothing, and offline uv fetches nothing."""
-    data = str(tmp_path / "data")
-    repository.commit(TESTED)
-    repository.push()
-    first = standards(repository, "check", STANDARDS_DATA=data)
-    assert first.returncode == 0, first.stdout
-    lose(repository)
-    repository.commit({"a.txt": "one\n"})
-    cache = str(tmp_path / "cache")
-    result = standards(
-        repository, "check", STANDARDS_DATA=data, UV_CACHE_DIR=cache
-    )
-    assert UNREAD in result.stdout, result.stdout
-    assert "Correct what it names" not in result.stdout
-    assert result.returncode == 2
-
-
-def test_a_conda_environment_is_no_failure_with_the_remote_unread(
-    repository, standards, tmp_path
-):
-    """The stand-in for conda makes nothing, read or unread."""
+    """The stand-in for conda makes nothing."""
     repository.commit(
         {
             "README.md": README,
             "environment.yml": CONDA,
-            "tests/test_a.py": "def test_sum():\n    assert 1 + 1 == 2\n",
+            "tests/test_a.py": TEST,
         }
     )
-    repository.push()
     path = stand_in(tmp_path / "programs", "conda", "raise SystemExit(1)\n")
-    read = standards(repository, "check", PATH=path)
-    assert states(read.stdout)["Python environment"] == "failed", read.stdout
-    lose(repository)
-    result = standards(repository, "check", PATH=path)
-    named = f"{UNREAD}environment.yml did not make an environment."
+    result = standards(repository, "check", "--whole", PATH=path)
+    named = "failed         Python environment: environment.yml did not make"
     assert named in result.stdout, result.stdout
-    assert "Correct what it names" not in result.stdout
-    assert result.returncode == 2
-
-
-@pytest.mark.parametrize(
-    ("unreached", "state"),
-    [("git failed", "could not run"), (None, "failed")],
-    ids=["remote unread", "remote read"],
-)
-def test_a_fetch_that_fails_is_a_finding_only_with_the_remote_read(
-    tmp_path, unreached, state
-):
-    """Large files and the Node packages fetch and do nothing else."""
-
-    def refused(_run):
-        """Fail as the Node step does where npm ci ends with an error."""
-        raise machine.StepFailedError("npm ci failed")
-
-    steps = (
-        ("Large files", lambda _: Outcome("failed", "no content"), ()),
-        (check.NODE, refused, ()),
-        ("Rules", lambda _: Outcome("failed"), ()),
-    )
-    made = checkout.Checkout(
-        *(tmp_path, tmp_path, "0" * 40, "0" * 40, tmp_path, None, None),
-        unreached,
-    )
-    run = Run(made, tmp_path)
-    check.run_steps(run, steps)
-    ended = [outcome.state for outcome in run.outcomes.values()]
-    assert ended == [state, state, "failed"]
+    assert result.returncode == 1
 
 
 def test_code_with_tests_and_no_manifest_is_told_what_to_add(
@@ -500,7 +585,7 @@ def test_code_with_tests_and_no_manifest_is_told_what_to_add(
             "tests/test_a.py": "def test_sum():\n    assert 1 + 1 == 2\n",
         }
     )
-    result = standards(repository, "check")
+    result = standards(repository, "check", "--whole")
     assert states(result.stdout)["Python environment"] == "failed"
     assert "Add a pyproject.toml or an environment.yml" in result.stdout
     assert result.returncode == 1
@@ -515,7 +600,7 @@ def test_an_r_analysis_is_restored_linted_and_tested(repository, standards):
         if path.is_file()
     }
     repository.commit({"README.md": README, **files})
-    result = standards(repository, "check")
+    result = standards(repository, "check", "--whole")
     found = states(result.stdout)
     for step in ("R and its packages", "R format", "R lint", "R tests"):
         assert found[step] == "passed", result.stdout

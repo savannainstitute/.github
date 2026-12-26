@@ -9,6 +9,7 @@ blocks. Without a base only the tree rules run.
 
 import json
 import os
+import posixpath
 import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -261,6 +262,20 @@ def tracked_files(repo_dir):
     return [p for p in out.split("\0") if p and not TOOL_WRITTEN.search(p)]
 
 
+def untracked(repo_dir):
+    """Return each file git does not track, and each folder of such files."""
+    out = git(repo_dir, "ls-files", "-z", "--others", "--directory")
+    return [path.rstrip("/") for path in out.split("\0") if path]
+
+
+def is_held(repo_dir, path, others):
+    """Whether a path is there, and is not one of the untracked others."""
+    if not (Path(repo_dir) / path).exists():
+        return False
+    named = f"{posixpath.normpath(path)}/"
+    return not any(named.startswith(f"{other}/") for other in others)
+
+
 def read_text(repo_dir, path):
     """Return the file's text, or None for a binary or oversized file."""
     full = Path(repo_dir) / path
@@ -420,8 +435,11 @@ def check_code_file(report, path, text, suffix, allowlist):
         )
 
 
-def check_markdown_file(report, repo_dir, path, text):
-    """Apply the rules to a Markdown file, skipping fenced code."""
+def check_markdown_file(report, repo_dir, path, text, others):
+    """Apply the rules to a Markdown file, skipping fenced code.
+
+    others is what untracked() returned for the repository.
+    """
     lines = text.splitlines()
     in_fence = False
     for n, line in enumerate(lines, 1):
@@ -440,7 +458,7 @@ def check_markdown_file(report, repo_dir, path, text):
             report.add("unverified-citation", path, n)
     name = PurePosixPath(path).name
     if name == "README.md" or path.startswith("docs/"):
-        check_readme_paths(report, repo_dir, path, lines)
+        check_readme_paths(report, repo_dir, path, lines, others)
 
 
 def looks_like_path(token):
@@ -457,9 +475,9 @@ def looks_like_path(token):
     return suffix in PATH_EXTENSIONS
 
 
-def check_readme_paths(report, repo_dir, path, lines):
-    """Report every backticked path in the file that does not exist."""
-    here = Path(repo_dir) / PurePosixPath(path).parent
+def check_readme_paths(report, repo_dir, path, lines, others):
+    """Report every backticked path in the file that the repo does not hold."""
+    here = PurePosixPath(path).parent
     for n, line in enumerate(lines, 1):
         for token in BACKTICK.findall(line):
             token = token.strip()
@@ -467,7 +485,10 @@ def check_readme_paths(report, repo_dir, path, lines):
                 token = token[2:]
             if not looks_like_path(token):
                 continue
-            if (Path(repo_dir) / token).exists() or (here / token).exists():
+            if any(
+                is_held(repo_dir, place, others)
+                for place in (token, str(here / token))
+            ):
                 continue
             report.add(
                 "readme-path",
@@ -520,7 +541,8 @@ def check_data_listed(report, repo_dir, paths):
     ]
     if not data_files:
         return
-    readme = read_text(repo_dir, DATA_README) or ""
+    listed = DATA_README in paths
+    readme = (read_text(repo_dir, DATA_README) or "") if listed else ""
     for path in data_files:
         relative = path[len("data/") :]
         if relative in readme or PurePosixPath(path).name in readme:
@@ -651,6 +673,7 @@ def untested_code(repo_dir, paths):
 def check_tree(report, repo_dir, allowlist):
     """Apply the tree rules to every tracked file."""
     paths = tracked_files(repo_dir)
+    others = untracked(repo_dir)
     for path, test in untested_code(repo_dir, paths):
         if path:
             message = f"Add {test}, testing what this file defines."
@@ -674,7 +697,7 @@ def check_tree(report, repo_dir, allowlist):
         if suffix in CODE_SUFFIXES:
             check_code_file(report, path, text, suffix, allowlist)
         else:
-            check_markdown_file(report, repo_dir, path, text)
+            check_markdown_file(report, repo_dir, path, text, others)
 
 
 def parse_diff(repo_dir, base, head):

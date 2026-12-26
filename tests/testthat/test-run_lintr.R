@@ -1,10 +1,18 @@
-run_lintr_on <- function(files) {
+run_lintr_on <- function(files, untracked = list()) {
   repo <- withr::local_tempdir(.local_envir = parent.frame())
-  for (name in names(files)) {
-    path <- file.path(repo, name)
-    dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
-    writeLines(files[[name]], path)
+  plant <- function(given) {
+    for (name in names(given)) {
+      path <- file.path(repo, name)
+      dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+      writeLines(given[[name]], path)
+    }
   }
+  plant(files)
+  system2("git", c("-C", shQuote(repo), "init", "--quiet"))
+  # Git's word on line endings is no part of a test's output.
+  add <- c("-c", "core.safecrlf=false", "add", "--all")
+  system2("git", c("-C", shQuote(repo), add))
+  plant(untracked)
   script <- testthat::test_path(
     "..",
     "..",
@@ -176,6 +184,19 @@ test_that("a file that does not parse leaves the other files' names", {
     as.vector(sub(":.*$", "", result$output)),
     c(in_r("broken.R"), "1 lint(s)")
   )
+})
+
+test_that("a file git does not track is not linted and declares no name", {
+  files <- list(define("all_means", "plot_mean(values)"))
+  names(files) <- in_r("all_means.R")
+  untracked <- list(
+    paste0(define("plot_mean", "mean(values)"), "\n", renv_line),
+    renv_line
+  )
+  names(untracked) <- c(in_r("mine.R"), file.path("scratch", "mine.R"))
+  result <- run_lintr_on(files, untracked)
+  expect_identical(result$status, 1L)
+  expect_identical(reported(result$output), c("plot_mean", "1 lint(s)"))
 })
 
 test_that("a repository with no R folder is linted as it is", {

@@ -7,8 +7,6 @@ from pathlib import Path
 
 import pytest
 
-from standards import machine
-
 
 def pytest_configure(config):
     """Declare the needs marker for a run that does not load the plugin."""
@@ -92,42 +90,31 @@ def stand_in(folder, name, code):
     return f"{folder}{os.pathsep}{os.environ['PATH']}"
 
 
-def uv_without_network(folder):
-    """Plant a uv that reaches no network, and return a PATH with it.
-
-    It refuses a call without --offline and passes every other one to uv.
-    """
-    code = (
-        "import subprocess\nimport sys\n\n"
-        'if "--offline" not in sys.argv:\n'
-        '    sys.exit("error: Failed to fetch: planted, with no network")\n'
-        f"uv = {machine.find('uv')!r}\n"
-        "sys.exit(subprocess.run([uv, *sys.argv[1:]]).returncode)\n"
-    )
-    return stand_in(folder, "uv", code)
-
-
 @pytest.fixture
 def repository(tmp_path):
     """Return a new clone with its origin."""
     return Repository(tmp_path)
 
 
-@pytest.fixture(scope="session")
-def data(tmp_path_factory):
-    """Return the folder the command keeps its files in for these tests."""
-    return tmp_path_factory.mktemp("data")
+@pytest.fixture(scope="session", autouse=True)
+def _around_every_run(tmp_path_factory):
+    """Have uv download its Python once, and write to no page of GitHub's."""
+    downloads = tmp_path_factory.mktemp("downloads")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("UV_PYTHON_CACHE_DIR", str(downloads))
+        patch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+        yield
 
 
 @pytest.fixture
-def standards(data):
+def standards():
     """Return a function that runs the command in a repository's folder."""
 
     def run(repository, *args, **variables):
         return subprocess.run(
             [sys.executable, "-m", "standards", *args],
             cwd=repository.folder,
-            env={**os.environ, "STANDARDS_DATA": str(data), **variables},
+            env={**os.environ, **variables},
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,

@@ -5,12 +5,11 @@ import os
 import re
 import subprocess
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 from conftest import stand_in
 
-from standards import machine, mark, rules, rules_check
+from standards import machine, rules, rules_check
 
 ROOT = Path(__file__).parents[1]
 PLUGIN = ROOT / "plugins" / "standards"
@@ -189,10 +188,9 @@ def test_a_new_repository_sends_every_binary_kind_to_git_lfs():
 
 
 def test_the_first_change_starts_from_a_first_commit_just_sent(repository):
-    """The command's push of a first commit sets no upstream to pull from."""
+    """The push of a first commit here sets no upstream to pull from."""
     commit = repository.commit({"README.md": "# A\n"})
-    made = SimpleNamespace(commit=commit, address=repository.origin.as_posix())
-    mark.push(repository.folder, made, "main")
+    repository.push()
     [line] = re.findall(r"^git (pull .+)$", read_skill("send-change"), re.M)
     repository.git(*line.replace("DEFAULT", "main").split())
     assert repository.git("rev-parse", "HEAD") == commit

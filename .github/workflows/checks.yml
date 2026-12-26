@@ -1,41 +1,45 @@
 name: checks
 
+# An organization ruleset starts this file, so it takes no cancel-in-progress concurrency setting.
 on:
   pull_request:
 
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref }}
-  cancel-in-progress: true
-
-# The command does the work: a step here installs what it needs or calls it.
+# The command does the work: a step that can fail the job installs what it needs or calls it.
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Check out the pull request's own commit, with its whole history
+      - name: Check out the pull request's last commit, with its whole history and its LFS files
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
+          lfs: true
 
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
 
       - name: Install Node
+        if: hashFiles('package.json') != ''
         uses: actions/setup-node@v7
         with:
           node-version: "24"
+          package-manager-cache: false
 
       - name: Install conda
+        if: hashFiles('environment.yml') != ''
         uses: conda-incubator/setup-miniconda@v4
         with:
           miniforge-version: latest
 
-      - name: Install rig, and the current R with it
+      - name: Install rig, with which the command installs R
+        if: hashFiles('**/*.R', '**/*.r', '**/*.Rmd') != ''
         working-directory: ${{ runner.temp }}
         env:
           RELEASES: https://github.com/r-lib/rig/releases/download
@@ -45,14 +49,28 @@ jobs:
           curl -sSLf -o rig.tar.gz "$RELEASES/v$VERSION/rig-linux-x86_64-$VERSION.tar.gz"
           echo "$SHA256  rig.tar.gz" | sha256sum -c -
           sudo tar -xzf rig.tar.gz -C /usr/local
-          sudo rig add release
 
-      - name: Install the standards command from this commit
-        run: uv tool install --python 3.13 .
+      - name: Install the standards command from this workflow's repository and commit
+        env:
+          FROM_REPOSITORY: ${{ job.workflow_repository }}
+          FROM_SHA: ${{ job.workflow_sha }}
+        run: |
+          uv tool install --python 3.13 "git+https://github.com/$FROM_REPOSITORY@$FROM_SHA"
 
       - name: Call standards check
         env:
           TEXT: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           printf '%s' "$TEXT" > "$RUNNER_TEMP/text.txt"
-          standards check --pr-text "$RUNNER_TEMP/text.txt"
+          standards check --base "$BASE_SHA" --pr-text "$RUNNER_TEMP/text.txt" \
+            --result "$RUNNER_TEMP/result" --install-r
+
+      - name: Upload the result
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: standards
+          path: ${{ runner.temp }}/result
+          retention-days: 7

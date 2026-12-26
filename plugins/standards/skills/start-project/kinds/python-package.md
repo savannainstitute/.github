@@ -16,17 +16,18 @@ place.
 
 ## What the computer needs
 
-uv, for the environment and the tests. Look with `uv --version`, and use uv where it is found. Where
-it is not, tell the person, write the files and send the change: GitHub's run tests it. Install uv
-only when the person asks to run the work on this computer. This installs it on Windows:
+uv, for the environment and the tests. Look with `uv --version`, and on Windows for `uv.exe` in its
+folder under `AppData/Local/Microsoft/WinGet/Packages` in the person's user folder too, and use uv
+where it is found. Where it is not, tell the person, write the files and send the change: GitHub's
+run tests it. Install uv only when the person asks to run the work on this computer. This installs
+it on Windows:
 
 ```text
 winget install --id astral-sh.uv --exact --accept-source-agreements --accept-package-agreements
 ```
 
-On macOS and Linux it is `curl -LsSf https://astral.sh/uv/install.sh | sh`. When uv is installed on
-Windows and still not found after a new start, run `uv.exe` by its whole path, from its folder under
-`AppData/Local/Microsoft/WinGet/Packages` in the person's user folder.
+On macOS and Linux it is `curl -LsSf https://astral.sh/uv/install.sh | sh`. When uv is there and is
+still not found by its name, run it by its whole path.
 
 Tell the person each of these that applies, since no run on GitHub tests that work:
 

@@ -29,9 +29,10 @@ account that can use Claude Code.
   - `standards:set-up` sets up git and the GitHub CLI, and leaves a working program alone.
   - `standards:start-project` lays out a new project of one of seven kinds. Its repository is public
     unless you give a reason for privacy. What an R, Shiny, web or mobile project needs on your
-    computer, such as R or Node, Claude asks about before it installs it. For Python work it uses uv
-    or conda where you have them. Where you do not, it sends the change for GitHub to test, and
-    installs one only when you ask to run the work on your computer.
+    computer, such as R or Node, Claude asks about before it installs it. A Python pipeline needs
+    conda, and other Python work needs uv. Where you have it, Claude uses it. Where you do not,
+    Claude sends the change for GitHub to test, and installs it only when you ask to run the work on
+    your computer.
   - `standards:send-change` opens a change's pull request, waits for the check, fixes what it finds,
     and merges it when the repository's owner says so.
 

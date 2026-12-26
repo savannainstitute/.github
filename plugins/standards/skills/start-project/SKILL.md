@@ -30,9 +30,10 @@ its real name and purpose, and leave out what the project does not need yet.
 
 Each kind's page says what its work needs on the computer. Look whether it is there.
 
-- uv and conda: use the one that is there. Where it is not, tell the person, write the files and
-  send the change: GitHub's run tests it. Install it only when the person asks to run the work on
-  this computer.
+- uv or conda, whichever the kind's page names (uv for a Python package and for the documentation
+  kind's test and code, conda for a pipeline): use it where it is found. Neither stands in for the
+  other. Where it is not, tell the person, write the files and send the change: GitHub's run tests
+  it. Install it only when the person asks to run the work on this computer.
 - Anything else: ask the person before you install it. For an R kind, read
   [R on the computer](r-on-the-computer.md) whole before you install R, rig or Rtools.
 

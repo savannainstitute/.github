@@ -85,7 +85,7 @@ NEEDS = {
 }
 # Installed only on request: GitHub's run tests a change made without them.
 ON_REQUEST = {"uv", "conda"}
-# Spec requirement 7 and the two cases no run tests, as a page puts them.
+# What a page says of a missing uv or conda, and of the work no run tests.
 WITHOUT_PROGRAM = (
     "Where it is not, tell the person, write the files and send the change: "
     "GitHub's run tests it.",
@@ -944,6 +944,8 @@ REVISIONS = {
         KIND + "python-package.md",
         (
             *WITHOUT_PROGRAM,
+            "on Windows for `uv.exe` in its folder under "
+            "`AppData/Local/Microsoft/WinGet/Packages`",
             "use uv where it is found",
             "Run them yourself where uv is found",
         ),
@@ -963,6 +965,8 @@ REVISIONS = {
         KIND + "documentation-and-configuration.md",
         (
             *WITHOUT_PROGRAM,
+            "Look for it as the page for a [Python package]"
+            "(python-package.md) says",
             "use uv where it is found",
             "Where uv is found, run it with `uvx pytest tests`",
         ),
@@ -972,29 +976,38 @@ REVISIONS = {
         START,
         (
             *WITHOUT_PROGRAM,
-            "uv and conda: use the one that is there",
+            "uv or conda, whichever the kind's page names",
+            "uv for a Python package and for the documentation kind's test and "
+            "code, conda for a pipeline",
+            "Neither stands in for the other",
             "Where the kind needs uv or conda and it is missing, follow it "
             "without that run",
         ),
         (
             "Look whether it is there, and ask the person before you install it",
+            "use the one that is there",
         ),
     ),
     "a-marked-test-without-a-program": (
         START_PAGES + "needs-marker.md",
         (
             "Tell the person each test you mark",
-            "Where uv or conda is missing, nobody runs a marked Python test",
+            "Where the program the project's kind needs is missing and you ran "
+            "nothing",
+            "the test has not run on this computer",
         ),
-        (),
+        ("nobody runs",),
     ),
     "readme-without-uv-or-conda": (
         "plugins/standards/README.md",
         (
-            "uses uv or conda where you have them",
-            "installs one only when you ask to run the work on your computer",
+            "A Python pipeline needs conda, and other Python work needs uv",
+            "installs it only when you ask to run the work on your computer",
         ),
-        ("such as R or conda, Claude asks about",),
+        (
+            "such as R or conda, Claude asks about",
+            "uses uv or conda where you have them",
+        ),
     ),
 }
 

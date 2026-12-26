@@ -4,10 +4,10 @@ Documents people read, or the settings a tool reads, with little or no code.
 
 ## What the computer needs
 
-Nothing, for documents alone. The settings test and any code run with uv. Look with `uv --version`,
-and use uv where it is found. Where it is not, tell the person, write the files and send the change:
-GitHub's run tests it. Install uv only when the person asks to run the work on this computer, as the
-page for a [Python package](python-package.md) says.
+Nothing, for documents alone. The settings test and any code run with uv. Look for it as the page
+for a [Python package](python-package.md) says, and use uv where it is found. Where it is not, tell
+the person, write the files and send the change: GitHub's run tests it. Install uv only when the
+person asks to run the work on this computer, as that page says.
 
 Where there is a test or code, tell the person each of these that applies, since no run on GitHub
 tests that work:

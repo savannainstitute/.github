@@ -14,11 +14,12 @@ file copied from this one.
 
 ## Where the check runs
 
-On GitHub's machines, on each pull request. `.github/workflows/checks.yml` is the check, kept here
-alone: it installs the package of this repository at the workflow's own commit, installs what the
-repository under check needs for its languages, and runs the check on the pull request's last
-commit. It reads the files git tracks, makes no second copy of the repository and keeps nothing
-between runs. Nobody installs anything for it on their own computer.
+On GitHub's machines, on each pull request of a repository under the organization's rule.
+`.github/workflows/checks.yml` is the check, kept here alone: it installs the package of this
+repository at the workflow's own commit, installs what the repository under check needs for its
+languages, and runs the check on the pull request's last commit. It reads the files git tracks,
+makes no second copy of the repository and keeps nothing between runs. Nobody installs anything for
+it on their own computer.
 
 ## What gates a merge, and in which repositories
 

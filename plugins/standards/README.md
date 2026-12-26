@@ -1,16 +1,17 @@
 # The standards plugin
 
 A Claude Code plugin for people who write code in the innovation program. With it you say what you
-want, and Claude keeps to the organization's rules, sends each change to GitHub and fixes what the
-check there finds. The check runs on GitHub, so there is nothing to install for it.
+want, and Claude keeps to the organization's rules and sends each change to GitHub. GitHub runs the
+check on each pull request of a repository under the organization's rule, and Claude fixes what it
+finds, so there is nothing to install for the check.
 
 You need a GitHub account that is a member of the `savannainstitute` organization, and a Claude
 account that can use Claude Code.
 
 ## Install it
 
-1. Install [Claude Code](https://code.claude.com/docs/en/setup) and
-   [git](https://git-scm.com/downloads). Git comes first because the plugin is fetched with it.
+1. Install [git](https://git-scm.com/downloads), with which the plugin is fetched, and
+   [Claude Code](https://code.claude.com/docs/en/setup).
 2. In a terminal, run these once:
 
    ```text

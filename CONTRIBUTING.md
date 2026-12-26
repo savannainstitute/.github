@@ -1,7 +1,8 @@
 # What to do
 
 You need a GitHub account. A change reaches a repository through a pull request, which asks to merge
-it. GitHub runs the check on each pull request, so there is nothing to install for the check.
+it. GitHub runs the check on each pull request of a repository under the organization's rule, so
+there is nothing to install for the check.
 
 If you write code in the innovation program, use Claude Code with the organization's plugin. Claude
 Code and git have to be on your computer first: get them from
@@ -15,8 +16,8 @@ claude plugin install standards@savannainstitute
 
 Then start Claude Code in your project's folder and say what you want. Claude does the git work.
 
-1. The first time, Claude sets up your computer. It installs the GitHub CLI where it is missing,
-   asks you to sign in to GitHub, and may ask you to start it again.
+1. The first time, Claude sets up your computer. It installs what is still missing, asks you to sign
+   in to GitHub, and may ask you to start it again.
 2. For a new project, say which kind: Python package, Python pipeline, R analysis, R package, Shiny
    app, web or mobile app, or documentation and configuration. Claude asks whether there is a reason
    to keep the repository private, and makes it public when there is none.

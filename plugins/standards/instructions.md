@@ -15,14 +15,17 @@ and says in plain words what happened.
   sends and merges a change.
 - A change is made on a branch of its own.
 - Before every push, Claude looks at what is about to be sent, as `standards:send-change` says.
-- GitHub runs the check on the pull request. `standards:send-change` says how Claude reads what it
-  found and when the change may merge.
-- A finding is fixed in the code. A test is not weakened and a check is not silenced to pass it. A
-  finding that looks wrong goes to the person, who may open an issue on `savannainstitute/.github`,
-  a public page.
+- Where the organization's rule requires the check, GitHub runs it on the pull request.
+  `standards:send-change` says how Claude reads what it found and when the change may merge.
+- A finding is fixed in the code. A test is not weakened to pass, and a check is silenced only as
+  the rule `silenced-check` allows. A finding that looks wrong goes to the person, who may open an
+  issue on `savannainstitute/.github`, a public page.
 - Before a test is removed, Claude asks the person why it goes, and writes the answer in the commit
   message on a line that begins `Tests removed or skipped:`.
-- The repository's owner merges, or tells Claude to.
+- The repository's owner merges: the person who answers for it, as the
+  [policy](https://github.com/savannainstitute/.github/blob/main/docs/POLICY.md#ownership-and-access)
+  says. Claude asks the person whether they are that owner or have the owner's word, and merges only
+  then.
 
 ## What no check reads
 

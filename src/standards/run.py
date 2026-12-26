@@ -77,7 +77,7 @@ class Run:
     folder that takes the summary and the patch, or None. files_only leaves
     out each step that is not in check.FILES_ONLY. printed holds what each
     step printed. patch holds the patch's bytes, or None where none was made.
-    lacking says what the patch may lack, where one was made.
+    lacking names each formatter that stopped, in a line for the summary.
     """
 
     checkout: Checkout

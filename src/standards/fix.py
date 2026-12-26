@@ -164,7 +164,7 @@ def patch(run):
         return None
     variables = staged(run)
     made = run.folder / result.PATCH
-    lacking = []
+    failed = []
     try:
         for name, function in formatters(folder, listed, node, run.env):
             if not compared(run, name):
@@ -176,9 +176,7 @@ def patch(run):
                 except (CannotRunError, OSError):
                     stopped = True
             if stopped:
-                line = f"{result.PATCH} may lack format changes to {name}."
-                print(line)
-                lacking.append(line)
+                failed.append(name)
         run.checkout.git(
             *("diff", "--binary", "--no-ext-diff", "--no-textconv"),
             *("--no-color", "--src-prefix=a/", "--dst-prefix=b/"),
@@ -190,8 +188,12 @@ def patch(run):
             file = folder / name
             if not file.is_file() or file.read_bytes() != content:
                 file.write_bytes(content)
-    content = made.read_bytes()
-    if not content:
-        return None
-    run.lacking = lacking
+    content = made.read_bytes() or None
+    for name in failed:
+        line = f"{result.PATCH} may lack format changes to {name}."
+        if content is None:
+            line = f"No patch holds format changes to {name}: "
+            line += "its formatter stopped."
+        print(line)
+        run.lacking.append(line)
     return content

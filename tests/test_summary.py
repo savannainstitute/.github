@@ -140,6 +140,20 @@ def test_the_summary_says_which_format_changes_the_patch_may_lack(
     assert "fix.patch may lack format changes to Python." in lines
 
 
+def test_the_summary_says_a_formatter_stopped_where_there_is_no_patch(
+    repository, standards, tmp_path
+):
+    """The one file with a format to correct does not parse."""
+    repository.commit({"README.md": README, "b.py": "def f(:\n"})
+    left = tmp_path / "result"
+    flags = ("--whole", "--files-only", "--result", str(left))
+    standards(repository, "check", *flags)
+    assert [path.name for path in left.iterdir()] == ["summary.txt"]
+    lines = (left / "summary.txt").read_text("utf-8").splitlines()
+    said = "No patch holds format changes to Python: its formatter stopped."
+    assert said in lines
+
+
 @pytest.mark.parametrize(("files", "expected"), CASES)
 def test_each_failed_step_says_what_to_correct(
     repository, standards, tmp_path, files, expected

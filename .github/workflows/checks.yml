@@ -81,6 +81,17 @@ jobs:
             sudo rig add "$version"
           fi
           rig list
+          touch "$RUNNER_TEMP/before-plain"
+          rig list --json > /dev/null
+          echo "written under the home by a plain rig list:"
+          find "$HOME" -newer "$RUNNER_TEMP/before-plain" -type f 2>/dev/null | head -20
+          touch "$RUNNER_TEMP/before-moved"
+          XDG_CACHE_HOME="$RUNNER_TEMP/rig-cache" rig list --json > /dev/null
+          echo "written under the home with XDG_CACHE_HOME set:"
+          find "$HOME" -newer "$RUNNER_TEMP/before-moved" -type f 2>/dev/null | head -20
+          echo "written under the folder XDG_CACHE_HOME names:"
+          find "$RUNNER_TEMP/rig-cache" -type f 2>/dev/null | head -20
+          echo "end of the rig trial"
 
       # The fallback is the trial's own, so one run answers the later steps where the context is empty.
       - name: Install the command from the workflow's own repository and commit

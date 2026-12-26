@@ -80,6 +80,15 @@ jobs:
             -not -path "$GITHUB_WORKSPACE/*" -not -path "/tmp/*" -not -path "$RUNNER_TEMP/*" \
             -not -path "/proc/*" -not -path "/sys/*" -not -path "/run/*" -not -path "/dev/*" 2>/dev/null \
             | sed -E 's#^((/[^/]+){1,5}).*#\1#' | sort | uniq -c | sort -rn | head -80
+          echo "under uv's folder, by the last two folders of each file:"
+          find "$HOME/.local/share/uv" -cnewer "$RUNNER_TEMP/before-check" -type f 2>/dev/null \
+            | sed -E 's#^.*/([^/]+/[^/]+)/[^/]+$#\1#' | sort | uniq -c | sort -rn | head -25
+          find "$HOME/.local/share/uv" -cnewer "$RUNNER_TEMP/before-check" -type f 2>/dev/null | head -4
+          echo "the person's R library:"
+          ls "$HOME/R/x86_64-pc-linux-gnu-library/4.6" 2>/dev/null | tr '\n' ' '
+          echo
+          echo "caches under the home:"
+          ls -la "$HOME/.cache" 2>/dev/null | head -20
           echo "left in /tmp:"
           ls -la /tmp | head -40
           echo "owned by root under the temporary folders:"

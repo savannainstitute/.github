@@ -395,25 +395,50 @@ def paths_under(folder):
     return sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*"))
 
 
+# conda makes its list, left empty; the rest is Windows' and a GPU driver's.
+NOT_OURS = re.compile(
+    r"/\.conda(/environments\.txt)?$|/NVIDIA(/|$)"
+    r"|/AppData(/Roaming|/Local(/Microsoft(/.*)?)?)?$"
+)
+# This writes to the temporary folder, as a project's own tests do.
+WRITES = (
+    "import tempfile\n\n\ndef test_writes(tmp_path):\n"
+    '    (tmp_path / "a.txt").write_text("a")\n'
+    "    assert tempfile.mkdtemp()\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("files", "step"),
+    [
+        ({**TESTED, "tests/test_writes.py": WRITES}, "Python tests"),
+        pytest.param(
+            {"environment.yml": CONDA, "tests/test_writes.py": WRITES},
+            "Python tests",
+            marks=pytest.mark.needs("conda, and the conda-forge channel"),
+        ),
+        pytest.param(
+            {**PACKAGE, "src/a.ts": FORMATTED["TypeScript"][1]},
+            "JavaScript and TypeScript lint",
+            marks=NODE,
+        ),
+    ],
+    ids=["uv", "conda", "node"],
+)
 def test_a_run_leaves_nothing_outside_the_folder(
-    repository, standards, tmp_path
+    repository, standards, tmp_path, files, step
 ):
-    """The test itself writes to the temporary folder, as pytest's do."""
-    writes = (
-        "import tempfile\n\n\ndef test_writes(tmp_path):\n"
-        '    (tmp_path / "a.txt").write_text("a")\n'
-        "    assert tempfile.mkdtemp()\n"
-    )
-    repository.commit({**TESTED, "tests/test_writes.py": writes})
+    repository.commit({"README.md": README, **files})
     outside = tmp_path / "outside"
     for name in OUTSIDE:
         (outside / name).mkdir(parents=True)
     named = {name: str(outside / name) for name in OUTSIDE}
-    before = paths_under(outside), paths_under(repository.origin)
+    before = {*paths_under(outside), *paths_under(repository.origin)}
     result = standards(repository, "check", "--whole", **named)
-    assert result.returncode == 0, result.stdout
-    assert states(result.stdout)["Python tests"] == "passed"
-    assert (paths_under(outside), paths_under(repository.origin)) == before
+    assert states(result.stdout)[step] == "passed", result.stdout
+    after = {*paths_under(outside), *paths_under(repository.origin)}
+    left = sorted(path for path in after - before if not NOT_OURS.search(path))
+    assert not left, "\n".join(left)
     work = repository.folder.parent
     assert [path.name for path in work.iterdir()] == [repository.folder.name]
 

@@ -161,6 +161,8 @@ def contained(folder):
         **{name: str(folder / place) for name, place in places.items()},
         # conda lists an environment in the person's home unless told not to.
         "CONDA_REGISTER_ENVS": "false",
+        # With any other number conda keeps the channels' notices in the home.
+        "CONDA_NUMBER_CHANNEL_NOTICES": "0",
     }
 
 

@@ -146,6 +146,9 @@ def tests(run):
         return NONE
     report = run.report("js") / "cobertura-coverage.xml"
     reporter = run.node.folder / "vitest-needs-reporter.mjs"
+    # vitest writes a token under the first on Windows, the second on Linux.
+    places = ("LOCALAPPDATA", "XDG_DATA_HOME")
+    data = dict.fromkeys(places, str(run.folder / "vitest"))
     code, _ = run.call(
         *run.node.script("vitest/vitest.mjs"),
         "run",
@@ -157,7 +160,7 @@ def tests(run):
         "--coverage.reporter=cobertura",
         f"--coverage.reportsDirectory={report.parent}",
         "--coverage.include=src/**",
-        env=run.node.env | {"STANDARDS_NO_NEEDS": "true"},
+        env=run.node.env | data | {"STANDARDS_NO_NEEDS": "true"},
     )
     if code == 0:
         run.reports.append(report)

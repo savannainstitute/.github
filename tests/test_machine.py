@@ -103,9 +103,10 @@ def test_a_runs_folder_is_gone_when_the_run_stops():
 
 
 def test_what_programs_download_goes_in_the_folder(tmp_path):
-    """CONDA_REGISTER_ENVS holds no path; it stops a list in the home."""
+    """Two hold no path, and stop what conda would write in the home."""
     named = machine.contained(tmp_path / "run")
     assert named.pop("CONDA_REGISTER_ENVS") == "false"
+    assert named.pop("CONDA_NUMBER_CHANNEL_NOTICES") == "0"
     assert {"TEMP", "TMPDIR", "UV_CACHE_DIR", "PIP_CACHE_DIR"} <= set(named)
     for place in named.values():
         assert Path(place).is_relative_to(tmp_path / "run")

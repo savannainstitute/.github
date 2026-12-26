@@ -619,6 +619,7 @@ REVISIONS = {
             "whose state is `OPEN`",
             "gh pr close OLD --delete-branch",
             "git push origin --delete a-short-name",
+            "git branch -D a-short-name",
         ),
         ("gh pr close NUMBER --delete-branch",),
     ),
@@ -626,8 +627,14 @@ REVISIONS = {
         SEND,
         (
             "git fetch --prune origin",
-            "close and reopen the pull request you are sending",
+            "switch back to the branch you are sending",
+            "close and reopen its pull request",
         ),
+        (),
+    ),
+    "a-conflict-with-githubs-commits": (
+        SEND,
+        ("`git add` them and `git commit --no-edit` before the next line",),
         (),
     ),
     "a-key-in-the-history": (

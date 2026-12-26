@@ -296,6 +296,9 @@ git switch -c a-new-name origin/DEFAULT
 git merge --squash a-short-name
 ```
 
+Where the first merge stops on a conflict, correct the files it names, `git add` them and
+`git commit --no-edit` before the next line.
+
 Take the key out of the files. The old branch's pull request is not always the one you are sending,
 so find it:
 
@@ -316,13 +319,14 @@ gh pr create --title "What the change does" --body-file BODY
 ```
 
 Where the list is empty or holds no `OPEN` one, `git push origin --delete a-short-name` stands in
-place of the `gh pr close` line. Where the old branch was the one you were sending, the new pull
-request's number is NUMBER from here.
+place of the `gh pr close` line, and `git branch -D a-short-name` then removes this computer's copy,
+which holds the key too. Where the old branch was the one you were sending, the new pull request's
+number is NUMBER from here.
 
 Once the old branch is gone, whoever deleted it, run the two lines that print the branches again:
 they print none when no branch on GitHub holds the key. Where the old branch was not the one you are
-sending, then close and reopen the pull request you are sending, with the lines step 6 gives, which
-starts a new run.
+sending, then switch back to the branch you are sending and close and reopen its pull request, with
+the lines step 6 gives, which starts a new run.
 
 A key that is already in the default branch's history is not yours to clear. Say so, and have the
 person take it to the owner of `savannainstitute/.github`, the repository of the standards.

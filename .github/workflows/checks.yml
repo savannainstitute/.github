@@ -76,6 +76,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: standards
-          path: ${{ runner.temp }}/result
+          # Only what the command writes, not what else a repository's code left in the folder.
+          path: |
+            ${{ runner.temp }}/result/summary.txt
+            ${{ runner.temp }}/result/fix.patch
           # The approved plan's design of this workflow keeps the result seven days.
           retention-days: 7

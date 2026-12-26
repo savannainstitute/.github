@@ -236,6 +236,11 @@ class Finding:
         """Whether this finding fails the check."""
         return rules.BY_ID[self.rule].blocks
 
+    @property
+    def level(self):
+        """What the finding is called where it is printed."""
+        return "error" if self.blocks else "warning"
+
 
 class Report:
     """Collects findings, drops duplicates and honors the repo's exemptions."""
@@ -791,15 +796,20 @@ def run(
     return sorted(report.findings, key=lambda f: (f.path, f.line, f.rule))
 
 
+def line_of(finding):
+    """Return the line that states a finding, its place and rule first."""
+    f = finding
+    rule = rules.BY_ID[f.rule]
+    return f"{f.path}:{f.line}: {f.level}: {f.rule}: {rule.rule} {f.message}"
+
+
 def print_findings(findings):
     """Print one line per finding, plus a GitHub annotation when in Actions."""
     annotate = os.environ.get("GITHUB_ACTIONS") == "true"
     for f in findings:
-        level = "error" if f.blocks else "warning"
-        rule = rules.BY_ID[f.rule]
-        print(f"{f.path}:{f.line}: {level}: {f.rule}: {rule.rule} {f.message}")
+        print(line_of(f))
         if annotate and f.path not in ("commits", "pull-request-body"):
             print(
-                f"::{level} file={f.path},line={max(f.line, 1)},"
+                f"::{f.level} file={f.path},line={max(f.line, 1)},"
                 f"title={f.rule}::{f.message}"
             )

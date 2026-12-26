@@ -140,6 +140,60 @@ def test_the_summary_says_which_format_changes_the_patch_may_lack(
     assert "fix.patch may lack format changes to Python." in lines
 
 
+def test_the_summary_says_a_formatter_stopped_where_there_is_no_patch(
+    repository, standards, tmp_path
+):
+    """The one file with a format to correct does not parse."""
+    repository.commit({"README.md": README, "b.py": "def f(:\n"})
+    left = tmp_path / "result"
+    flags = ("--whole", "--files-only", "--result", str(left))
+    standards(repository, "check", *flags)
+    assert [path.name for path in left.iterdir()] == ["summary.txt"]
+    lines = (left / "summary.txt").read_text("utf-8").splitlines()
+    said = "No patch holds format changes to Python: its formatter stopped."
+    assert said in lines
+
+
+@pytest.mark.parametrize("blocks", [False, True], ids=["passed", "failed"])
+def test_the_summary_holds_each_warning_of_the_rules_once(
+    repository, standards, tmp_path, blocks
+):
+    """A run with no warning has no part for them."""
+    readme = f"{README}\nSee `gone.md`.\n" if blocks else README
+    test = {"tests/test_a.py": "def test_sum():\n    assert 1 + 1 == 2\n"}
+    repository.commit({"README.md": readme, **test})
+    left, page = tmp_path / "result", tmp_path / "page.md"
+
+    def parts():
+        """Return what the run prints, and {heading: lines} of its summary."""
+        ran = standards(
+            *(repository, "check", "--whole", "--files-only"),
+            *("--result", str(left)),
+            **JOB,
+            GITHUB_STEP_SUMMARY=str(page),
+        )
+        summary = (left / "summary.txt").read_text("utf-8")
+        assert summary in page.read_text("utf-8")
+        found = re.findall(r"^== (.*)\n([\s\S]*?)(?=^== |\Z)", summary, re.M)
+        return ran, {name: text.splitlines() for name, text in found}
+
+    ran, without = parts()
+    failed = ["Rules"] if blocks else []
+    assert list(without) == failed, ran.stdout
+    given = '"a", ""'
+    values = f'"""Values."""\n\nVALUES = {{}}\nVALUE = VALUES.get({given})\n'
+    repository.commit({"src/a.py": values})
+    ran, held = parts()
+    lines = ran.stdout.splitlines()
+    warning = next(x for x in lines if x.startswith("src/a.py:4: warning: "))
+    assert any(x.startswith("::warning file=src/a.py") for x in lines)
+    heading = "Warnings of the rules, which do not block"
+    assert list(held) == [*failed, heading], ran.stdout
+    assert held[heading] == [warning]
+    assert not any(warning in held[step] for step in failed)
+    assert ran.returncode == int(blocks)
+
+
 @pytest.mark.parametrize(("files", "expected"), CASES)
 def test_each_failed_step_says_what_to_correct(
     repository, standards, tmp_path, files, expected

@@ -17,10 +17,13 @@ def patched(repository, tmp_path):
 
     def make(**options):
         own = next(places)
-        path = own / "fix.patch"
         source = checkout.at(repository.folder, None)
-        fix.patch(Run(source, own / "folder", **options), path)
-        return path if path.is_file() else None
+        content = fix.patch(Run(source, own / "folder", **options))
+        if content is None:
+            return None
+        path = own / "fix.patch"
+        path.write_bytes(content)
+        return path
 
     return make
 
@@ -140,6 +143,18 @@ def test_a_persons_own_diff_settings_do_not_shape_the_patch(
         repository.git("config", name, "true")
     repository.git("config", "color.diff", "always")
     assert "+++ b/a.py\n" in patched().read_text("utf-8")
+
+
+def test_the_result_replaces_what_stands_under_its_names(tmp_path):
+    """One is a link to another file, and one is a folder."""
+    left, other = tmp_path / "result", tmp_path / "other.txt"
+    (left / "fix.patch" / "inner").mkdir(parents=True)
+    other.write_text("other\n")
+    (left / "summary.txt").hardlink_to(other)
+    result.leave(left, None, "told")
+    assert other.read_text() == "other\n"
+    assert [path.name for path in left.iterdir()] == ["summary.txt"]
+    assert "told\n" in (left / "summary.txt").read_text("utf-8")
 
 
 def test_a_step_that_prints_a_fence_does_not_close_the_pages_own():

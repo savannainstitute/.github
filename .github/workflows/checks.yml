@@ -56,8 +56,10 @@ jobs:
         env:
           FROM_REPOSITORY: ${{ job.workflow_repository }}
           FROM_SHA: ${{ job.workflow_sha }}
+        # Compiled here, so the check writes no bytecode into its own install.
         run: |
-          uv tool install --python 3.13 "git+https://github.com/$FROM_REPOSITORY@$FROM_SHA"
+          uv tool install --compile-bytecode --python 3.13 \
+            "git+https://github.com/$FROM_REPOSITORY@$FROM_SHA"
 
       - name: Call standards check
         env:

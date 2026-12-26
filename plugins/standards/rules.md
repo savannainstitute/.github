@@ -1,6 +1,6 @@
 # The rules the check reads
 
-The `standards` command reads each commit of a Savanna Institute repository against these rules. A
+GitHub runs the check on each pull request of a Savanna Institute repository, against these rules. A
 rule that blocks fails the check, and a rule that warns is printed and fails nothing. The
 [reference](https://github.com/savannainstitute/.github/blob/main/docs/RULES.md) shows the shapes
 each rule looks for.

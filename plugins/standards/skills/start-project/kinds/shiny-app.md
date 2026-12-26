@@ -2,6 +2,13 @@
 
 An interactive page written in R. The packages and their versions are held by renv.
 
+## What the computer needs
+
+R, installed with rig, as [R on the computer](../r-on-the-computer.md) says, and Google Chrome for
+the test that starts the app. Ask the person before you install either. Chrome comes with
+`winget install --id Google.Chrome` on Windows and from <https://www.google.com/chrome/> on macOS
+and Linux.
+
 ## Layout
 
 - `app.R`: one line that starts the app.
@@ -102,7 +109,8 @@ test_that("the app starts in a browser and shows the density", {
 
 ## Code the check accepts
 
-- Lines are at most 80 characters, and `standards fix` formats the code.
+- Lines are at most 80 characters. The check asks for its own formatting of the code, which the
+  patch of a failed run gives.
 - Names are `snake_case`, and `<-` assigns.
 - A path is built with `file.path()` and is never absolute.
 - A test uses `expect_identical()`, or `expect_equal()` with a `tolerance` for a computed decimal.
@@ -119,8 +127,7 @@ Rscript -e "shiny::runApp()"
 ```
 
 The second prints an address to open in a browser, and runs until it is stopped. The check runs the
-tests on the version of R that `renv.lock` names. Its first run on a Shiny app is the slowest of all
-the kinds, at some minutes.
+tests on the version of R that `renv.lock` names.
 
 ## Publishing
 

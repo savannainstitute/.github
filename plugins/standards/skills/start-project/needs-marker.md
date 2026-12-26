@@ -1,8 +1,9 @@
 # The marker of a test the check cannot run
 
-The check leaves a marked test out and prints how many it left out, with each reason. Run by hand,
-every test runs. Mark only a test that needs something the computer may lack: a GPU, a licensed
-program, another operating system or an outside service. Test the rest of the code without it.
+The check runs on GitHub's machine. It leaves a marked test out and prints how many it left out,
+with each reason. Run by hand, every test runs. Mark only a test that needs something that machine
+lacks: a GPU, a licensed program, another operating system or an outside service. Test the rest of
+the code without it.
 
 ## Python
 

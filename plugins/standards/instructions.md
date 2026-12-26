@@ -9,21 +9,14 @@ and says in plain words what happened.
 
 ## How a change is sent
 
-- The skill `standards:start-project` lays out a new project, `standards:send-change` commits, sends
-  and merges a change, and `standards:set-up` installs a program that is missing.
+- The skill `standards:set-up` is the first step on a computer, and is used again when git or the
+  GitHub CLI is missing or not signed in.
+- The skill `standards:start-project` lays out a new project, and `standards:send-change` commits,
+  sends and merges a change.
 - A change is made on a branch of its own.
-- `standards fix` formats the files. `standards check` reads the newest commit and nothing that is
-  not committed.
-- `standards send --pr-text FILE` checks the commit, pushes it, opens or updates the pull request
-  and posts the mark named `standards` that lets it merge. `standards mark` marks a commit GitHub
-  already has, such as an edit on its website or a pull request from a fork.
-- A correction to a fork's pull request is committed on the branch `gh pr checkout` made and pushed
-  to the fork with `git push`. Then `standards mark` marks the commit.
-- Where GitHub asks for the mark, a `git push` is refused and `standards send` is the way. Elsewhere
-  Claude runs `standards check` before a push and fixes what the change in hand touches. Older
-  findings there block nothing: they are named to the person and left.
-- Exit code 1 means the work needs a correction. Exit code 2 means the command could not finish, and
-  says nothing about the work.
+- Before every push, Claude looks at what is about to be sent, as `standards:send-change` says.
+- GitHub runs the check on the pull request. `standards:send-change` says how Claude reads what it
+  found and when the change may merge.
 - A finding is fixed in the code. A test is not weakened and a check is not silenced to pass it. A
   finding that looks wrong goes to the person, who may open an issue on `savannainstitute/.github`,
   a public page.

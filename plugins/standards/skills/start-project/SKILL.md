@@ -1,6 +1,6 @@
 ---
 name: start-project
-description: Lays out a new Savanna Institute project of one of seven kinds, sends its first commit to a new private GitHub repository, and adds the first function with its test. Use when the person asks for a new project, repository, package, pipeline, analysis, app or documentation set, or when an existing folder of theirs has to be brought to the organization's layout.
+description: Lays out a new Savanna Institute project of one of seven kinds, sends its first commit to a new GitHub repository, public unless there is a reason for privacy, and adds the first function with its test. Use when the person asks for a new project, repository, package, pipeline, analysis, app or documentation set, or when an existing folder of theirs has to be brought to the organization's layout.
 ---
 
 # Start a project
@@ -24,8 +24,13 @@ its real name and purpose, and leave out what the project does not need yet.
 - What it is for, in one or two sentences, and who uses it.
 - What it is called: lowercase words joined by hyphens.
 - Where on the computer it goes.
+- Whether there is a reason to keep it private: personal data, unpublished results, sensitive
+  locations or partner restrictions. The person, as the repository's owner, decides, and it is
+  public unless a reason is given.
 
-See that what the kind needs is installed. The skill `standards:set-up` has the list.
+Each kind's page says what its work needs on the computer. Look whether it is there, and ask the
+person before you install it. A session does not find a program installed after it started, so after
+an install ask the person to close Claude and every terminal window and open it again.
 
 ## 2. The files every kind has
 
@@ -81,7 +86,8 @@ its source, the date it was fetched, its license, its units and whether it is an
 Never invent one of these: ask the person.
 
 Write no instruction or settings file for a coding tool, no copy of the check's settings, and no
-workflow that runs the check. The plugin and the command hold all three.
+workflow that runs the check. The plugin gives the instructions, and GitHub runs the check with its
+own settings.
 
 ## 3. The code
 
@@ -98,27 +104,27 @@ Run the tests as the kind's page says.
 
 ## 4. The first commit and the repository
 
-The first commit is the layout, and goes straight to `main`. Commit it, then run the check:
+The first commit is the layout, and goes straight to `main`:
 
 ```text
-standards fix
 git add FILES
 git commit -m "Lay out the project"
-standards check
 ```
 
-Correct what it finds and commit again, until it passes. A first run installs what the project
-needs, and for an R project that can take several minutes.
-
-Tell the person the name and that the repository will be private, and make it once they agree:
+Tell the person the repository's name and whether it will be public or private, and go on once they
+agree. A public repository shows the first commit at once, so look at it first, as "Look before a
+push" in the skill `standards:send-change` says. Then make the repository and push:
 
 ```text
-gh repo create savannainstitute/NAME --private --description "What it is for" --source . --remote origin
-standards send
+gh repo create savannainstitute/NAME --public --description "What it is for" --source . --remote origin
+git push -u origin main
 ```
 
-Leave `--push` out, since a push of its own leaves no mark. The repository's owner makes it public
-later, after a look through its history.
+With a reason for privacy, `--private` stands in place of `--public`. The owner of a private
+repository makes it public later, after a look through its history.
+
+The check runs on pull requests, so this commit gets no run. The first pull request's run reads the
+whole repository.
 
 ## 5. The first change
 

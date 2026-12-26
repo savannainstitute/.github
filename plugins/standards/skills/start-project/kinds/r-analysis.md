@@ -3,6 +3,11 @@
 Scripts that answer one question, from input tables to figures and result tables. The packages and
 their versions are held by renv.
 
+## What the computer needs
+
+R, installed with rig, as [R on the computer](../r-on-the-computer.md) says. Ask the person before
+you install it.
+
 ## Layout
 
 - `run.R`: runs the scripts in order. It is the one way the analysis is run.
@@ -17,10 +22,9 @@ their versions are held by renv.
 
 The first commit holds the README, the license, `.gitignore`, `.gitattributes`, `data/README.md`,
 `.Rprofile`, `renv/` and `renv.lock`, and none of `run.R`, `scripts/`, `R/` and `tests/`. Those come
-with the first step, in the first change, so for this kind no code is written before the first
-commit: the check refuses a repository that holds R code and no test, and a tests folder with no
-test file in it. Until then the README neither names them nor tells its reader to run them, since
-the check also refuses a README that names a file the repository does not hold.
+with the first step, in the first change, so that no code reaches the default branch unchecked.
+Until then the README neither names them nor tells its reader to run them, since the check refuses a
+README that names a file the repository does not hold.
 
 Under `data`, the inputs go in a folder named `raw`, and no script changes one. What the scripts
 compute goes in a folder named `derived`, and figures in an output folder. Both can be made again,
@@ -94,7 +98,8 @@ A small table that several tests use is built by a function in a file whose name
 
 ## Code the check accepts
 
-- Lines are at most 80 characters, and `standards fix` formats the code.
+- Lines are at most 80 characters. The check asks for its own formatting of the code, which the
+  patch of a failed run gives.
 - Names are `snake_case`, and `<-` assigns.
 - A path is built with `file.path()` and is never absolute.
 - A test uses `expect_identical()`, or `expect_equal()` with a `tolerance` for a computed decimal.

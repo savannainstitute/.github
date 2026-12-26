@@ -3,6 +3,12 @@
 A page or an app written in TypeScript, built with Vite and tested with Vitest. An app for phones is
 laid out the same way, and its framework's own files come on top.
 
+## What the computer needs
+
+Node 24 or later. Look with `node --version`, and on Windows in `C:/Program Files/nodejs` too. Ask
+the person before you install it, with `winget install --id OpenJS.NodeJS.24` on Windows and from
+<https://nodejs.org> on macOS and Linux.
+
 ## Layout
 
 - `package.json`: the packages the app needs and its commands. It is at the top of the repository,
@@ -89,8 +95,8 @@ A package the running app uses is installed with `npm install --save-exact NAME`
 
 ## Code the check accepts
 
-- `standards fix` formats TypeScript, CSS and HTML, and nothing else in the project needs a
-  formatter or a linter.
+- The check asks for its own formatting of TypeScript, CSS and HTML, which the patch of a failed run
+  gives, and nothing else in the project needs a formatter or a linter.
 - No value has the type `any`, no variable is left unused, and `tsc` finds no error.
 - A function that reads a file or an address throws an error when the answer failed, and one that
   reads a table throws when a value is blank.

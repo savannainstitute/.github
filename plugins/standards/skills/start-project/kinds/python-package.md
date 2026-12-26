@@ -4,6 +4,12 @@ Code that other people install with pip or uv and import, or run as a command. T
 name `plotmeans`: put the package's own import name, which is lowercase with no hyphen, in its
 place.
 
+## What the computer needs
+
+uv, for the environment and the tests. Look with `uv --version`, and on Windows in `~/.local/bin`
+too. Ask the person before you install it, with `winget install --id astral-sh.uv` on Windows and
+`curl -LsSf https://astral.sh/uv/install.sh | sh` on macOS and Linux.
+
 ## Layout
 
 - `pyproject.toml`: the name, the version, what the package needs and its command. It is the one
@@ -63,7 +69,8 @@ __version__ = version("plotmeans")
 
 ## Code the check accepts
 
-- `standards fix` wraps code at 79 characters. A line it cannot wrap is a finding only past 100.
+- The check asks for code wrapped at 79 characters, and the patch of a failed run wraps it. A line
+  it cannot wrap is a finding only past 100.
 - Each module, class and function has a docstring whose first line is a sentence that ends with a
   period. In `tests` only the classes need one.
 - An `except` names the error it expects, and does something with it.
@@ -77,8 +84,8 @@ uv pip install -e ".[test]"
 uv run --no-sync pytest
 ```
 
-The check makes an environment of its own from `pyproject.toml` on Python 3.13, so a package that is
-missing there fails in the check and not here.
+The check makes an environment of its own from `pyproject.toml` on Python 3.13, so a package that
+the file leaves out fails the check even where this computer has it.
 
 ## What the README adds
 

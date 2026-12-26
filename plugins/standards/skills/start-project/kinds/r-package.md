@@ -3,6 +3,11 @@
 R functions that other people install and call. The examples use the name `plotmeans`: put the
 package's own name, which holds letters, digits and periods alone, in its place.
 
+## What the computer needs
+
+R, installed with rig, as [R on the computer](../r-on-the-computer.md) says. Ask the person before
+you install it.
+
 ## Layout
 
 - `DESCRIPTION`: the name, the version, the authors and the packages it needs.
@@ -103,7 +108,8 @@ A small table that several tests use is built by a function in a file whose name
 
 ## Code the check accepts
 
-- Lines are at most 80 characters, and `standards fix` formats the code.
+- Lines are at most 80 characters. The check asks for its own formatting of the code, which the
+  patch of a failed run gives.
 - Names are `snake_case`, and `<-` assigns.
 - A path is built with `file.path()` and is never absolute.
 - A test uses `expect_identical()`, or `expect_equal()` with a `tolerance` for a computed decimal.

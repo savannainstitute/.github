@@ -1,8 +1,7 @@
 # What to do
 
 You need a GitHub account. A change reaches a repository through a pull request, which asks to merge
-it. A check on your own computer looks at the change first and posts the result on GitHub as a mark
-named `standards`.
+it. GitHub runs the check on each pull request, so there is nothing to install for the check.
 
 If you write code in the innovation program, use Claude Code with the organization's plugin. Claude
 Code and git have to be on your computer first: get them from
@@ -16,52 +15,43 @@ claude plugin install standards@savannainstitute
 
 Then start Claude Code in your project's folder and say what you want. Claude does the git work.
 
-1. The first time, Claude installs what is missing and may ask you to start it again.
+1. The first time, Claude sets up your computer. It installs the GitHub CLI where it is missing,
+   asks you to sign in to GitHub, and may ask you to start it again.
 2. For a new project, say which kind: Python package, Python pipeline, R analysis, R package, Shiny
-   app, web or mobile app, or documentation and configuration.
-3. For a change, describe it. Claude makes it, runs the check, fixes what the check finds, opens the
-   pull request and posts the mark.
+   app, web or mobile app, or documentation and configuration. Claude asks whether there is a reason
+   to keep the repository private, and makes it public when there is none.
+3. For a change, describe it. Claude makes it, opens the pull request, waits for the check, fixes
+   what it finds and pushes again until the check passes.
 4. The repository's owner reviews the change and merges it, or tells Claude to.
+
+Without Claude, git and a web browser are enough. Make your changes on a branch of its own, in your
+project's folder:
+
+```text
+git switch -c a-short-name
+git add the-files-you-changed
+git commit -m "What changed"
+git push -u origin a-short-name
+```
+
+Then open a pull request for that branch on the repository's page on GitHub. Each later `git push`
+of the branch updates it.
+
+The first commit of a new repository goes straight to its default branch, with
+`git push -u origin main`, and has no pull request.
+
+A pushed branch of a public repository can be read by anyone before the check has run. Look at what
+you are about to send for passwords, data files and unpublished results before you push.
 
 A change that could affect a scientific result also needs
 [review by a person](https://github.com/savannainstitute/.github/blob/main/docs/POLICY.md#scientific-validation).
 The organization's [policy](https://github.com/savannainstitute/.github/blob/main/docs/POLICY.md)
 covers access, review, data and maintenance.
 
-Without the plugin, run the command yourself. Install git with Git LFS,
-[uv](https://docs.astral.sh/uv/getting-started/installation/) and the
-[GitHub CLI](https://cli.github.com/), sign in with `gh auth login`, then install the command:
-
-```text
-uv tool install --python 3.13 git+https://github.com/savannainstitute/.github
-```
-
-If the terminal cannot find `standards`, run `uv tool update-shell` and open a new terminal. The
-command updates only when you ask, with `uv tool upgrade savannainstitute-standards`.
-
-Change your files, then run these in your project's folder, one at a time, to start a branch, format
-and commit:
-
-```text
-git switch -c a-short-name
-standards fix
-git add the-files-you-changed
-git commit -m "What changed"
-```
-
-`standards fix` lets the formatting tools rewrite your files, which is why the commit comes after
-it. Then `standards send` checks the commit, pushes it, opens or updates the pull request and posts
-the mark. It takes a text file that describes the change, and `standards send --help` shows how to
-give it. To check a commit and send nothing, run `standards check`.
-
-A new repository that holds no commit on GitHub yet is different once: leave out the first line. Its
-first commit goes straight to the default branch, with no pull request, and `standards send` needs
-no text file for it.
-
 ## What the check looks at
 
-The check reads what you have committed, and only for the languages the repository holds. A change
-you have not committed is not looked at.
+The check reads what you have pushed, on the pull request's newest commit, and only for the
+languages the repository holds.
 
 - Secrets: a password, token or key anywhere in the repository's history.
 - Format and style: Python, R, JavaScript and TypeScript with their types, YAML, Markdown and
@@ -77,36 +67,26 @@ A test that needs a GPU, a licensed program or an outside service is marked with
 reason. The check leaves it out and says how many it left out. If you remove a test, a commit
 message of the change needs a line that begins `Tests removed or skipped:` and says why.
 
-In a repository under the organization's rule, a pull request merges only when its newest commit has
-a passing mark. In a repository not yet under it, the check reports and does not block the merge.
+In a repository under the organization's rule, a pull request merges only when the run of its newest
+commit passes. A pull request in a repository the rule leaves out gets no run.
 
 ## What to do when it fails
 
-Read what the command printed. There are three different outcomes.
+The pull request lists the run under the name `check`. Its link leads to the run, and the run's
+summary page shows what it found. With Claude, say that the check failed, and Claude reads it and
+fixes it. There are two different outcomes.
 
-1. The work needs a correction. Each finding names the file, what is wrong and what to change.
-   `standards send` then pushes nothing, and `standards mark` posts a failing mark. Ask Claude to
-   fix the findings, or run `standards fix`, correct the rest, commit and send again.
-2. The check could not finish. The message names a missing program and how to install it, such as R,
-   conda or Node, or says something could not be fetched. This says nothing about your work. Install
-   what it names, or reconnect to the network, and run it again.
-3. The work passed and GitHub has not heard: the pull request still has no `standards` mark. You ran
-   only `standards check`, or posting failed for lack of network or sign-in. Run `standards send`
-   again, or `standards mark` if GitHub already has the commit. If you lack write access, sending
-   again fails the same way: ask the repository's owner for write access, or ask the owner to run
-   the check and mark the change.
+1. The work needs a correction. Each finding names the file, what is wrong and what to change. Where
+   the formatting is wrong, the summary page also offers a download named `standards`, kept seven
+   days, which holds a file named `fix.patch`. Unpack it, and in your project's folder run
+   `git apply` with the path of that file. Correct the other findings by hand, commit and push.
+2. The check could not finish. The message names what stopped it, and it says nothing about your
+   work. Close the pull request and reopen it to run the check again.
 
-A commit made on GitHub's website, such as an edit in the browser or an updated branch, has no mark.
-Ask Claude to check and mark the pull request, or run these, with the pull request's number in place
-of `NUMBER`:
-
-```text
-gh pr checkout NUMBER
-standards mark
-```
-
-A pull request from a fork (another person's copy of the repository) is marked the same way, by
-someone with write access. Read the change first, because the check runs its tests on your computer.
+Close and reopen a pull request too when it was open before the rule reached the repository, since
+GitHub starts no run for it by itself. A finding in a commit's message that a later commit cannot
+clear, such as credit to a coding tool, needs a new branch with a new message and a new pull
+request.
 
 If a finding is wrong or a rule blocks valid work, open an
 [issue](https://github.com/savannainstitute/.github/issues/new) with the rule ID and what it

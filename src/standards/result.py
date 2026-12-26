@@ -79,8 +79,10 @@ def plain(output):
             above = line
             continue
         kind, properties, message = command.groups(default="")
-        file = dict(PROPERTY.findall(properties)).get("file", "")
-        said = above.startswith(file) and above.endswith(message)
+        named = dict(PROPERTY.findall(properties))
+        said = above.endswith(message) and (
+            "file" not in named or above.startswith(named["file"])
+        )
         if kind != "endgroup" and not (above and said):
             lines.append(in_words(kind, properties, message))
         above = ""

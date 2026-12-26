@@ -98,7 +98,7 @@ the check by a pull request here:
 
 What a rule itself accepts is written in the repository it concerns: a silenced finding with its
 reason, a test marked with what it needs, the `Tests removed or skipped:` line of a commit message,
-and the comment that names a published test login as a public fixture.
+and, beside its entry here, the comment that names a published test login as a public fixture.
 [`docs/RULES.md`](docs/RULES.md) says what each rule asks.
 
 ## What happens when the check changes

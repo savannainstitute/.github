@@ -3,6 +3,20 @@
 R functions that other people install and call. The examples use the name `plotmeans`: put the
 package's own name, which holds letters, digits and periods alone, in its place.
 
+## Contents
+
+- What the computer needs
+- Layout
+- `DESCRIPTION`
+- `LICENSE`
+- `.Rbuildignore`
+- `NEWS.md`
+- A function and its help page
+- The tests
+- Code the check accepts
+- Run it
+- What the README adds
+
 ## What the computer needs
 
 R, installed with rig, as [R on the computer](../r-on-the-computer.md) says. Ask the person before

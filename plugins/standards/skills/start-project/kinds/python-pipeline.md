@@ -4,6 +4,16 @@ Stages that turn input files into output files, run by one command in a conda en
 examples use the name `treecount`: put the pipeline's own import name, which is lowercase with no
 hyphen, in its place.
 
+## Contents
+
+- What the computer needs
+- Layout
+- `environment.yml`
+- `pyproject.toml`
+- The command
+- Code the check accepts
+- Run it
+
 ## What the computer needs
 
 conda, which Miniforge brings. Look with `conda --version`, and on Windows in `~/miniforge3/Scripts`

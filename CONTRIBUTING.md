@@ -81,12 +81,15 @@ fixes it. There are two different outcomes.
    days, which holds a file named `fix.patch`. Unpack it, and in your project's folder run
    `git apply` with the path of that file. Correct the other findings by hand, commit and push.
 2. The check could not finish. The message names what stopped it, and it says nothing about your
-   work. Close the pull request and reopen it to run the check again.
+   work. Where the cause is in the repository, such as a lock file that names a version of R that
+   cannot be installed, correct it, commit and push. Where it is the network or GitHub, close the
+   pull request and reopen it to run the check again.
 
-Close and reopen a pull request too when it was open before the rule reached the repository, since
-GitHub starts no run for it by itself. A finding in a commit's message that a later commit cannot
-clear, such as credit to a coding tool, needs a new branch with a new message and a new pull
-request.
+A finding in the pull request's text is corrected by editing that text on GitHub. Editing the text
+starts no run by itself: close the pull request and reopen it, or push a commit. Close and reopen a
+pull request too when it was open before the rule reached the repository, since GitHub starts no run
+for it by itself. A finding in a commit's message that a later commit cannot clear, such as credit
+to a coding tool, needs a new branch with a new message and a new pull request.
 
 If a finding is wrong or a rule blocks valid work, open an
 [issue](https://github.com/savannainstitute/.github/issues/new) with the rule ID and what it

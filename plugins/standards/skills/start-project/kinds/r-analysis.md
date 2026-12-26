@@ -3,6 +3,16 @@
 Scripts that answer one question, from input tables to figures and result tables. The packages and
 their versions are held by renv.
 
+## Contents
+
+- What the computer needs
+- Layout
+- renv
+- `run.R`
+- The tests
+- Code the check accepts
+- Run it
+
 ## What the computer needs
 
 R, installed with rig, as [R on the computer](../r-on-the-computer.md) says. Ask the person before
@@ -22,9 +32,9 @@ you install it.
 
 The first commit holds the README, the license, `.gitignore`, `.gitattributes`, `data/README.md`,
 `.Rprofile`, `renv/` and `renv.lock`, and none of `run.R`, `scripts/`, `R/` and `tests/`. Those come
-with the first step, in the first change, so that no code reaches the default branch unchecked.
-Until then the README neither names them nor tells its reader to run them, since the check refuses a
-README that names a file the repository does not hold.
+with the first step, in the first change, so for this kind no code is written before the first
+commit. Until then the README neither names them nor tells its reader to run them, since the check
+refuses a README that names a file the repository does not hold.
 
 Under `data`, the inputs go in a folder named `raw`, and no script changes one. What the scripts
 compute goes in a folder named `derived`, and figures in an output folder. Both can be made again,

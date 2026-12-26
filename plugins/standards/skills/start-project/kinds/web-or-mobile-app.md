@@ -3,6 +3,17 @@
 A page or an app written in TypeScript, built with Vite and tested with Vitest. An app for phones is
 laid out the same way, and its framework's own files come on top.
 
+## Contents
+
+- What the computer needs
+- Layout
+- `package.json`
+- `tsconfig.json`
+- `index.html`
+- Code the check accepts
+- Run it
+- Publishing
+
 ## What the computer needs
 
 Node 24 or later. Look with `node --version`, and on Windows in `C:/Program Files/nodejs` too. Ask

@@ -29,8 +29,9 @@ its real name and purpose, and leave out what the project does not need yet.
   public unless a reason is given.
 
 Each kind's page says what its work needs on the computer. Look whether it is there, and ask the
-person before you install it. A session does not find a program installed after it started, so after
-an install ask the person to close Claude and every terminal window and open it again.
+person before you install it. For an R kind, read [R on the computer](r-on-the-computer.md) whole
+before you install R, rig or Rtools. A session does not find a program installed after it started,
+so after an install ask the person to close Claude and every terminal window and open it again.
 
 ## 2. The files every kind has
 

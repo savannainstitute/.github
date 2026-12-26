@@ -27,6 +27,10 @@ repository, on the default branch of every repository it does not leave out by n
 it covers, a pull request merges only once the run of its newest commit has passed. A repository it
 leaves out gets no run.
 
+A second organization ruleset, `default-branch`, asks for a pull request with no approval, and
+allows no force push and no deletion, on the default branch of every repository, those that
+`standards-check` leaves out included.
+
 This prints the rules on one repository's default branch, and it lists `workflows` where the check
 is required:
 

@@ -2,6 +2,17 @@
 
 An interactive page written in R. The packages and their versions are held by renv.
 
+## Contents
+
+- What the computer needs
+- Layout
+- renv
+- `app.R`
+- The tests
+- Code the check accepts
+- Run it
+- Publishing
+
 ## What the computer needs
 
 R, installed with rig, as [R on the computer](../r-on-the-computer.md) says, and Google Chrome for

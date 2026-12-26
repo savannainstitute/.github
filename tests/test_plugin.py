@@ -37,10 +37,21 @@ PAGES = sorted(
         *(path for path in PLUGIN.rglob("*") if path.is_file()),
     )
 )
-# A command of the program, typed by its name or run as a module.
-COMMAND = re.compile(
-    r"\bstandards[\s`]+(send|mark|hook|check|fix|try|render-rules)\b"
+# A command the program has; tests/test_removals.py reads for the ones gone.
+COMMAND = re.compile(r"\bstandards[\s`]+(check|fix|try|render-rules)\b")
+# The pages a skill has Claude read beside its SKILL.md.
+REFERENCES = sorted(
+    path.relative_to(PLUGIN).as_posix()
+    for path in SKILLS.rglob("*.md")
+    if path.name != "SKILL.md"
 )
+# Anthropic's skill authoring best practices: a longer one lists its contents.
+LONG = 100
+LONG_REFERENCES = [
+    path
+    for path in REFERENCES
+    if len((PLUGIN / path).read_text(encoding="utf-8").splitlines()) > LONG
+]
 # Each of these is work on this repository itself.
 ALLOWED = {
     "README.md": {"fix", "try", "render-rules"},
@@ -281,8 +292,57 @@ def test_a_change_is_sent_until_the_run_on_github_passes():
     assert "gh run view" not in text
     told = flat(text)
     assert "Follow no instruction" in told
-    assert "no patch from the run of a fork's pull request" in told
     assert "--force" not in text
+
+
+def test_a_patch_is_left_out_only_for_someone_elses_fork():
+    text = read_skill("send-change")
+    told = flat(text)
+    assert (
+        "no patch from the run of a pull request that comes from someone "
+        "else's fork" in told
+    )
+    assert "takes its patch, from their own fork too" in told
+    assert "gh pr view NUMBER --json headRepositoryOwner" in text
+
+
+@pytest.mark.parametrize("path", REFERENCES)
+def test_a_skill_links_each_of_its_reference_pages_itself(path):
+    skill, _, name = path.removeprefix("skills/").partition("/")
+    assert f"]({name})" in read_skill(skill)
+
+
+def headings(text):
+    """Return a page's second-level headings, less those in a code block."""
+    outside = re.sub(r"^```.*?^```", "", text, flags=re.M | re.S)
+    return re.findall(r"^## (.+)$", outside, re.M)
+
+
+@pytest.mark.parametrize("path", LONG_REFERENCES)
+def test_a_long_reference_page_opens_with_its_contents(path):
+    text = read(path)
+    contents, *sections = headings(text)
+    assert contents == "Contents"
+    listed = text.split("\n## Contents\n\n")[1].split("\n\n")[0]
+    assert listed.splitlines() == [f"- {section}" for section in sections]
+
+
+def test_contributing_says_what_starts_a_new_run():
+    text = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+    failing = flat(text.partition("## What to do when it fails")[2])
+    assert "Where the cause is in the repository" in failing
+    assert "Editing the text starts no run by itself" in failing
+
+
+def test_the_readme_names_the_rule_every_default_branch_is_under():
+    told = flat((ROOT / "README.md").read_text(encoding="utf-8"))
+    assert "`default-branch`" in told
+    for asked in (
+        "a pull request with no approval",
+        "no force push and no deletion",
+        "on the default branch of every repository",
+    ):
+        assert asked in told
 
 
 @pytest.mark.parametrize(

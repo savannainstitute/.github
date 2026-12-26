@@ -1,8 +1,11 @@
 """The Python tests run in an environment made from what declares it."""
 
+import re
 from itertools import count
+from pathlib import Path
 
 import pytest
+from conftest import stand_in
 
 from standards import checkout, python_steps
 from standards.machine import StepFailedError
@@ -155,6 +158,64 @@ def test_a_repository_with_no_python_test_needs_no_environment(start):
     run = start({"a.py": '"""A."""\n'})
     assert python_steps.environment(run).state == "not needed"
     assert python_steps.tests(run).state == "not needed"
+
+
+# It says where its home is, and holds what conda would read from there.
+CONDA_READS = """
+import os
+from pathlib import Path
+
+home = Path(os.path.expanduser("~"))
+print("home", home)
+settings = Path(os.environ["XDG_CONFIG_HOME"])
+for path in (*home.rglob("*"), *settings.rglob("*")):
+    if path.is_file():
+        print("read", path.read_text())
+print("read", Path(os.environ["NETRC"]).read_text())
+raise SystemExit(1)
+"""
+
+
+@pytest.mark.parametrize("named", [False, True], ids=["home", "named"])
+def test_a_persons_settings_reach_conda_in_a_home_of_the_runs_own(
+    repository, tmp_path, monkeypatch, capsys, named
+):
+    """A person can also name the two places that are not under the home."""
+    home, other = tmp_path / "home", tmp_path / "other"
+    place = other if named else home
+    settings = "xdg" if named else ".config"
+    for path in (
+        *(home / ".condarc", home / ".conda" / ".condarc"),
+        *(home / ".conda" / "condarc", home / ".conda/condarc.d/a.yml"),
+        *(place / settings / "conda" / ".condarc", place / ".netrc"),
+    ):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"set in {path.relative_to(tmp_path).as_posix()}")
+    (home / ".conda" / "environments.txt").write_text("the person's list")
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(home))
+    for name, path in (("XDG_CONFIG_HOME", settings), ("NETRC", ".netrc")):
+        monkeypatch.delenv(name, raising=False)
+        if named:
+            monkeypatch.setenv(name, str(other / path))
+    programs = stand_in(tmp_path / "programs", "conda", CONDA_READS)
+    monkeypatch.setenv("PATH", programs)
+    repository.commit({"environment.yml": CONDA, "tests/test_a.py": "\n"})
+    run = Run(checkout.at(repository.folder, None), tmp_path / "run")
+    with pytest.raises(StepFailedError, match="did not make"):
+        python_steps.environment(run)
+    printed = capsys.readouterr().out
+    own = Path(re.search("^home (.*)$", printed, re.M)[1])
+    assert own.is_relative_to(tmp_path / "run")
+    where = "other" if named else "home"
+    assert sorted(re.findall("^read set in (.*)$", printed, re.M)) == sorted(
+        [
+            *("home/.condarc", "home/.conda/.condarc", "home/.conda/condarc"),
+            *("home/.conda/condarc.d/a.yml", f"{where}/.netrc"),
+            f"{where}/{settings}/conda/.condarc",
+        ]
+    )
+    assert "the person's list" not in printed
 
 
 @pytest.mark.needs("conda, and the conda-forge channel")

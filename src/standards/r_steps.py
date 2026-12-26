@@ -37,10 +37,20 @@ class R:
     env: dict
 
 
-def rig_answer(rig, *arguments):
+def rig_variables(run):
+    """Return the variables that keep rig's log and cache in the run's folder.
+
+    On Linux it reads XDG_CACHE_HOME, and on Windows RIG_CACHE_DIR.
+    """
+    own = str(run.folder / "rig")
+    return machine.environment(XDG_CACHE_HOME=own, RIG_CACHE_DIR=own)
+
+
+def rig_answer(rig, env, *arguments):
     """Return what rig prints as JSON, or raise CannotRunError."""
     result = subprocess.run(
         [rig, *arguments, "--json"],
+        env=env,
         capture_output=True,
         encoding="utf-8",
         errors="replace",
@@ -61,10 +71,10 @@ def rig_answer(rig, *arguments):
     return answer
 
 
-def release(rig):
+def release(rig, env):
     """Return the version of R that is the release, which rig asks for."""
     try:
-        return rig_answer(rig, "resolve", "release")[0]["version"]
+        return rig_answer(rig, env, "resolve", "release")[0]["version"]
     except CannotRunError as error:
         raise CannotRunError(
             f"rig could not ask which R is the release. {error}"
@@ -104,16 +114,16 @@ def rscript(version, listed):
     )
 
 
-def installed_versions(rig, version, install):
+def installed_versions(rig, env, version, install):
     """Return the R rig lists; with install, this version is added first."""
-    listed = rig_answer(rig, "list")
+    listed = rig_answer(rig, env, "list")
     if not install or version in [entry["version"] for entry in listed]:
         return listed
     # rig puts R where this computer keeps it, not in the run's folder.
-    code, _ = call([rig, "add", version], Path.cwd(), machine.environment())
+    code, _ = call([rig, "add", version], Path.cwd(), env)
     if code:
         raise CannotRunError(f"rig could not install R {version}; see above.")
-    return rig_answer(rig, "list")
+    return rig_answer(rig, env, "list")
 
 
 def server(day):
@@ -218,9 +228,10 @@ def packages(run):
     kind = kind_of(run.checkout)
     version = locked_version(folder) if kind == "renv" else None
     rig = machine.find("rig")
+    env = rig_variables(run)
     if version is None:
-        version = release(rig)
-    listed = installed_versions(rig, version, run.install_r)
+        version = release(rig, env)
+    listed = installed_versions(rig, env, version, run.install_r)
     path = rscript(version, listed)
     print(f"R {version}, for a repository of the kind {kind}")
     shared = tools_library(run, path)

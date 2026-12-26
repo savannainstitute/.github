@@ -395,11 +395,8 @@ def paths_under(folder):
     return sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*"))
 
 
-# conda makes its list, left empty; the rest is Windows' and a GPU driver's.
-NOT_OURS = re.compile(
-    r"/\.conda(/environments\.txt)?$|/NVIDIA(/|$)"
-    r"|/AppData(/Roaming|/Local(/Microsoft(/.*)?)?)?$"
-)
+# A driver's own cache, which it makes when conda asks for the GPU.
+NOT_OURS = re.compile(r"/NVIDIA(/|$)")
 # This writes to the temporary folder, as a project's own tests do.
 WRITES = (
     "import tempfile\n\n\ndef test_writes(tmp_path):\n"
@@ -430,7 +427,8 @@ def test_a_run_leaves_nothing_outside_the_folder(
 ):
     repository.commit({"README.md": README, **files})
     outside = tmp_path / "outside"
-    for name in OUTSIDE:
+    # Windows makes the last in a home that has none.
+    for name in (*OUTSIDE, "USERPROFILE/AppData/Roaming"):
         (outside / name).mkdir(parents=True)
     named = {name: str(outside / name) for name in OUTSIDE}
     before = {*paths_under(outside), *paths_under(repository.origin)}

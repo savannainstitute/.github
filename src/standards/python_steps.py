@@ -11,6 +11,7 @@ import shutil
 import tomllib
 from dataclasses import dataclass
 from importlib import metadata
+from pathlib import Path
 
 from standards import machine, tools
 from standards.machine import CannotRunError, StepFailedError
@@ -24,6 +25,8 @@ PINNED = ("pytest", "coverage")
 NOT_CODE = re.compile(r"(^|/)(tests/|\.)")
 OMIT = "tests/*,*/tests/*,.*/*,./**/.*/*"
 PLUGIN = "standards_needs"
+# From SEARCH_PATH in base/constants.py of conda 26.10, less .config's.
+CONDARC = (".condarc", ".conda/.condarc", ".conda/condarc", ".conda/condarc.d")
 
 
 @dataclass(frozen=True)
@@ -88,6 +91,28 @@ def virtual(run, project):
     return Python(str(python), [str(python)], env)
 
 
+def conda_home(run):
+    """Return variables that give conda a home of its own in the run's folder.
+
+    conda makes its list of environments in the home, whatever it is told.
+    The settings it reads there are copied, or named where they lie.
+    """
+    person, own = Path.home(), run.folder / "conda-home"
+    for name in CONDARC:
+        source, copy = person / name, own / name
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        if source.is_dir():
+            shutil.copytree(source, copy)
+        elif source.is_file():
+            shutil.copyfile(source, copy)
+    named = {"XDG_CONFIG_HOME": str(person / ".config")}
+    for name in ("_netrc", ".netrc"):
+        if (person / name).is_file():
+            named["NETRC"] = str(person / name)
+    home = "USERPROFILE" if machine.WINDOWS else "HOME"
+    return named | run.env | {home: str(own)}
+
+
 def conda_environment(run):
     """Return the conda environment environment.yml describes."""
     conda = machine.find("conda")
@@ -97,6 +122,7 @@ def conda_environment(run):
     code, _ = run.call(
         *(conda, "env", "create", "--quiet", "--yes"),
         *("--prefix", prefix, "--file", "environment.yml"),
+        env=conda_home(run),
     )
     if code or not python.is_file():
         raise StepFailedError("environment.yml did not make an environment.")

@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+from pathlib import Path
 
 import pytest
 from conftest import stand_in
@@ -86,13 +87,16 @@ def test_a_release_rig_cannot_ask_for_is_named_and_none_is_guessed(
 
 # It holds R 4.6.1 and each version it adds, and it cannot add 9.9.9.
 RIG = """
-import json, sys
+import json, os, sys
 from pathlib import Path
 
 here = Path(__file__).parent
 asked = sys.argv[1:]
 with open(here / "asked.txt", "a") as log:
     print(*asked, file=log)
+for name in ("XDG_CACHE_HOME", "RIG_CACHE_DIR"):
+    with open(here / f"{name}.txt", "a") as log:
+        print(os.environ.get(name), file=log)
 if asked[0] == "add":
     print("adding", asked[1])
     if asked[1] == "9.9.9":
@@ -159,6 +163,23 @@ def test_an_r_rig_cannot_install_leaves_the_step_not_run(check_with_rig):
     printed, added = check_with_rig("9.9.9", "--install-r")
     assert added == ["add 9.9.9"]
     assert "could not run: rig could not install R 9.9.9" in printed
+
+
+def test_rig_keeps_its_log_in_the_runs_folder(check_with_rig, tmp_path):
+    """On Linux it reads the first name, and on Windows the second."""
+    printed, _ = check_with_rig("4.6.2", "--install-r")
+    programs = tmp_path / "programs"
+    asked = (programs / "asked.txt").read_text().splitlines()
+    assert [line.split()[0] for line in asked] == [
+        *("resolve", "list", "add", "list")
+    ], printed
+    for name in ("XDG_CACHE_HOME", "RIG_CACHE_DIR"):
+        given = (programs / f"{name}.txt").read_text().splitlines()
+        assert len(given) == 4
+        assert len(set(given)) == 1
+        place = Path(given[0])
+        assert place.parent.name.startswith("standards-"), given
+        assert not place.exists()
 
 
 def test_packages_that_do_not_install_fail_the_step(tmp_path):

@@ -78,6 +78,7 @@ class Run:
     out each step that is not in check.FILES_ONLY. printed holds what each
     step printed. patch holds the patch's bytes, or None where none was made.
     lacking names each formatter that stopped, in a line for the summary.
+    warnings holds the line of each finding of the rules that does not block.
     """
 
     checkout: Checkout
@@ -91,6 +92,7 @@ class Run:
     left_out: list = field(default_factory=list)
     patch: bytes | None = None
     lacking: list = field(default_factory=list)
+    warnings: list = field(default_factory=list)
     reports: list = field(default_factory=list)
     env: dict = field(init=False)
     # What the installs found, read by the steps that use it.

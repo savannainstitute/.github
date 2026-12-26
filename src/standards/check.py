@@ -38,6 +38,7 @@ from standards.run import (
 PACKAGE = "savannainstitute-standards"
 # The command's exit code for each outcome; None is a run that did not finish.
 EXIT = {PASSED: 0, FAILED: 1, None: 2}
+WARNINGS = "Warnings of the rules, which do not block"
 
 
 def coverage(run):
@@ -192,13 +193,19 @@ def summary(run):
 
 
 def findings(run):
-    """Return what each step printed that failed or could not run."""
+    """Return what each step printed that failed or could not run.
+
+    The rules' warnings come last, once each, whether that step passed or not.
+    """
     lines = []
     for name, outcome in run.outcomes.items():
         if outcome.state in (FAILED, COULD_NOT_RUN):
-            printed = result.plain(run.printed[name])
-            lines += ["", f"== {name}", *([printed] if printed else [])]
+            printed = result.plain(run.printed[name]).splitlines()
+            lines += ["", f"== {name}"]
+            lines += [line for line in printed if line not in run.warnings]
             lines.append(stated(outcome))
+    if run.warnings:
+        lines += ["", f"== {WARNINGS}", *run.warnings]
     return lines
 
 

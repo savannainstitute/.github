@@ -105,11 +105,9 @@ def rules(run):
         tools.PACKAGE,
     )
     rules_check.print_findings(findings)
-    blocking = sum(finding.blocks for finding in findings)
-    print(
-        f"{blocking} blocking finding(s), "
-        f"{len(findings) - blocking} warning(s)"
-    )
+    run.warnings = [rules_check.line_of(f) for f in findings if not f.blocks]
+    blocking = len(findings) - len(run.warnings)
+    print(f"{blocking} blocking finding(s), {len(run.warnings)} warning(s)")
     return ended(blocking)
 
 

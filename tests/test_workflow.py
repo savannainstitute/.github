@@ -148,7 +148,7 @@ def test_the_command_comes_from_the_workflows_own_repository_and_commit():
         "FROM_SHA": "${{ job.workflow_sha }}",
     }
     assert only_command(install) == [
-        *("uv", "tool", "install", "--python", "3.13"),
+        *("uv", "tool", "install", "--compile-bytecode", "--python", "3.13"),
         "git+https://github.com/$FROM_REPOSITORY@$FROM_SHA",
     ]
 

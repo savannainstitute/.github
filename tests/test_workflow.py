@@ -184,7 +184,10 @@ def test_the_result_is_uploaded_after_a_failure_and_cannot_fail_the_job():
     assert upload["continue-on-error"] is True
     assert upload["with"] == {
         "name": "standards",
-        "path": "${{ runner.temp }}/result",
+        "path": (
+            "${{ runner.temp }}/result/summary.txt\n"
+            "${{ runner.temp }}/result/fix.patch\n"
+        ),
         "retention-days": 7,
     }
 

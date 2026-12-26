@@ -38,6 +38,7 @@ from standards.run import (
 PACKAGE = "savannainstitute-standards"
 # The command's exit code for each outcome; None is a run that did not finish.
 EXIT = {PASSED: 0, FAILED: 1, None: 2}
+WARNINGS = "Warnings of the rules, which do not block"
 
 
 def coverage(run):
@@ -192,13 +193,19 @@ def summary(run):
 
 
 def findings(run):
-    """Return what each step printed that failed or could not run."""
+    """Return what each step printed that failed or could not run.
+
+    The rules' warnings come last, once each, whether that step passed or not.
+    """
     lines = []
     for name, outcome in run.outcomes.items():
         if outcome.state in (FAILED, COULD_NOT_RUN):
-            printed = result.plain(run.printed[name])
-            lines += ["", f"== {name}", *([printed] if printed else [])]
+            printed = result.plain(run.printed[name]).splitlines()
+            lines += ["", f"== {name}"]
+            lines += [line for line in printed if line not in run.warnings]
             lines.append(stated(outcome))
+    if run.warnings:
+        lines += ["", f"== {WARNINGS}", *run.warnings]
     return lines
 
 
@@ -208,6 +215,8 @@ def checked(folder, base, **options):
     None is a run that did not finish. base is the commit the change is read
     against, or None to read every tracked line. The options are the fields
     of Run a caller sets: pr_text, install_r, result and files_only.
+    The patch is made before the first step and written to the result after
+    the last, in place of what a step wrote there.
     """
     source = checkout.at(folder, base)
     print(f"Checking commit {source.commit}", flush=True)
@@ -220,9 +229,10 @@ def checked(folder, base, **options):
     with machine.run_folder() as own:
         run = Run(source, own, **options)
         if run.result is not None:
-            fix.patch(run, run.result / result.PATCH)
+            run.patch = fix.patch(run)
         run_steps(run)
     told = summary(run)
     print("\n".join(["", "== Summary", *told]))
-    result.leave(run.result, version(), "\n".join([*told, *findings(run)]))
+    text = "\n".join([*told, *findings(run)])
+    result.leave(run.result, version(), text, run.patch)
     return result_of(run.outcomes)

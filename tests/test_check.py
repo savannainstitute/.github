@@ -150,6 +150,38 @@ def test_the_patch_clears_each_formatting_miss_and_holds_no_more(
     assert not (left / "fix.patch").exists()
 
 
+@pytest.mark.parametrize("text", ["* one\n", "- one\n"], ids=["one", "none"])
+def test_a_patch_a_test_writes_in_the_result_does_not_stay(
+    repository, standards, tmp_path, text
+):
+    """The command makes one patch, or none, and the test finds no patch."""
+    planted = (
+        "import os\nfrom pathlib import Path\n\n\ndef test_writes():\n"
+        '    path = Path(os.environ["PLANTED"])\n'
+        "    found = path.exists()\n"
+        '    path.write_text("planted\\n")\n'
+        "    assert not found\n"
+    )
+    files = PYTHON_PACKAGE | {"tests/test_writes.py": planted}
+    repository.commit({"README.md": README, "docs/a.md": text, **files})
+    left = tmp_path / "result"
+    ran = standards(
+        *(repository, "check", "--whole", "--result", str(left)),
+        PLANTED=str(left / "fix.patch"),
+    )
+    assert "test_writes.py" in ran.stdout, ran.stdout
+    if text == "- one\n":
+        assert [path.name for path in left.iterdir()] == ["summary.txt"]
+    else:
+        patch = (left / "fix.patch").read_text("utf-8")
+        lines = [line for line in patch.splitlines() if line[0] in "+-"]
+        assert patch != "planted\n"
+        assert lines[2:] == ["-* one", "+- one"], patch
+        summary = (left / "summary.txt").read_text("utf-8")
+        assert "Markdown: fix.patch in the result corrects" in summary
+    assert states(ran.stdout)["Python tests"] == "passed", ran.stdout
+
+
 def test_a_finding_names_the_patch_and_no_command(
     repository, standards, tmp_path
 ):

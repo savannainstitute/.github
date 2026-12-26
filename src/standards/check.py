@@ -179,7 +179,7 @@ def summary(run):
     for name, outcome in run.outcomes.items():
         note = f": {outcome.note}" if outcome.note else ""
         lines.append(f"  {outcome.state:<14} {name}{note}")
-    lines += run.left_out
+    lines += [*run.lacking, *run.left_out]
     if run.files_only:
         lines.append("Only the steps that read files ran, for --files-only.")
     commit = run.checkout.commit

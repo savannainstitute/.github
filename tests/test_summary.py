@@ -126,6 +126,20 @@ CASES = [
 ]
 
 
+def test_the_summary_says_which_format_changes_the_patch_may_lack(
+    repository, standards, tmp_path
+):
+    """One Python file is badly formatted, and one does not parse."""
+    files = {"a.py": "VALUE = [1,2]\n", "b.py": "def f(:\n"}
+    repository.commit({"README.md": README, **files})
+    left = tmp_path / "result"
+    flags = ("--whole", "--files-only", "--result", str(left))
+    standards(repository, "check", *flags)
+    assert "+VALUE = [1, 2]\n" in (left / "fix.patch").read_text("utf-8")
+    lines = (left / "summary.txt").read_text("utf-8").splitlines()
+    assert "fix.patch may lack format changes to Python." in lines
+
+
 @pytest.mark.parametrize(("files", "expected"), CASES)
 def test_each_failed_step_says_what_to_correct(
     repository, standards, tmp_path, files, expected

@@ -15,12 +15,11 @@ def patched(repository, tmp_path):
     """Return a function that gives the patch of the files, or None."""
     places = (tmp_path / f"run-{number}" for number in count(1))
 
-    def make():
+    def make(**options):
         own = next(places)
         path = own / "fix.patch"
-        fix.patch(
-            Run(checkout.at(repository.folder, None), own / "folder"), path
-        )
+        source = checkout.at(repository.folder, None)
+        fix.patch(Run(source, own / "folder", **options), path)
         return path if path.is_file() else None
 
     return make
@@ -44,6 +43,36 @@ def test_each_file_is_put_back_as_it_was(repository, patched):
 def test_no_patch_is_left_where_every_file_is_formatted(repository, patched):
     repository.commit({"a.md": "# A\n", "a.txt": "[1,2]\n"})
     assert patched() is None
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        {"a.md": "# A\n\n```python\nvalue = [1,2]\n```\n"},
+        {"a.pyi": "value = [1,2]\n"},
+        {"a.md": "* a\n", ".markdownlint.json": "{}\n"},
+    ],
+    ids=["Python in Markdown", "a stub", "Markdown settings"],
+)
+def test_the_patch_holds_no_format_that_no_step_reads(
+    repository, patched, files
+):
+    """The first two hold no Python file that makes the Python steps run."""
+    repository.commit(files)
+    assert patched() is None
+
+
+@pytest.mark.needs("Node 24 and the npm registry")
+def test_the_patch_holds_no_javascript_where_no_step_reads_it(
+    repository, patched
+):
+    """The steps on it need a tracked package.json and a run of every step."""
+    repository.commit({"a.css": "a{color:red}\n"})
+    repository.write({"package.json": "{}\n"})
+    assert patched() is None
+    repository.commit({})
+    assert patched(files_only=True) is None
+    assert "color: red" in patched().read_text("utf-8")
 
 
 @pytest.mark.parametrize(

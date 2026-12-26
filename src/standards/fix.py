@@ -11,8 +11,12 @@ import hashlib
 import io
 import shutil
 
-from standards import checkout, machine, node_steps, result, tools
+from standards import checkout, lint_steps, machine, node_steps, result, tools
 from standards.machine import CannotRunError
+
+PYTHON = "Python"
+MARKDOWN = "Markdown"
+WEB = "JavaScript, TypeScript, CSS and HTML"
 
 
 def files(folder, *patterns):
@@ -22,8 +26,8 @@ def files(folder, *patterns):
         *("ls-files", "-z", "--cached", "--others", "--exclude-standard"),
         *("--", *patterns),
     )
-    paths = sorted({path for path in out.split("\0") if path})
-    return [path for path in paths if (folder / path).is_file()]
+    found = sorted(set(checkout.paths(out)))
+    return [path for path in found if (folder / path).is_file()]
 
 
 def contents(folder, paths):
@@ -44,11 +48,11 @@ def formatters(folder, listed, node, env):
     formatted = listed(*tools.PYTHON) + listed("*.md")
     if formatted:
         layout = tools.ruff("format")
-        yield "Python", lambda: tools.each(layout, formatted, folder, env)
+        yield PYTHON, lambda: tools.each(layout, formatted, folder, env)
     markdown = listed("*.md")
     if markdown:
         rumdl = tools.rumdl("fmt", "--silent")
-        yield "Markdown", lambda: tools.each(rumdl, markdown, folder, env)
+        yield MARKDOWN, lambda: tools.each(rumdl, markdown, folder, env)
     r = listed(*tools.R_SOURCES)
     if r:
         yield "R", lambda: tools.air(folder, r, env, write=True)[0]
@@ -61,7 +65,7 @@ def formatters(folder, listed, node, env):
             command = tools.prettier(found, "--write", "--log-level", "warn")
             return tools.each(command, code, folder, found.env)
 
-        yield "JavaScript, TypeScript, CSS and HTML", prettier
+        yield WEB, prettier
 
 
 def fix(folder):
@@ -119,11 +123,23 @@ def staged(run):
     return variables
 
 
+def compared(run, name):
+    """Whether a step of this run compares what the named formatter writes."""
+    if name == PYTHON:
+        return run.has(*lint_steps.PYTHON)
+    if name == MARKDOWN:
+        return not run.has(*lint_steps.MARKDOWNLINT)
+    if name == WEB:
+        return not run.files_only and run.has("package.json")
+    return True
+
+
 def patch(run, path):
     """Write to path what the formatters change, and put the files back.
 
-    Only the tracked files are formatted, and with no change to one no patch
-    is written. A formatter that fails leaves its files out of the patch.
+    Only the tracked files are formatted, each by a formatter whose step runs,
+    and with no change to one no patch is written. A formatter that fails
+    leaves its files out of the patch, which the run's summary then says.
     """
     folder = run.checkout.folder
     print(f"Making {result.PATCH}", flush=True)
@@ -148,8 +164,11 @@ def patch(run, path):
         return
     variables = staged(run)
     made = run.folder / result.PATCH
+    lacking = []
     try:
         for name, function in formatters(folder, listed, node, run.env):
+            if not compared(run, name):
+                continue
             # The step on each language prints what stops its formatter.
             with contextlib.redirect_stdout(io.StringIO()):
                 try:
@@ -157,7 +176,9 @@ def patch(run, path):
                 except (CannotRunError, OSError):
                     stopped = True
             if stopped:
-                print(f"{result.PATCH} may lack format changes to {name}.")
+                line = f"{result.PATCH} may lack format changes to {name}."
+                print(line)
+                lacking.append(line)
         run.checkout.git(
             *("diff", "--binary", "--no-ext-diff", "--no-textconv"),
             *("--no-color", "--src-prefix=a/", "--dst-prefix=b/"),
@@ -171,3 +192,4 @@ def patch(run, path):
                 file.write_bytes(content)
     if made.stat().st_size:
         shutil.copyfile(made, path)
+        run.lacking = lacking

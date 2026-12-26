@@ -76,7 +76,7 @@ class Run:
     downloads. install_r lets the R step install the R it needs. result is the
     folder that takes the summary and the patch, or None. files_only leaves
     out each step that is not in check.FILES_ONLY. printed holds what each
-    step printed.
+    step printed. lacking says what the patch may lack, where one was made.
     """
 
     checkout: Checkout
@@ -88,6 +88,7 @@ class Run:
     outcomes: dict = field(default_factory=dict)
     printed: dict = field(default_factory=dict)
     left_out: list = field(default_factory=list)
+    lacking: list = field(default_factory=list)
     reports: list = field(default_factory=list)
     env: dict = field(init=False)
     # What the installs found, read by the steps that use it.

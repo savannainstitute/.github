@@ -17,8 +17,13 @@ hyphen, in its place.
 ## What the computer needs
 
 conda, which Miniforge brings. Look with `conda --version`, and on Windows in `~/miniforge3/Scripts`
-too. Ask the person before you install it, with `winget install --id CondaForge.Miniforge3` on
-Windows and from <https://conda-forge.org/download> on macOS and Linux. When conda is there and is
+too. This installs it on Windows:
+
+```text
+winget install --id CondaForge.Miniforge3 --exact --accept-source-agreements --accept-package-agreements
+```
+
+On macOS and Linux it comes from <https://conda-forge.org/download>. When conda is there and is
 still not found after a new start, run it by its whole path.
 
 ## Layout
@@ -39,8 +44,7 @@ pipeline writes goes in a folder named `outputs` and can be made again. Add `dat
 collection, such as the tiles of every flight, lives in object storage, and `data/README.md` says
 where.
 
-A notebook shows a walkthrough and holds no code the pipeline needs. Its outputs are cleared before
-it is committed.
+A notebook shows a walkthrough and holds no code the pipeline needs.
 
 ## `environment.yml`
 
@@ -59,7 +63,7 @@ dependencies:
 
 ```toml
 [build-system]
-requires = ["setuptools>=75"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -100,7 +104,7 @@ When it leaves rows or images out, it prints how many and why.
 - The check asks for code wrapped at 79 characters, and the patch of a failed run wraps it. A line
   it cannot wrap is a finding only past 100.
 - Each module, class and function has a docstring whose first line is a sentence that ends with a
-  period. In `tests` only the classes need one.
+  period. Nothing under a `tests` folder needs one.
 - An `except` names the error it expects, and does something with it.
 - A threshold or other number given a name in capitals has a comment on the line above saying where
   it comes from.

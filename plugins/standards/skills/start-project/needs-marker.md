@@ -28,7 +28,7 @@ file there whose name starts with `helper`:
 
 ```r
 #' Mark a test the check cannot run: call needs("what it needs") on the first
-#' line of a test_that() block. Run by hand, every test runs.
+#' line of a test_that() block.
 needs <- function(reason) {
   one_string <- !missing(reason) && is.character(reason) && length(reason) == 1L
   if (!one_string || is.na(reason) || !nzchar(trimws(reason))) {
@@ -51,7 +51,8 @@ test_that("the download matches the published table", {
 })
 ```
 
-A `skip()` with any other message fails the check.
+In an R test, a `skip()` whose message does not begin `needs:` fails the R tests step, even with the
+reason that the rule `silenced-check` asks for.
 
 ## Web or mobile app
 
@@ -65,7 +66,7 @@ type TestBody = () => void | Promise<void>;
 
 /**
  * Return a function that registers a test under the name and the reason.
- * The test is left out when STANDARDS_NO_NEEDS is true and runs otherwise.
+ * The test is left out when STANDARDS_NO_NEEDS is true.
  */
 export function needs(reason: string) {
   if (reason.trim() === "") {

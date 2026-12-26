@@ -16,9 +16,13 @@ An interactive page written in R. The packages and their versions are held by re
 ## What the computer needs
 
 R, installed with rig, as [R on the computer](../r-on-the-computer.md) says, and Google Chrome for
-the test that starts the app. Ask the person before you install either. Chrome comes with
-`winget install --id Google.Chrome` on Windows and from <https://www.google.com/chrome/> on macOS
-and Linux.
+the test that starts the app. This installs Chrome on Windows:
+
+```text
+winget install --id Google.Chrome --exact --accept-source-agreements --accept-package-agreements
+```
+
+On macOS and Linux it comes from <https://www.google.com/chrome/>.
 
 ## Layout
 
@@ -40,22 +44,25 @@ Add `.Rapp.history` to `.gitignore`.
 
 ## renv
 
-Set it up once from the project's folder. The first line installs renv, the second makes `.Rprofile`
-and `renv/`, and the third installs the packages the code uses:
+Set it up once from the project's folder, before the first commit. The first line installs renv, the
+second makes `.Rprofile` and `renv/`, the third installs the packages the code uses, and the fourth
+writes `renv.lock`:
 
 ```text
 Rscript -e "install.packages('renv', repos = 'https://packagemanager.posit.co/cran/latest')"
 Rscript -e "renv::init(bare = TRUE)"
 Rscript -e "renv::install(c('shiny', 'shinytest2', 'testthat'), prompt = FALSE)"
+Rscript -e "renv::snapshot(prompt = FALSE)"
 ```
 
-Once the code and the tests are written, `Rscript -e "renv::snapshot(prompt = FALSE)"` writes
-`renv.lock` with every package they use. Run it again after a package is added or updated, and
-commit `renv.lock` with the code that needs it. On another computer
-`Rscript -e "renv::restore(prompt = FALSE)"` installs what the file lists.
+Run the fourth line again once the code and the tests are written, since it records every package
+they use in `renv.lock`, and after a package is added or updated. Commit `renv.lock` with the code
+that needs it. On another computer `Rscript -e "renv::restore(prompt = FALSE)"` installs what the
+file lists.
 
-No package address in `renv.lock` holds a date: each one ends in `latest` or is
-`https://cloud.r-project.org`. Leave it so, since an address with a date in it serves old builds.
+A package address in `renv.lock` ends in `latest` or is `https://cloud.r-project.org`. After each
+snapshot, look for one that holds a date, which serves old builds: put `latest` in place of the date
+in `renv.lock` before you commit it.
 
 ## `app.R`
 
@@ -128,7 +135,7 @@ test_that("the app starts in a browser and shows the density", {
   It writes the actual value first.
 - An input that is not filled in yet is waited for with `shiny::req()`. A value that cannot be right
   stops with a message.
-- No password or token is in the code. It comes from the environment.
+- A password or token comes from the environment.
 
 ## Run it
 
@@ -142,7 +149,5 @@ tests on the version of R that `renv.lock` names.
 
 ## Publishing
 
-The hosting service installs what a file named manifest.json lists, and publishes the app again when
-`main` changes. `Rscript -e "rsconnect::writeManifest()"` writes it, after
-`renv::install("rsconnect")`. Commit it, and write it again whenever `renv.lock` changes. The
-service belongs to an account of the organization, never to one person.
+The hosting service belongs to an account of the organization, never to one person. Ask the person
+which service it is, and read in its documentation what it needs from the repository.

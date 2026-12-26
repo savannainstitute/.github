@@ -19,8 +19,7 @@ package's own name, which holds letters, digits and periods alone, in its place.
 
 ## What the computer needs
 
-R, installed with rig, as [R on the computer](../r-on-the-computer.md) says. Ask the person before
-you install it.
+R, installed with rig, as [R on the computer](../r-on-the-computer.md) says.
 
 ## Layout
 
@@ -128,9 +127,11 @@ A small table that several tests use is built by a function in a file whose name
 - A path is built with `file.path()` and is never absolute.
 - A test uses `expect_identical()`, or `expect_equal()` with a `tolerance` for a computed decimal.
   It writes the actual value first.
-- A function counts its missing values with `anyNA()` and stops, or a comment on the same line as
-  `na.omit()` or `na.rm = TRUE` says how many it leaves out and why.
-- `tryCatch()` never returns nothing for an error.
+- A function stops on a missing value it cannot accept: `anyNA()` says whether there is one.
+- A line that leaves rows out, such as one with `na.omit()`, has a comment on it with the count or
+  the reason. The rule `silent-row-drop` warns where it has none. By the organization's convention,
+  `na.rm = TRUE` has the same comment.
+- `tryCatch()` does not return nothing for an error: the rule `swallowed-error` warns where it does.
 
 ## Run it
 

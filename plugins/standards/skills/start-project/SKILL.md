@@ -25,17 +25,17 @@ its real name and purpose, and leave out what the project does not need yet.
 - What it is called: lowercase words joined by hyphens.
 - Where on the computer it goes.
 - Whether there is a reason to keep it private: personal data, unpublished results, sensitive
-  locations or partner restrictions. The person, as the repository's owner, decides, and it is
-  public unless a reason is given.
+  locations or partner restrictions. Ask who will answer for the repository, its owner. That person
+  decides, and it is public unless a reason is given.
 
 Each kind's page says what its work needs on the computer. Look whether it is there, and ask the
 person before you install it. For an R kind, read [R on the computer](r-on-the-computer.md) whole
-before you install R, rig or Rtools. A session does not find a program installed after it started,
-so after an install ask the person to close Claude and every terminal window and open it again.
+before you install R, rig or Rtools. After an install, have the person start Claude again, as step 3
+of the skill `standards:set-up` says, and then go on here.
 
 ## 2. The files every kind has
 
-Start the folder with `git init -b main` and `git lfs install --local`.
+Start the folder with `git init -b main`.
 
 `.gitignore` holds these lines, and the ones the kind's page adds:
 
@@ -72,9 +72,14 @@ git lfs track "*.joblib" "*.npy" "*.npz" "*.zip" "*.tar" "*.gz" "*.tgz" "*.7z" "
 git lfs track "*.gpkg" "*.shp" "*.dbf" "*.parquet" "*.feather" "*.xlsx" "*.docx" "*.pptx"
 ```
 
+These patterns match by case on GitHub's machine, and the rule `binary-outside-lfs` does not. For a
+file whose name ends in capitals, such as `a.JPG`, run `git lfs track "*.JPG"` before `git add`. For
+such a file that is already committed, run `git add --renormalize FILE` after it, and commit.
+
 `LICENSE` is the MIT license, the organization's default. `gh api licenses/mit --jq .body` prints
-its text. Put this year in place of `[year]` and `Savanna Institute` in place of `[fullname]`. Ask
-first when the project builds on work under another license.
+its text. Put this year in place of `[year]` and `Savanna Institute` in place of `[fullname]`. An R
+package keeps that text in `LICENSE.md`, and its page says what its `LICENSE` holds. Ask first when
+the project builds on work under another license.
 
 `README.md` says, in this order: the project's name as the one top heading, what it does and for
 whom, how to set it up, how to run it, the layout as a list of its files and folders, and how to run
@@ -90,9 +95,34 @@ Write no instruction or settings file for a coding tool, no copy of the check's 
 workflow that runs the check. The plugin gives the instructions, and GitHub runs the check with its
 own settings.
 
-## 3. The code
+## 3. The first commit and the repository
 
-Follow the kind's page. For any code:
+The first commit is the layout: the files of step 2 and what sets the project up, such as
+`pyproject.toml`, `environment.yml`, `DESCRIPTION`, `package.json` or what renv writes, with no
+function and no test. It gets no run and goes straight to `main`, so the code comes with the first
+change, which the check reads.
+
+```text
+git add FILES
+git commit -m "Lay out the project"
+```
+
+Tell the person the repository's name and whether it will be public or private, and go on once they
+agree. Then look at what is about to be pushed, as "Look before a push" in the skill
+`standards:send-change` says, make the repository and push:
+
+```text
+gh repo create savannainstitute/NAME --public --description "What it is for" --source . --remote origin
+git push -u origin main
+```
+
+With a reason for privacy, `--private` stands in place of `--public`. Whoever answers for a private
+repository makes it public later, after a look through its history.
+
+## 4. The first change
+
+Everything after the first commit goes by a pull request. Make a branch and add the first real
+function with its test, as the kind's page says. For any code:
 
 - Each file that defines a function has a test file named for it.
 - A test compares with a value worked out by hand from a small input, and a comment says how.
@@ -101,33 +131,12 @@ Follow the kind's page. For any code:
 - A test that needs a GPU, a licensed program, another operating system or an outside service is
   marked, as [the page on the marker](needs-marker.md) says.
 
-Run the tests as the kind's page says.
+Run the tests as the kind's page says, then follow the skill `standards:send-change`.
 
-## 4. The first commit and the repository
+## A folder that already holds work
 
-The first commit is the layout, and goes straight to `main`:
-
-```text
-git add FILES
-git commit -m "Lay out the project"
-```
-
-Tell the person the repository's name and whether it will be public or private, and go on once they
-agree. A public repository shows the first commit at once, so look at it first, as "Look before a
-push" in the skill `standards:send-change` says. Then make the repository and push:
-
-```text
-gh repo create savannainstitute/NAME --public --description "What it is for" --source . --remote origin
-git push -u origin main
-```
-
-With a reason for privacy, `--private` stands in place of `--public`. The owner of a private
-repository makes it public later, after a look through its history.
-
-The check runs on pull requests, so this commit gets no run. The first pull request's run reads the
-whole repository.
-
-## 5. The first change
-
-Everything after the first commit goes by a pull request. Make a branch, add the first real function
-with its test, and follow the skill `standards:send-change`.
+Read what is there and name the kind whose page fits, and look at every file before any is added or
+sent. Where it is a repository on GitHub, make the layout's changes on a branch and send them as a
+change, as `standards:send-change` says. Where it is not one yet, make the first commit of the
+layout alone, as step 3 says, and bring the work in with the first change, so that the check reads
+it. Move and delete nothing the person did not agree to.

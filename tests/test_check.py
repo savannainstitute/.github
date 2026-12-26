@@ -428,11 +428,12 @@ def binaries(output):
 def test_the_rules_read_only_the_branchs_own_change(
     repository, standards, merged
 ):
-    """Main moves on after the branch leaves it, and holds a finding too."""
-    repository.commit({"README.md": README})
+    """Main then drops one image, which the branch has, and adds another."""
+    repository.commit({"README.md": README, "docs/old.png": "old"})
     repository.git("switch", "-q", "-c", "work")
     repository.commit({"docs/own.png": "own"})
     repository.git("switch", "-q", "main")
+    repository.git("rm", "-q", "docs/old.png")
     moved = repository.commit({"docs/other.png": "other"})
     repository.git("switch", "-q", "work")
     if merged:
@@ -440,8 +441,8 @@ def test_the_rules_read_only_the_branchs_own_change(
     result = standards(repository, "check", "--base", moved)
     assert binaries(result.stdout) == {"docs/own.png"}, result.stdout
     whole = standards(repository, "check", "--whole")
-    every = {"docs/own.png", "docs/other.png"} if merged else {"docs/own.png"}
-    assert binaries(whole.stdout) == every, whole.stdout
+    beside = "docs/other.png" if merged else "docs/old.png"
+    assert binaries(whole.stdout) == {"docs/own.png", beside}, whole.stdout
 
 
 def test_a_missing_r_fails_the_run_and_names_its_install(

@@ -12,30 +12,33 @@ MISSED = '"""Hold one value."""\n\nVALUE = [1,2]\n'
 
 @pytest.fixture
 def patched(repository, tmp_path):
-    """Return a function that gives the patch of the files, or None.
-
-    The files are in the folder before it as after it.
-    """
+    """Return a function that gives the patch of the files, or None."""
     places = (tmp_path / f"run-{number}" for number in count(1))
 
     def make():
-        own, source = next(places), checkout.at(repository.folder, None)
+        own = next(places)
         path = own / "fix.patch"
-        run = Run(source, own / "folder")
-
-        def held():
-            """Return the bytes of each tracked file."""
-            return [
-                (source.folder / name).read_bytes()
-                for name in source.tracked()
-            ]
-
-        before = held()
-        fix.patch(run, path)
-        assert held() == before
+        fix.patch(
+            Run(checkout.at(repository.folder, None), own / "folder"), path
+        )
         return path if path.is_file() else None
 
     return make
+
+
+def test_each_file_is_put_back_as_it_was(repository, patched):
+    """One has an ending the formatter keeps, and one does not parse."""
+    files = {
+        "a.py": MISSED,
+        "b.md": "* b\r\n",
+        "c.R": "x<-1\n",
+        "d.py": "def f(:\n",
+    }
+    repository.commit(files)
+    before = {n: (repository.folder / n).read_bytes() for n in files}
+    assert patched() is not None
+    after = {n: (repository.folder / n).read_bytes() for n in files}
+    assert after == before
 
 
 def test_no_patch_is_left_where_every_file_is_formatted(repository, patched):

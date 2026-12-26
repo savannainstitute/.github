@@ -1,6 +1,7 @@
 """The steps that read files and need no language's runtime."""
 
 import json
+import re
 
 from standards import machine, rules_check, tools
 from standards.run import FAILED, Outcome, ended, not_needed
@@ -10,6 +11,8 @@ YAML = ("*.yaml", "*.yml", ".yamllint", "*/.yamllint")
 MARKDOWNLINT = (".markdownlint*", "*/.markdownlint*")
 # A file of any of these kinds makes the Python lint and format steps run.
 PYTHON = ("*.py", "*.pyw", "*.ipynb")
+# Git LFS prints a dash after the id of a file that is still its pointer.
+POINTER = re.compile(r"^[0-9a-f]+ - (.+)$", re.M)
 
 
 def large_files(run):
@@ -18,12 +21,7 @@ def large_files(run):
         return not_needed("no file goes through Git LFS")
     env = machine.with_program(machine.find("git-lfs"), run.env)
     code, listed = run.call("git", "lfs", "ls-files", env=env)
-    # A dash stands before a file that is still its pointer.
-    missing = [
-        line.split(" - ", 1)[1]
-        for line in listed.splitlines()
-        if " - " in line
-    ]
+    missing = POINTER.findall(listed)
     if missing:
         return Outcome(
             FAILED,

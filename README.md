@@ -179,3 +179,5 @@ moving reference or missing release files before writing the bundle.
 
 To roll back, run the same command with the previous release's full SHA and test the resulting pull
 request. A failed update is left unmerged.
+
+<!-- A trial line of a pull request that is closed unmerged. -->

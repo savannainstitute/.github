@@ -4,6 +4,8 @@ line-length = 79
 target-version = "py313"
 # Code published with a paper is kept as published.
 extend-exclude = ["publication-data"]
+# A hook names each file on the command line, and ruff leaves out a named file only with this.
+force-exclude = true
 # A Windows launcher is Python that ruff does not read by default.
 extend-include = ["*.pyw"]
 

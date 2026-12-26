@@ -105,6 +105,21 @@ def test_ruff_leaves_out_published_code_at_any_depth(tmp_path, folder):
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+@pytest.mark.parametrize(
+    "command", [["check", "--fix"], ["format"]], ids=" ".join
+)
+def test_ruff_hook_leaves_a_named_published_file_unchanged(
+    tmp_path, monkeypatch, command
+):
+    published = tmp_path / "pkg" / "publication-data" / "a.py"
+    published.parent.mkdir(parents=True)
+    published.write_text(UNUSED_IMPORT, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    code = tools.run_ruff([*command, "pkg/publication-data/a.py"])
+    assert published.read_text(encoding="utf-8") == UNUSED_IMPORT
+    assert code == 0
+
+
 def test_ruff_reads_a_windows_launcher(tmp_path):
     result = lint(tmp_path, {"scripts/launch.pyw": UNUSED_IMPORT})
     assert "launch.pyw:2:8: F401" in result.stdout, result.stderr

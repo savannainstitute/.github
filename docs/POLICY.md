@@ -21,9 +21,11 @@ is not generally required. Scientific review below is a separate responsibility.
 commit, the default branch is never pushed to directly, and it is never force pushed or deleted.
 Each repository's protections are turned on with its owner, once the check has passed there.
 
-A new repository starts private. The repository's owner makes it public after a look at its full
-history for secrets, personal data, unpublished results, sensitive locations, and partner
-restrictions. A successful secret scan alone does not establish that publication is appropriate.
+A new repository is public by default unless its owner identifies a reason for privacy, such as
+personal data, unpublished results, sensitive locations, or partner restrictions. The owner of a
+private repository makes it public after a look at its full history for secrets, personal data,
+unpublished results, sensitive locations, and partner restrictions. A successful secret scan alone
+does not establish that publication is appropriate.
 
 ## Tests and review
 

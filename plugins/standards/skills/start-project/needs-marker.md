@@ -5,6 +5,9 @@ with each reason. Run by hand, every test runs. Mark only a test that needs some
 lacks: a GPU, a licensed program, another operating system or an outside service. Test the rest of
 the code without it.
 
+Tell the person each test you mark, since GitHub's run does not test it. Where uv or conda is
+missing, nobody runs a marked Python test by hand either, so no run tests it.
+
 ## Python
 
 pytest has the marker already when the check runs it. Nothing is added but the mark:

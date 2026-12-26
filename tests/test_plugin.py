@@ -83,6 +83,16 @@ NEEDS = {
     "web-or-mobile-app": ("node",),
     "documentation-and-configuration": ("uv",),
 }
+# Installed only on request: GitHub's run tests a change made without them.
+ON_REQUEST = {"uv", "conda"}
+# Spec requirement 7 and the two cases no run tests, as a page puts them.
+WITHOUT_PROGRAM = (
+    "Where it is not, tell the person, write the files and send the change: "
+    "GitHub's run tests it.",
+    "only when the person asks to run the work on this computer",
+    "a repository the organization's rule leaves out gets no run",
+    "a test marked `needs` is left out on GitHub",
+)
 # The policy sentences on where the check runs, before and now.
 POLICY = (
     (
@@ -265,9 +275,12 @@ def needed_by(kind):
 
 
 @pytest.mark.parametrize("kind", sorted(KINDS))
-def test_a_kinds_page_names_what_its_work_needs_and_asks_first(kind):
+def test_a_kinds_page_names_what_its_work_needs_and_when_to_install(kind):
     section = needed_by(kind)
-    assert "Ask the person before" in flat(section)
+    if ON_REQUEST & set(NEEDS[kind]):
+        assert WITHOUT_PROGRAM[1] in flat(section)
+    else:
+        assert "Ask the person before" in flat(section)
     for program in NEEDS[kind]:
         assert source(program) in section, program
 
@@ -927,6 +940,61 @@ REVISIONS = {
     "added-marketplace": (SETUP, (), ("when the marketplace was added",)),
     "result-kept": (SEND, ("expires_at",), ("seven days GitHub keeps",)),
     "run-time": (SEND, (), ("some seconds to a few minutes",)),
+    "package-without-uv": (
+        KIND + "python-package.md",
+        (
+            *WITHOUT_PROGRAM,
+            "use uv where it is found",
+            "Run them yourself where uv is found",
+        ),
+        ("Ask the person before",),
+    ),
+    "pipeline-without-conda": (
+        KIND + "python-pipeline.md",
+        (
+            *WITHOUT_PROGRAM,
+            "use conda where it is found",
+            "Run them yourself where conda is found",
+            "Where conda is found, run `conda env update",
+        ),
+        ("Ask the person before",),
+    ),
+    "documentation-without-uv": (
+        KIND + "documentation-and-configuration.md",
+        (
+            *WITHOUT_PROGRAM,
+            "use uv where it is found",
+            "Where uv is found, run it with `uvx pytest tests`",
+        ),
+        ("Ask the person before",),
+    ),
+    "start-without-uv-or-conda": (
+        START,
+        (
+            *WITHOUT_PROGRAM,
+            "uv and conda: use the one that is there",
+            "Where uv or conda is missing, follow it without that run",
+        ),
+        (
+            "Look whether it is there, and ask the person before you install it",
+        ),
+    ),
+    "a-marked-test-without-a-program": (
+        START_PAGES + "needs-marker.md",
+        (
+            "Tell the person each test you mark",
+            "Where uv or conda is missing, nobody runs a marked Python test",
+        ),
+        (),
+    ),
+    "readme-without-uv-or-conda": (
+        "plugins/standards/README.md",
+        (
+            "uses uv or conda where you have them",
+            "installs one only when you ask to run the work on your computer",
+        ),
+        ("such as R or conda, Claude asks about",),
+    ),
 }
 
 

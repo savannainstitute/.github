@@ -17,7 +17,9 @@ hyphen, in its place.
 ## What the computer needs
 
 conda, which Miniforge brings. Look with `conda --version`, and on Windows in `~/miniforge3/Scripts`
-too. Ask the person before you install it. This installs it on Windows:
+too, and use conda where it is found. Where it is not, tell the person, write the files and send the
+change: GitHub's run tests it. Install conda only when the person asks to run the work on this
+computer. This installs it on Windows:
 
 ```text
 winget install --id CondaForge.Miniforge3 --exact --accept-source-agreements --accept-package-agreements
@@ -25,6 +27,12 @@ winget install --id CondaForge.Miniforge3 --exact --accept-source-agreements --a
 
 On macOS and Linux it comes from <https://conda-forge.org/download>. When conda is there and is
 still not found after a new start, run it by its whole path.
+
+Tell the person each of these that applies, since no run on GitHub tests that work:
+
+- a repository the organization's rule leaves out gets no run, which step 6 of
+  `standards:send-change` shows how to tell
+- a test marked `needs` is left out on GitHub
 
 ## Layout
 
@@ -111,11 +119,14 @@ When it leaves rows or images out, it prints how many and why.
 
 ## Run it
 
+The project's README gives these lines. Run them yourself where conda is found. Where it is not,
+send the change without them.
+
 ```text
 conda env create --file environment.yml
 conda run --name treecount pytest
 conda run --name treecount treecount --help
 ```
 
-After `environment.yml` changes, run `conda env update --file environment.yml --prune`. The check
-makes an environment of its own from the same file.
+Where conda is found, run `conda env update --file environment.yml --prune` after `environment.yml`
+changes. The check makes an environment of its own from the same file.

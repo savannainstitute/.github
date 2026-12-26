@@ -16,8 +16,9 @@ place.
 
 ## What the computer needs
 
-uv, for the environment and the tests. Look with `uv --version`. Ask the person before you install
-it. This installs it on Windows:
+uv, for the environment and the tests. Look with `uv --version`, and use uv where it is found. Where
+it is not, tell the person, write the files and send the change: GitHub's run tests it. Install uv
+only when the person asks to run the work on this computer. This installs it on Windows:
 
 ```text
 winget install --id astral-sh.uv --exact --accept-source-agreements --accept-package-agreements
@@ -26,6 +27,12 @@ winget install --id astral-sh.uv --exact --accept-source-agreements --accept-pac
 On macOS and Linux it is `curl -LsSf https://astral.sh/uv/install.sh | sh`. When uv is installed on
 Windows and still not found after a new start, run `uv.exe` by its whole path, from its folder under
 `AppData/Local/Microsoft/WinGet/Packages` in the person's user folder.
+
+Tell the person each of these that applies, since no run on GitHub tests that work:
+
+- a repository the organization's rule leaves out gets no run, which step 6 of
+  `standards:send-change` shows how to tell
+- a test marked `needs` is left out on GitHub
 
 ## Layout
 
@@ -96,6 +103,9 @@ __version__ = version("plotmeans")
 - An `except` names the error it expects, and does something with it.
 
 ## Run it
+
+The project's README gives these lines. Run them yourself where uv is found. Where it is not, send
+the change without them.
 
 ```text
 uv venv --python 3.13

@@ -120,7 +120,7 @@ When it leaves rows or images out, it prints how many and why.
 ## Run it
 
 The project's README gives these lines. Run them yourself where conda is found. Where it is not,
-send the change without them.
+send the change without running them.
 
 ```text
 conda env create --file environment.yml

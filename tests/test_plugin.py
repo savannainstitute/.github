@@ -973,7 +973,8 @@ REVISIONS = {
         (
             *WITHOUT_PROGRAM,
             "uv and conda: use the one that is there",
-            "Where uv or conda is missing, follow it without that run",
+            "Where the kind needs uv or conda and it is missing, follow it "
+            "without that run",
         ),
         (
             "Look whether it is there, and ask the person before you install it",

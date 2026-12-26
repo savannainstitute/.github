@@ -105,7 +105,7 @@ __version__ = version("plotmeans")
 ## Run it
 
 The project's README gives these lines. Run them yourself where uv is found. Where it is not, send
-the change without them.
+the change without running them.
 
 ```text
 uv venv --python 3.13

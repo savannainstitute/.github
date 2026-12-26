@@ -151,9 +151,9 @@ function with its test, as the kind's page says. For any code:
 - A test that needs a GPU, a licensed program, another operating system or an outside service is
   marked, as [the page on the marker](needs-marker.md) says.
 
-Run the tests as the kind's page says, then follow the skill `standards:send-change`. Where uv or
-conda is missing, follow it without that run. Tell the person each of these that applies, since no
-run on GitHub tests that work:
+Run the tests as the kind's page says, then follow the skill `standards:send-change`. Where the kind
+needs uv or conda and it is missing, follow it without that run. Tell the person each of these that
+applies, since no run on GitHub tests that work:
 
 - a repository the organization's rule leaves out gets no run, which step 6 of
   `standards:send-change` shows how to tell

@@ -74,8 +74,9 @@ class Run:
 
     folder is the run's own temporary folder, which takes all it installs or
     downloads. install_r lets the R step install the R it needs. result is the
-    folder that takes the summary and the patch, or None. printed holds what
-    each step printed.
+    folder that takes the summary and the patch, or None. files_only leaves
+    out each step that is not in check.FILES_ONLY. printed holds what each
+    step printed.
     """
 
     checkout: Checkout
@@ -83,6 +84,7 @@ class Run:
     pr_text: str = ""
     install_r: bool = False
     result: Path | None = None
+    files_only: bool = False
     outcomes: dict = field(default_factory=dict)
     printed: dict = field(default_factory=dict)
     left_out: list = field(default_factory=list)

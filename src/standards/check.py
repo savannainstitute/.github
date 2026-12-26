@@ -92,6 +92,17 @@ STEPS = (
         (f"{JS} tests", "Python tests", "R tests", "R coverage"),
     ),
 )
+# These start no code of the repository and install nothing for it.
+FILES_ONLY = (
+    "Secrets",
+    "Dockerfiles",
+    "Python lint",
+    "Python format",
+    "YAML",
+    "Rules",
+    "Markdown",
+    "R format",
+)
 
 
 def commit_in(recorded):
@@ -138,6 +149,8 @@ def stated(outcome):
 def run_steps(run):
     """Run each step in order, printing its name before what it prints."""
     for name, function, needs in STEPS:
+        if run.files_only and name not in FILES_ONLY:
+            continue
         print(f"\n== {name}", flush=True)
         blocker = blocked_by(run, needs)
         copied = result.Copied(sys.stdout)
@@ -167,6 +180,8 @@ def summary(run):
         note = f": {outcome.note}" if outcome.note else ""
         lines.append(f"  {outcome.state:<14} {name}{note}")
     lines += run.left_out
+    if run.files_only:
+        lines.append("Only the steps that read files ran, for --files-only.")
     commit = run.checkout.commit
     ending = {
         PASSED: f"The check passed on commit {commit}.",
@@ -187,13 +202,12 @@ def findings(run):
     return lines
 
 
-def checked(folder, base, pr_text="", install_r=False, left=None):
+def checked(folder, base, **options):
     """Check the commit checked out; return passed, failed or None.
 
     None is a run that did not finish. base is the commit the change is read
-    against, or None to read every tracked line. install_r has rig install
-    the R the repository needs where this computer lacks it. left is the
-    folder that takes the summary and the patch, or None.
+    against, or None to read every tracked line. The options are the fields
+    of Run a caller sets: pr_text, install_r, result and files_only.
     """
     source = checkout.at(folder, base)
     print(f"Checking commit {source.commit}", flush=True)
@@ -204,11 +218,11 @@ def checked(folder, base, pr_text="", install_r=False, left=None):
             f"they are in the folder: {', '.join(differing)}"
         )
     with machine.run_folder() as own:
-        run = Run(source, own, pr_text, install_r, left)
-        if left is not None:
-            fix.patch(run, left / result.PATCH)
+        run = Run(source, own, **options)
+        if run.result is not None:
+            fix.patch(run, run.result / result.PATCH)
         run_steps(run)
     told = summary(run)
     print("\n".join(["", "== Summary", *told]))
-    result.leave(left, version(), "\n".join([*told, *findings(run)]))
+    result.leave(run.result, version(), "\n".join([*told, *findings(run)]))
     return result_of(run.outcomes)

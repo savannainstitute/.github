@@ -8,7 +8,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from standards import check, fix, render_rules, result
+from standards import check, fix, render_rules, result, trial
 from standards.machine import CannotRunError
 
 CHECK = """Run the whole check on the commit checked out: the secret scan, the
@@ -27,6 +27,14 @@ ruff's own fixes.
 
 It writes to your files, new ones included, and commits nothing. Files git
 ignores are left alone. Look over the changes, then commit them."""
+
+TRY = """Run two versions of the check over the clones in a folder, and say
+what the new one finds that the old one does not, and the reverse.
+
+Only the steps that read files run: the secret scan, the rules, the Python
+lint, and the Python, Markdown, YAML, Dockerfile and R format steps. No code
+of a repository is started. It clones and installs nothing. It ends with 0
+when both versions read every clone, whatever they found, and 2 otherwise."""
 
 
 def parser():
@@ -72,6 +80,31 @@ def parser():
         action="store_true",
         help="let rig install the R the repository needs on this computer",
     )
+    checking.add_argument(
+        "--files-only",
+        action="store_true",
+        help="run only the steps that read files, which start none of the "
+        "repository's code; standards try gives this",
+    )
+    trying = commands.add_parser(
+        "try",
+        help="compare two versions of the check over clones",
+        description=TRY,
+        **layout,
+    )
+    for name, version in (("--old", "today's"), ("--new", "the changed")):
+        trying.add_argument(
+            name,
+            required=True,
+            metavar="PROGRAM",
+            help=f"{version} standards program",
+        )
+    trying.add_argument(
+        "folder",
+        type=Path,
+        metavar="FOLDER",
+        help="a folder that holds one clone per repository",
+    )
     commands.add_parser(
         "fix", help="format the files", description=FIX, **layout
     )
@@ -109,11 +142,18 @@ def main(argv=None):
             return render_rules.update(Path.cwd(), args.check)
         if args.command == "fix":
             return fix.fix(Path.cwd())
+        if args.command == "try":
+            return trial.run(args.old, args.new, args.folder)
         if args.result:
             result.clear(args.result)
         text = read_text(args.pr_text) if args.pr_text else ""
         outcome = check.checked(
-            *(Path.cwd(), args.base, text, args.install_r, args.result)
+            Path.cwd(),
+            args.base,
+            pr_text=text,
+            install_r=args.install_r,
+            result=args.result,
+            files_only=args.files_only,
         )
         return check.EXIT[outcome]
     except (CannotRunError, OSError) as error:

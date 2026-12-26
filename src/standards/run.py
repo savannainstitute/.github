@@ -7,6 +7,7 @@ from pathlib import Path
 
 from standards import machine
 from standards.checkout import Checkout
+from standards.result import PATCH
 
 PASSED = "passed"
 FAILED = "failed"
@@ -69,19 +70,35 @@ def call(command, folder, env):
 
 @dataclass
 class Run:
-    """The checkout under check, and what earlier steps left for later ones."""
+    """The checkout under check, and what earlier steps left for later ones.
+
+    folder is the run's own temporary folder, which takes all it installs or
+    downloads. install_r lets the R step install the R it needs. result is the
+    folder that takes the summary and the patch, or None. files_only leaves
+    out each step that is not in check.FILES_ONLY. printed holds what each
+    step printed. lacking says what the patch may lack, where one was made.
+    """
 
     checkout: Checkout
-    data: Path
+    folder: Path
     pr_text: str = ""
+    install_r: bool = False
+    result: Path | None = None
+    files_only: bool = False
     outcomes: dict = field(default_factory=dict)
+    printed: dict = field(default_factory=dict)
     left_out: list = field(default_factory=list)
+    lacking: list = field(default_factory=list)
     reports: list = field(default_factory=list)
-    env: dict = field(default_factory=machine.environment)
+    env: dict = field(init=False)
     # What the installs found, read by the steps that use it.
     node: object = None
     python: object = None
     r: object = None
+
+    def __post_init__(self):
+        """Set the variables the steps' programs run with."""
+        self.env = machine.environment(**machine.contained(self.folder))
 
     def call(self, *command, env=None):
         """Run a program in the checkout and return (exit code, output)."""
@@ -95,6 +112,16 @@ class Run:
         """Whether git tracks a path that matches one of the patterns."""
         return bool(self.checkout.tracked(*patterns))
 
+    def correction(self):
+        """Return the note of a format finding: where its correction is."""
+        if self.result is None:
+            return f"With --result FOLDER the correction is in {PATCH}"
+        if (self.result / PATCH).is_file():
+            return f"{PATCH} in the result corrects the format"
+        return "Correct the format of what is named above"
+
     def report(self, name):
         """Return where a test step writes its coverage report."""
-        return self.checkout.home / "coverage" / name
+        folder = self.folder / "coverage"
+        folder.mkdir(exist_ok=True)
+        return folder / name

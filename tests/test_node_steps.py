@@ -34,9 +34,8 @@ def test_every_script_the_steps_start_has_a_pinned_package():
     assert "markdownlint-cli2" not in versions
 
 
-@pytest.mark.needs("Node 24 and the npm registry")
-def test_a_web_project_is_linted_typed_and_tested(repository, standards):
-    """The one test covers 1 of the 2 lines of src/sums.ts that run."""
+def web_project(repository, files):
+    """Commit the files beside a manifest, its lock file and a tsconfig."""
     manifest = {
         "name": "planted",
         "private": True,
@@ -51,19 +50,30 @@ def test_a_web_project_is_linted_typed_and_tested(repository, standards):
             "tsconfig.json": '{ "compilerOptions": { "strict": true, '
             '"module": "nodenext", "noEmit": true }, '
             '"include": ["src", "tests"] }\n',
+            **files,
+        }
+    )
+    node = node_steps.find_node()
+    lock = [node_steps.npm(node), "install", "--package-lock-only"]
+    env = machine.with_program(node, machine.environment())
+    assert node_steps.call(lock, repository.folder, env)[0] == 0
+    repository.commit({})
+
+
+@pytest.mark.needs("Node 24 and the npm registry")
+def test_a_web_project_is_linted_typed_and_tested(repository, standards):
+    """The one test covers 1 of the 2 lines of src/sums.ts that run."""
+    web_project(
+        repository,
+        {
             "src/sums.ts": "export function add(a: number, b: number) {\n"
             "  return a + b;\n}\n",
             "tests/sums.test.ts": 'import { expect, it } from "vitest";\n\n'
             'import { add } from "../src/sums.js";\n\n'
             'it("adds", () => {\n  expect(add(1, 2)).toBe(3);\n});\n',
-        }
+        },
     )
-    node = node_steps.find_node()[0]
-    lock = [node_steps.npm(node), "install", "--package-lock-only"]
-    env = machine.with_program(node, machine.environment())
-    assert node_steps.call(lock, repository.folder, env)[0] == 0
-    repository.commit({})
-    result = standards(repository, "check")
+    result = standards(repository, "check", "--whole")
     rows = {
         line[17:].split(":")[0]: line[2:16].strip()
         for line in result.stdout.splitlines()

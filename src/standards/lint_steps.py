@@ -1,5 +1,8 @@
 """The steps that read files and need no language's runtime."""
 
+import json
+import re
+
 from standards import machine, rules_check, tools
 from standards.run import FAILED, Outcome, ended, not_needed
 
@@ -8,57 +11,45 @@ YAML = ("*.yaml", "*.yml", ".yamllint", "*/.yamllint")
 MARKDOWNLINT = (".markdownlint*", "*/.markdownlint*")
 # A file of any of these kinds makes the Python lint and format steps run.
 PYTHON = ("*.py", "*.pyw", "*.ipynb")
+# Git LFS prints a dash after the id of a file that is still its pointer.
+POINTER = re.compile(r"^[0-9a-f]+ - (.+)$", re.M)
 
 
 def large_files(run):
-    """Bring the content of the files Git LFS holds for this commit."""
-    checkout = run.checkout
-    if not checkout.tracked(":(attr:filter=lfs)"):
+    """Find each file of Git LFS whose content is not in the folder."""
+    if not run.has(":(attr:filter=lfs)"):
         return not_needed("no file goes through Git LFS")
     env = machine.with_program(machine.find("git-lfs"), run.env)
-    run.call(
-        "git", "lfs", "install", "--local", "--skip-repo", "--force", env=env
-    )
-    # The person's clone holds the files of a commit not pushed yet.
-    for name, address in (
-        ("person", checkout.source),
-        ("origin", checkout.address),
-    ):
-        if address is None:
-            continue
-        remote = f"remote.{name}.url={address}"
-        run.call(
-            *("git", "-c", remote, "lfs", "fetch", name, checkout.commit),
-            env=env,
+    code, listed = run.call("git", "lfs", "ls-files", env=env)
+    missing = POINTER.findall(listed)
+    if missing:
+        return Outcome(
+            FAILED,
+            f"The folder has no content for {', '.join(missing)}. Run: git "
+            "lfs pull. Where Git LFS holds none, add each file again and "
+            "commit it.",
         )
-        run.call("git", "lfs", "checkout", env=env)
-        listed = run.call("git", "lfs", "ls-files", env=env)[1]
-        missing = [
-            line.split(" - ", 1)[1]
-            for line in listed.splitlines()
-            if " - " in line
-        ]
-        if not missing:
-            return ended(0)
-    return Outcome(
-        FAILED,
-        "Git LFS holds no content for "
-        + ", ".join(missing)
-        + "; add each file again and commit it.",
-    )
+    return ended(code)
 
 
 def secrets(run):
     """Look for a secret anywhere in the history."""
+    report = run.folder / "secrets.json"
     code, _ = run.call(
-        machine.downloaded("gitleaks", run.data),
+        machine.downloaded("gitleaks", run.folder),
         "git",
         "--config",
         tools.config_path("gitleaks.toml"),
         "--redact",
         "--no-banner",
+        f"--report-path={report}",
         ".",
     )
+    # gitleaks prints a place only beside the name and email of the author.
+    found = json.loads(report.read_text("utf-8")) if report.is_file() else []
+    for one in found:
+        place = f"{one['File']}:{one['StartLine']}"
+        print(f"{place}: {one['RuleID']}, in commit {one['Commit']}")
     return ended(code)
 
 
@@ -67,7 +58,7 @@ def dockerfiles(run):
     paths = run.checkout.tracked(*DOCKERFILES)
     if not paths:
         return not_needed("no Dockerfile is tracked")
-    hadolint = machine.downloaded("hadolint", run.data)
+    hadolint = machine.downloaded("hadolint", run.folder)
     config = tools.config_path("hadolint.yaml")
     command = [hadolint, "--config", config]
     return ended(tools.each(command, paths, run.checkout.folder, run.env))
@@ -77,17 +68,19 @@ def python_lint(run):
     """Lint the Python files and notebooks."""
     if not run.has(*PYTHON):
         return not_needed("no Python file or notebook is tracked")
-    # Only tracked files are here yet, so a person's ignore list hides none.
-    command = tools.ruff("check", "--no-respect-gitignore", ".")
-    return ended(run.call(*command)[0])
+    paths = run.checkout.tracked(*tools.PYTHON)
+    command = tools.ruff("check", "--no-respect-gitignore")
+    return ended(tools.each(command, paths, run.checkout.folder, run.env))
 
 
 def python_format(run):
     """Compare the Python code, Markdown's too, with its formatted form."""
     if not run.has(*PYTHON):
         return not_needed("no Python file or notebook is tracked")
-    command = tools.ruff("format", "--check", "--no-respect-gitignore", ".")
-    return ended(run.call(*command)[0], "Run: standards fix")
+    paths = run.checkout.tracked(*tools.PYTHON, "*.md")
+    command = tools.ruff("format", "--check", "--no-respect-gitignore")
+    code = tools.each(command, paths, run.checkout.folder, run.env)
+    return ended(code, run.correction())
 
 
 def yaml(run):
@@ -134,7 +127,8 @@ def markdown(run):
         return not_needed("no Markdown file is tracked")
     command = tools.rumdl("check")
     code = tools.each(command, paths, run.checkout.folder, run.env)
-    return ended(code, "Run standards fix, then correct what it leaves")
+    note = f"{run.correction()}; correct by hand what that leaves"
+    return ended(code, note)
 
 
 def r_format(run):
@@ -145,4 +139,4 @@ def r_format(run):
     code, differ = tools.air(run.checkout.folder, paths, run.env, write=False)
     for path in differ:
         print(f"Would reformat: {path}")
-    return ended(code or len(differ), "Run: standards fix")
+    return ended(code or len(differ), run.correction())

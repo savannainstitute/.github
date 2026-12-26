@@ -145,6 +145,33 @@ def test_renv_script_is_left_out_and_nothing_beside_it(tmp_path):
     assert rules_check.tracked_files(tmp_path) == ["renv/mine.R"]
 
 
+def test_a_path_git_does_not_track_is_no_path_of_the_repository(tmp_path):
+    """Each README names a tracked path, and one names three that are not."""
+    named = "`scripts/kept.R`\n`scripts/mine.R`\n`results/`\n`out/a.md`\n"
+    write_tree(
+        tmp_path,
+        {
+            ".gitignore": "out/\n",
+            "README.md": named,
+            "scripts/kept.R": "x <- 1\n",
+            "scripts/README.md": "`kept.R` is in `../scripts/`\n",
+        },
+    )
+    git(tmp_path, "init", "-q")
+    git(tmp_path, "add", "-A")
+    write_tree(
+        tmp_path,
+        {
+            "scripts/mine.R": "x <- 1\n",
+            "results/a.csv": "a\n",
+            "out/a.md": "a\n",
+        },
+    )
+    findings = rules_check.run(tmp_path, repo_name="savannainstitute/planted")
+    absent = [(f.path, f.line) for f in findings if f.rule == "readme-path"]
+    assert absent == [("README.md", line) for line in (2, 3, 4)]
+
+
 def test_every_rule_is_planted():
     """Every rule in the list appears in the expected file."""
     planted = {row[0] for row in load("a")[1]}
@@ -185,9 +212,12 @@ def test_a_blocking_finding_fails_the_step_and_is_counted(tmp_path, capsys):
     repo.mkdir()
     base, head, body = build(repo, scenario)
     name = "savannainstitute/planted"
-    made = Checkout(tmp_path, repo, head, base, repo, None, name)
-    text = body.read_text(encoding="utf-8")
-    assert lint_steps.rules(Run(made, tmp_path, text)).state == "failed"
+    run = Run(
+        Checkout(repo, head, base, name),
+        tmp_path / "run",
+        body.read_text(encoding="utf-8"),
+    )
+    assert lint_steps.rules(run).state == "failed"
     blocking = sum(rule in BLOCKING for rule, _, _ in expected)
     warnings = len(expected) - blocking
     count = f"{blocking} blocking finding(s), {warnings} warning(s)"

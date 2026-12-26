@@ -1,9 +1,10 @@
-"""The computer the check runs on: its programs, and what the check keeps.
+"""The computer the check runs on: its programs, and a run's own folder.
 
-A program is found by its place in the command's own environment, on the PATH
-or where its installer puts it; one that is missing raises CannotRunError with
-the line that installs it. gitleaks and hadolint are downloaded on first need
-and checked against the SHA-256 held here.
+A program is found by its place in the command's own environment or on the
+PATH; one that is missing raises CannotRunError with the line that installs
+it. gitleaks and hadolint are downloaded into the run's folder and checked
+against the SHA-256 held here. That folder is temporary, and it takes what
+every other program of a run downloads too.
 """
 
 import contextlib
@@ -14,17 +15,13 @@ import io
 import os
 import platform
 import shutil
-import stat
 import subprocess
-import sys
 import sysconfig
 import tarfile
+import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
-
-import platformdirs
-from filelock import FileLock, Timeout
 
 # Each release's own checksums file gives the values below.
 GITLEAKS = "8.30.1"
@@ -84,34 +81,6 @@ MACHINES = {
     "arm64": "arm64",
     "aarch64": "arm64",
 }
-HOME = Path.home()
-PROGRAM_FILES = Path(os.environ.get("PROGRAMFILES", "C:/Program Files"))
-# Where each program's installer puts it, for a shell opened before it ran.
-PLACES = {
-    "node": [
-        PROGRAM_FILES / "nodejs",
-        Path("/opt/homebrew/bin"),
-        Path("/usr/local/bin"),
-    ],
-    "rig": [
-        PROGRAM_FILES / "rig",
-        Path("/opt/homebrew/bin"),
-        Path("/usr/local/bin"),
-    ],
-    "uv": [
-        HOME / ".local/bin",
-        HOME / "AppData/Local/Microsoft/WinGet/Links",
-        HOME / ".cargo/bin",
-        Path("/opt/homebrew/bin"),
-    ],
-    "conda": [
-        HOME / name / folder
-        for name in ("miniforge3", "miniconda3", "anaconda3")
-        for folder in ("Scripts", "bin")
-    ],
-    "git-lfs": [PROGRAM_FILES / "Git LFS", Path("/opt/homebrew/bin")],
-    "gh": [PROGRAM_FILES / "GitHub CLI"],
-}
 WINDOWS = os.name == "nt"
 INSTALL = {
     "node": "winget install --id OpenJS.NodeJS.24"
@@ -129,9 +98,6 @@ INSTALL = {
     "git-lfs": "winget install --id GitHub.GitLFS"
     if WINDOWS
     else "install Git LFS from https://git-lfs.com",
-    "gh": "winget install --id GitHub.cli, then: gh auth login"
-    if WINDOWS
-    else "install gh from https://cli.github.com, then: gh auth login",
 }
 # Variables of the person's shell that would change what a tool reads.
 PERSONAL = (
@@ -154,7 +120,6 @@ PERSONAL = (
     "VITEST",
     "YAMLLINT_",
 )
-KEY = ".standards-key"
 # Seconds a download waits for a silent server: pip's default for --timeout.
 STALL = 15
 
@@ -167,12 +132,38 @@ class StepFailedError(Exception):
     """The repository's own files stop a step; the message says how."""
 
 
-def data_folder():
-    """Return the folder that holds what the check keeps between runs."""
-    chosen = os.environ.get("STANDARDS_DATA")
-    if chosen:
-        return Path(chosen).resolve()
-    return platformdirs.user_data_path("si-standards", appauthor=False)
+@contextlib.contextmanager
+def run_folder():
+    """Give a new temporary folder, and remove it at the end."""
+    with tempfile.TemporaryDirectory(
+        prefix="standards-", ignore_cleanup_errors=True
+    ) as name:
+        # A short Windows name or a link here would not match a tool's paths.
+        yield Path(name).resolve()
+    if Path(name).exists():
+        print(f"{name} could not be removed whole. Remove it by hand.")
+
+
+def contained(folder):
+    """Return the variables that keep in a folder what programs download."""
+    temporary = folder / "tmp"
+    temporary.mkdir(parents=True)
+    places = {
+        "UV_CACHE_DIR": "uv",
+        "UV_PYTHON_INSTALL_DIR": "uv-python",
+        # npm reads its variables in any case, and Windows holds upper case.
+        "NPM_CONFIG_CACHE": "npm",
+        "PIP_CACHE_DIR": "pip",
+        "CONDA_PKGS_DIRS": "conda-packages",
+    }
+    return {
+        **{name: str(temporary) for name in ("TMPDIR", "TEMP", "TMP")},
+        **{name: str(folder / place) for name, place in places.items()},
+        # conda lists an environment in the person's home unless told not to.
+        "CONDA_REGISTER_ENVS": "false",
+        # With any other number conda keeps the channels' notices in the home.
+        "CONDA_NUMBER_CHANNEL_NOTICES": "0",
+    }
 
 
 @functools.cache
@@ -212,14 +203,16 @@ def own_program(name):
     return str(path)
 
 
-def find(name, places=None, search=None):
-    """Return the path of a person's program, or raise CannotRunError."""
-    folders = PLACES[name] if places is None else places
+def find(name, search=None):
+    """Return the path of a program on the PATH, or raise CannotRunError.
+
+    search is a PATH to read in place of this process's own.
+    """
     found = shutil.which(name, path=search)
-    for folder in folders:
-        found = found or shutil.which(name, path=str(folder))
     if found is None:
-        raise CannotRunError(f"{name} is not installed. Run: {INSTALL[name]}")
+        raise CannotRunError(
+            f"{name} is not on the PATH. Run: {INSTALL[name]}"
+        )
     return found
 
 
@@ -262,78 +255,18 @@ def member(content, address, name):
     return content
 
 
-def downloaded(name, data, read=fetch):
-    """Return the path of gitleaks or hadolint, downloaded on first need."""
+def downloaded(name, folder, read=fetch):
+    """Download gitleaks or hadolint into the folder and return its path."""
     url, expected = DOWNLOADS[name][served()]
-    suffix = ".exe" if WINDOWS else ""
-
-    def make(folder):
-        content = read(url)
-        actual = hashlib.sha256(content).hexdigest()
-        if actual != expected:
-            raise CannotRunError(
-                f"{url} has SHA-256 {actual}, and the check expects "
-                f"{expected}. It was not run."
-            )
-        folder.mkdir(parents=True)
-        path = folder / f"{name}{suffix}"
-        path.write_bytes(member(content, url, name))
-        path.chmod(0o755)
-
-    folder = data / "programs" / f"{name}-{expected[:12]}"
-    return str(kept(folder, expected, make) / f"{name}{suffix}")
-
-
-def writable(function, path, _error):
-    """Make a read-only path writable and remove it, for shutil.rmtree."""
-    os.chmod(path, stat.S_IWRITE)
-    function(path)
-
-
-def remove(folder):
-    """Remove a folder of the check's own, read-only files included."""
-    if Path(folder).exists():
-        handler = "onexc" if sys.version_info >= (3, 12) else "onerror"
-        shutil.rmtree(folder, **{handler: writable})
-
-
-def digest(*parts):
-    """Return one key for the texts and bytes given, in their order."""
-    total = hashlib.sha256()
-    for part in parts:
-        content = part if isinstance(part, bytes) else str(part).encode()
-        total.update(hashlib.sha256(content).digest())
-    return total.hexdigest()
-
-
-def is_current(folder, key):
-    """Whether kept() finished the folder with this key."""
-    marker = folder / KEY
-    return marker.is_file() and marker.read_text("utf-8") == key
-
-
-def kept(folder, key, make):
-    """Return the folder, made again by make(folder) when its key differs."""
-    folder.parent.mkdir(parents=True, exist_ok=True)
-    with locked(folder.with_name(f"{folder.name}.lock")):
-        if not is_current(folder, key):
-            remove(folder)
-            make(folder)
-            (folder / KEY).write_text(key, encoding="utf-8")
-    return folder
-
-
-@contextlib.contextmanager
-def locked(path):
-    """Hold the lock at path; say so while another run holds it."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    lock = FileLock(path)
-    try:
-        lock.acquire(timeout=0)
-    except Timeout:
-        print(f"Waiting for another run that holds {path}", flush=True)
-        lock.acquire()
-    try:
-        yield
-    finally:
-        lock.release()
+    content = read(url)
+    actual = hashlib.sha256(content).hexdigest()
+    if actual != expected:
+        raise CannotRunError(
+            f"{url} has SHA-256 {actual}, and the check expects "
+            f"{expected}. It was not run."
+        )
+    path = folder / "programs" / f"{name}{'.exe' if WINDOWS else ''}"
+    path.parent.mkdir(exist_ok=True)
+    path.write_bytes(member(content, url, name))
+    path.chmod(0o755)
+    return str(path)

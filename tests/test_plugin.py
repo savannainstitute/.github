@@ -631,7 +631,10 @@ REVISIONS = {
             "gh pr list --head a-short-name --state all "
             "--json number,state,isCrossRepository",
             "whose state is `OPEN` and whose `isCrossRepository` is `false`",
-            "comes from a fork's branch of the same name and is left alone",
+            "belongs to a branch of the same name in a fork, which these lines "
+            "leave alone",
+            "Where the list holds no `OPEN` one whose `isCrossRepository` is "
+            "`false`, `git push origin --delete a-short-name` stands in",
             "gh pr close OLD --delete-branch",
             "git push origin --delete a-short-name",
             "git branch -D a-short-name",
@@ -1025,7 +1028,7 @@ REVISIONS = {
             "The actual result comes from running the code",
             "say in the text that the actual result is still owed",
             "An owed result is brought into the text before the merge of step 9",
-            "`gh pr view --json body --jq .body`",
+            "on the change's branch, `gh pr view --json body --jq .body`",
             "`gh pr edit --body-file BODY`",
         ),
         ("`gh pr edit NUMBER --body-file BODY`, before the merge of step 9",),
@@ -1053,9 +1056,10 @@ REVISIONS = {
         (
             'names them as a tuple of strings, `("count", "area")`',
             "gives its cases as a list",
-            "`pytest.raises` of a broad error such as `ValueError` takes a `match`",
+            "A `pytest.raises` block holds one statement",
+            "a broad error such as `ValueError` takes a `match`",
             "An `assert` checks one thing",
-            "`@pytest.fixture`, with no brackets",
+            "a fixture with no arguments is written `@pytest.fixture`",
         ),
         (),
     ),
@@ -1064,9 +1068,10 @@ REVISIONS = {
         (
             'names them as a tuple of strings, `("count", "area")`',
             "gives its cases as a list",
-            "`pytest.raises` of a broad error such as `ValueError` takes a `match`",
+            "A `pytest.raises` block holds one statement",
+            "a broad error such as `ValueError` takes a `match`",
             "An `assert` checks one thing",
-            "`@pytest.fixture`, with no brackets",
+            "a fixture with no arguments is written `@pytest.fixture`",
         ),
         (),
     ),
@@ -1081,8 +1086,8 @@ REVISIONS = {
     "what-stops-an-existing-folder": (
         START,
         (
-            "a key, or a data file or an unpublished result the person has not "
-            "said may go out",
+            "a key, or a data file, an unpublished result, personal data or a "
+            "sensitive location that the person has not said may go out",
         ),
         ("anything else that should not go out",),
     ),

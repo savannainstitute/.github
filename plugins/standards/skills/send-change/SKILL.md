@@ -98,9 +98,9 @@ missing values are treated, and an expected result that was worked out apart fro
 the actual one. The actual result comes from running the code. Where the code has not run on this
 computer, tell the person that the review needs that result, and ask whether to run it here, which
 may need a program installed first, or to say in the text that the actual result is still owed. An
-owed result is brought into the text before the merge of step 9: `gh pr view --json body --jq .body`
-prints the text GitHub holds, which goes into BODY with the result, and
-`gh pr edit --body-file BODY` sends it. A person with the expertise reviews it. The
+owed result is brought into the text before the merge of step 9: on the change's branch,
+`gh pr view --json body --jq .body` prints the text GitHub holds, which goes into BODY with the
+result, and `gh pr edit --body-file BODY` sends it. A person with the expertise reviews it. The
 [policy](https://github.com/savannainstitute/.github/blob/main/docs/POLICY.md#scientific-validation)
 lists what the review reads.
 
@@ -314,9 +314,9 @@ gh pr list --head a-short-name --state all --json number,state,isCrossRepository
 ```
 
 The number of the one whose state is `OPEN` and whose `isCrossRepository` is `false` stands as OLD
-below. One whose `isCrossRepository` is `true` comes from a fork's branch of the same name and is
-left alone. Then commit, keeping each `Tests removed or skipped:` line of the old commits, look as
-step 3 says, delete the old branch on GitHub, and open a new pull request:
+below. One whose `isCrossRepository` is `true` belongs to a branch of the same name in a fork, which
+these lines leave alone. Then commit, keeping each `Tests removed or skipped:` line of the old
+commits, look as step 3 says, delete the old branch on GitHub, and open a new pull request:
 
 ```text
 git add FILES
@@ -326,10 +326,10 @@ git push -u origin a-new-name
 gh pr create --title "What the change does" --body-file BODY
 ```
 
-Where the list is empty or holds no `OPEN` one, `git push origin --delete a-short-name` stands in
-place of the `gh pr close` line, and `git branch -D a-short-name` then removes this computer's copy,
-which holds the key too. Where the old branch was the one you were sending, the new pull request's
-number is NUMBER from here.
+Where the list holds no `OPEN` one whose `isCrossRepository` is `false`,
+`git push origin --delete a-short-name` stands in place of the `gh pr close` line, and
+`git branch -D a-short-name` then removes this computer's copy, which holds the key too. Where the
+old branch was the one you were sending, the new pull request's number is NUMBER from here.
 
 Once the old branch is gone, whoever deleted it, run the two lines that print the branches again:
 they print none when no branch on GitHub holds the key. Where the old branch was not the one you are

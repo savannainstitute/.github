@@ -90,6 +90,7 @@ jobs:
           command -v standards
 
       - name: Call standards check
+        if: github.repository != job.workflow_repository
         continue-on-error: true
         env:
           TEXT: ${{ github.event.pull_request.body }}
@@ -98,7 +99,7 @@ jobs:
           time standards check --pr-text "$RUNNER_TEMP/text.txt"
 
       - name: Leave the patch the formatters make
-        if: always()
+        if: always() && github.repository != job.workflow_repository
         continue-on-error: true
         run: |
           mkdir -p "$RUNNER_TEMP/result"

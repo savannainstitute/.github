@@ -88,13 +88,18 @@ outside the folder.
 ## 4. The pull request's text
 
 Write the text in a UTF-8 file outside the repository, such as in the computer's temporary folder.
-BODY below stands for its path. Say what the change is, why it is made and how it was tested. A
+BODY below stands for its path. Say what the change is, why it is made and how it was tested. Where
+its tests have not run on this computer, the text says so, and says of no test that it passed. A
 credit to a coding tool, in this text or in a commit's message, fails the check under the rule
 `attribution`.
 
 A change that could affect a scientific result says more: the method with its source, the units, how
 missing values are treated, and an expected result that was worked out apart from the code, beside
-the actual one. A person with the expertise reviews it. The
+the actual one. The actual result comes from running the code. Where the code has not run on this
+computer, tell the person that the review needs that result, and ask whether to run it here, which
+may need a program installed first, or to say in the text that the actual result is still owed. An
+owed result is brought into the text, with `gh pr edit NUMBER --body-file BODY`, before the merge of
+step 9. A person with the expertise reviews it. The
 [policy](https://github.com/savannainstitute/.github/blob/main/docs/POLICY.md#scientific-validation)
 lists what the review reads.
 
@@ -132,8 +137,8 @@ What is listed for the check says what comes next:
 
 - `pass` or `fail`: go on to step 7.
 - `pending`: the run has not ended, so go on waiting.
-- `skipping` or `cancel`: the run did not check the change. Close and reopen the pull request, as
-  below, which starts a new run.
+- `cancel`: the run did not check the change. Close and reopen the pull request, as below, which
+  starts a new run.
 
 When no run of the check is listed, ask whether one is due:
 

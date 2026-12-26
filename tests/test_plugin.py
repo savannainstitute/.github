@@ -719,7 +719,7 @@ REVISIONS = {
         ("gh pr view NUMBER --json maintainerCanModify",),
         (),
     ),
-    "run-states": (SEND, ("`pending`", "`skipping`", "`cancel`"), ()),
+    "run-states": (SEND, ("`pending`", "`cancel`"), ("`skipping`",)),
     "another-branch": (SEND, ("When another branch is checked out",), ()),
     "unpushed-file": (
         SEND,
@@ -1008,6 +1008,42 @@ REVISIONS = {
             "such as R or conda, Claude asks about",
             "uses uv or conda where you have them",
         ),
+    ),
+    "text-of-a-change-nothing-ran": (
+        SEND,
+        (
+            "Where its tests have not run on this computer, the text says so, "
+            "and says of no test that it passed",
+        ),
+        ("the run on GitHub is their first",),
+    ),
+    "result-of-a-change-nothing-ran": (
+        SEND,
+        (
+            "The actual result comes from running the code",
+            "say in the text that the actual result is still owed",
+            "An owed result is brought into the text, with "
+            "`gh pr edit NUMBER --body-file BODY`, before the merge of step 9",
+        ),
+        (),
+    ),
+    "what-the-trial-reads": (
+        "README.md",
+        (
+            "It reads each repository whole, with no pull request",
+            "`test-removed` and what the rule `attribution` reads in a pull "
+            "request's text have nothing to read there",
+        ),
+        ("A change to any other step is shown by the tests here",),
+    ),
+    "what-a-repository-records-itself": (
+        "README.md",
+        (
+            "What a rule itself accepts is written in the repository it concerns",
+            "and, beside its entry here, the comment that names a published "
+            "test login as a public fixture",
+        ),
+        ("never in the repository it concerns",),
     ),
 }
 

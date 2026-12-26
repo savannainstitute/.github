@@ -5,6 +5,10 @@ with each reason. Run by hand, every test runs. Mark only a test that needs some
 lacks: a GPU, a licensed program, another operating system or an outside service. Test the rest of
 the code without it.
 
+Tell the person each test you mark, since GitHub's run does not test it. Where the program the
+project's kind needs is missing and you ran nothing, tell them too that the test has not run on this
+computer.
+
 ## Python
 
 pytest has the marker already when the check runs it. Nothing is added but the mark:

@@ -4,8 +4,17 @@ Documents people read, or the settings a tool reads, with little or no code.
 
 ## What the computer needs
 
-Nothing, for documents alone. The settings test and any code need uv, installed as the page for a
-[Python package](python-package.md) says. Ask the person before you install it.
+Nothing, for documents alone. The settings test and any code run with uv. Look for it as the page
+for a [Python package](python-package.md) says, and use uv where it is found. Where it is not, tell
+the person, write the files and send the change: GitHub's run tests it. Install uv only when the
+person asks to run the work on this computer, as that page says.
+
+Where there is a test or code, tell the person each of these that applies, since no run on GitHub
+tests that work:
+
+- a repository the organization's rule leaves out gets no run, which step 6 of
+  `standards:send-change` shows how to tell
+- a test marked `needs` is left out on GitHub
 
 ## Layout
 
@@ -65,7 +74,7 @@ def test_a_settings_file_is_valid_json(path):
     assert json.loads(text) is not None
 ```
 
-Run it with `uvx pytest tests`. The check runs the tests with pytest alone.
+Where uv is found, run it with `uvx pytest tests`. The check runs the tests with pytest alone.
 
 ## Code
 

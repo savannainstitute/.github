@@ -28,10 +28,17 @@ its real name and purpose, and leave out what the project does not need yet.
   locations or partner restrictions. Ask who will answer for the repository, its owner. That person
   decides, and it is public unless a reason is given.
 
-Each kind's page says what its work needs on the computer. Look whether it is there, and ask the
-person before you install it. For an R kind, read [R on the computer](r-on-the-computer.md) whole
-before you install R, rig or Rtools. After an install, have the person start Claude again, as step 3
-of the skill `standards:set-up` says, and then go on here.
+Each kind's page says what its work needs on the computer. Look whether it is there.
+
+- uv or conda, whichever the kind's page names (uv for a Python package and for the documentation
+  kind's test and code, conda for a pipeline): use it where it is found. Neither stands in for the
+  other. Where it is not, tell the person, write the files and send the change: GitHub's run tests
+  it. Install it only when the person asks to run the work on this computer.
+- Anything else: ask the person before you install it. For an R kind, read
+  [R on the computer](r-on-the-computer.md) whole before you install R, rig or Rtools.
+
+After an install, have the person start Claude again, as step 3 of the skill `standards:set-up`
+says, and then go on here.
 
 ## 2. The files every kind has
 
@@ -145,7 +152,13 @@ function with its test, as the kind's page says. For any code:
 - A test that needs a GPU, a licensed program, another operating system or an outside service is
   marked, as [the page on the marker](needs-marker.md) says.
 
-Run the tests as the kind's page says, then follow the skill `standards:send-change`.
+Run the tests as the kind's page says, then follow the skill `standards:send-change`. Where the kind
+needs uv or conda and it is missing, follow it without that run. Tell the person each of these that
+applies, since no run on GitHub tests that work:
+
+- a repository the organization's rule leaves out gets no run, which step 6 of
+  `standards:send-change` shows how to tell
+- a test marked `needs` is left out on GitHub
 
 ## A folder that already holds work
 

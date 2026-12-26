@@ -77,18 +77,15 @@ def test_each_action_is_named_at_its_version():
     assert used["try.yml"] == [UV]
 
 
-def test_the_check_reads_the_last_commit_with_its_history_and_lfs_files():
+def test_the_check_reads_the_last_commit_whole_and_git_keeps_no_token():
     checkout = using("checks.yml", CHECKOUT)
     assert steps("checks.yml")[0] == checkout
-    given = checkout["with"]
-    assert given["ref"] == "${{ github.event.pull_request.head.sha }}"
-    assert given["fetch-depth"] == 0
-    assert given["lfs"] is True
-
-
-def test_the_checkout_leaves_no_token_in_gits_settings():
-    given = using("checks.yml", CHECKOUT)["with"]
-    assert given["persist-credentials"] is False
+    assert checkout["with"] == {
+        "ref": "${{ github.event.pull_request.head.sha }}",
+        "fetch-depth": 0,
+        "lfs": True,
+        "persist-credentials": False,
+    }
 
 
 def test_node_is_the_commands_version_uncached_and_conda_is_miniforge():
@@ -192,10 +189,9 @@ def test_the_result_is_uploaded_after_a_failure_and_cannot_fail_the_job():
     }
 
 
-def test_no_cache_is_kept_between_runs():
+def test_uv_keeps_no_cache_between_runs():
     for name in BOTH:
         assert using(name, UV)["with"] == {"enable-cache": False}
-    assert using("checks.yml", NODE)["with"]["package-manager-cache"] is False
 
 
 def test_the_trials_steps_are_uv_two_installs_the_listing_clones_and_try():

@@ -73,7 +73,13 @@ jobs:
           echo "$SHA256  rig.tar.gz" | sha256sum -c -
           sudo tar -xzf rig.tar.gz -C /usr/local
           cd "$GITHUB_WORKSPACE"
-          time sudo rig add "$(jq -r .R.Version renv.lock)"
+          version="$(jq -r .R.Version renv.lock)"
+          if rig add "$version"; then
+            echo "rig add without sudo: worked"
+          else
+            echo "rig add without sudo: ended with $?"
+            sudo rig add "$version"
+          fi
           rig list
 
       # The fallback is the trial's own, so one run answers the later steps where the context is empty.

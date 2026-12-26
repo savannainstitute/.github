@@ -3,17 +3,18 @@
 These are the rules the check reads in Savanna Institute repositories. Active repositories meet them
 by March 5, 2027.
 
-GitHub runs the check on each pull request. Each run reads the whole repository; rules identified as
-change-specific inspect the pull request's changes. The same requirements apply to all authors,
-including work produced with coding agents.
+The check becomes required in a repository once it has passed there. Each run reads the whole
+repository; rules identified as change-specific inspect the pull request's changes. The same
+requirements apply to all authors, including work produced with coding agents.
 
 Blocking findings fail the check, and where the check is required a failing change cannot merge.
 Advisory findings are warnings for review and do not fail the check. Each entry gives the rule ID
 reported in the output, its scope, the requirement, and the corrective action. Examples illustrate
 detected patterns; they are not an exhaustive specification.
 
-The check that reads these rules also runs language-specific formatting, static analysis, tests,
-coverage checks, and secret scanning. Those can fail independently of the rules below. See
+GitHub runs the check on each pull request. Besides these rules it runs language-specific
+formatting, static analysis, tests, coverage checks, and secret scanning. Those can fail
+independently of the rules below. See
 [CONTRIBUTING](https://github.com/savannainstitute/.github/blob/main/CONTRIBUTING.md) for how to
 send a change and what to do when the check fails.
 

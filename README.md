@@ -100,7 +100,7 @@ it on GitHub, and an exception reaches the check by a pull request here:
 
 ## Layout of this repository
 
-- `.github/workflows/`: `checks.yml`, the check, and `try.yml`, which tries a change.
+- `.github/workflows/`: the check, and the workflow that tries a change to it.
 - `src/standards/`: the Python package the check installs. `src/standards/rules.py` is the rule
   list, `src/standards/rules_check.py` reads for it, `src/standards/configs/` holds the settings of
   the tools, `src/standards/r/` the R scripts and `src/standards/overrides/` the exceptions.

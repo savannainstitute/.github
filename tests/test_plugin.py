@@ -4,12 +4,21 @@ import json
 import os
 import re
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
+import yaml
 from conftest import stand_in
 
-from standards import machine, result, rules, rules_check
+from standards import (
+    machine,
+    node_steps,
+    python_steps,
+    result,
+    rules,
+    rules_check,
+)
 
 ROOT = Path(__file__).parents[1]
 PLUGIN = ROOT / "plugins" / "standards"
@@ -52,6 +61,8 @@ LONG_REFERENCES = [
     for path in REFERENCES
     if len((PLUGIN / path).read_text(encoding="utf-8").splitlines()) > LONG
 ]
+# The one statement of which pull requests the check reads.
+COVERED = "each pull request of a repository under the organization's rule"
 # Each of these is work on this repository itself.
 ALLOWED = {
     "README.md": {"fix", "try", "render-rules"},
@@ -253,11 +264,29 @@ def needed_by(kind):
 
 
 @pytest.mark.parametrize("kind", sorted(KINDS))
-def test_a_kinds_page_names_what_its_work_needs_and_asks_first(kind):
+def test_a_kinds_page_names_what_its_work_needs(kind):
     section = needed_by(kind)
-    assert "Ask the person before" in flat(section)
     for program in NEEDS[kind]:
         assert source(program) in section, program
+
+
+def test_the_skill_alone_has_claude_ask_before_an_install():
+    skill = flat(read_skill("start-project"))
+    assert "ask the person before you install it" in skill
+    for path in REFERENCES:
+        if path.startswith("skills/start-project/"):
+            assert "Ask the person before" not in flat(read(path)), path
+
+
+@pytest.mark.parametrize("path", [p for p in PAGES if p.endswith(".md")])
+def test_every_winget_line_carries_the_setups_flags(path):
+    text = flat((ROOT / path).read_text(encoding="utf-8"))
+    flags = "--exact --accept-source-agreements --accept-package-agreements"
+    for after in re.split(r"\bwinget install --id \S+ ", text)[1:]:
+        assert after.startswith(flags), after[:60]
+    assert len(re.findall(r"\bwinget install\b", text)) == len(
+        re.findall(rf"\bwinget install --id \S+ {flags}", text)
+    )
 
 
 def test_a_new_repository_is_public_unless_a_reason_is_given():
@@ -350,8 +379,15 @@ def test_the_readme_names_the_rule_every_default_branch_is_under():
 )
 def test_a_rule_list_opens_on_the_check_github_runs(path):
     opening = flat((ROOT / path).read_text("utf-8").split("\n## ")[0])
-    assert "GitHub runs the check on each pull request" in opening
+    assert f"GitHub runs the check on {COVERED}" in opening
     assert "`standards` command" not in opening
+
+
+@pytest.mark.parametrize("path", [p for p in PAGES if p != "docs/POLICY.md"])
+def test_one_statement_says_which_pull_requests_get_the_check(path):
+    text = flat((ROOT / path).read_text(encoding="utf-8"))
+    every = re.findall(r"\b(?:each|every) pull request\b", text)
+    assert len(every) == text.count(COVERED)
 
 
 @pytest.mark.parametrize(("before", "now"), POLICY)
@@ -438,3 +474,338 @@ def test_the_r_fixtures_needs_helper_is_the_one_the_page_gives():
     copy = ROOT / "tests/fixtures/r-analysis/tests/testthat/helper-needs.R"
     held = copy.read_text(encoding="utf-8")
     assert below_its_doc_comment(held) == below_its_doc_comment(given)
+
+
+def test_whose_fork_is_asked_before_the_patch_is_applied():
+    text = read_skill("send-change")
+    assert text.index("isCrossRepository") < text.index("git apply")
+
+
+def shipped(name):
+    """Return the text of one of the check's settings files."""
+    return (ROOT / "src/standards/configs" / name).read_text(encoding="utf-8")
+
+
+def check_numbers():
+    """Return, for each number a page states, its pattern and its source."""
+    ruff = tomllib.loads(shipped("ruff.toml"))
+    air = tomllib.loads(shipped("air.toml"))["format"]["line-width"]
+    lintr = (ROOT / "src/standards/r/lintr_settings.R").read_text("utf-8")
+    linted = int(re.search(r"line_length_linter\((\d+)L\)", lintr)[1])
+    assert linted == air
+    rumdl = tomllib.loads(shipped("rumdl.toml"))["global"]["line-length"]
+    linted_yaml = yaml.safe_load(shipped("yamllint.yaml"))["rules"]
+    workflow = (ROOT / ".github/workflows/checks.yml").read_text("utf-8")
+    job = yaml.safe_load(workflow)["jobs"]["check"]
+    return {
+        "python": (
+            r"(?:Python |python=|--python )(\d+\.\d+)",
+            python_steps.PYTHON,
+        ),
+        "node": (r"(?:Node |NodeJS\.|types/node@)(\d+)", node_steps.NODE),
+        "python-width": (r"wrapped at (\d+) characters", ruff["line-length"]),
+        "python-limit": (
+            r"only past (\d+)",
+            ruff["lint"]["pycodestyle"]["max-line-length"],
+        ),
+        "r-width": (r"at most (\d+) characters", air),
+        "markdown-width": (r"filled to (\d+) characters", rumdl),
+        "yaml-width": (
+            r"lines of up to (\d+) characters",
+            linted_yaml["line-length"]["max"],
+        ),
+        "run-minutes": (r"after (\d+) minutes", job["timeout-minutes"]),
+    }
+
+
+@pytest.mark.parametrize("number", sorted(check_numbers()))
+def test_a_page_states_the_checks_own_number(number):
+    pattern, value = check_numbers()[number]
+    stated = {
+        (page, found)
+        for page in PAGES
+        for found in re.findall(
+            pattern, flat((ROOT / page).read_text(encoding="utf-8"))
+        )
+    }
+    assert stated, "no page states it"
+    assert {found for _, found in stated} == {str(value)}, sorted(stated)
+
+
+SEND = "plugins/standards/skills/send-change/SKILL.md"
+SETUP = "plugins/standards/skills/set-up/SKILL.md"
+START = "plugins/standards/skills/start-project/SKILL.md"
+START_PAGES = "plugins/standards/skills/start-project/"
+KIND = START_PAGES + "kinds/"
+TOLD = "plugins/standards/instructions.md"
+# A page, what it has to say, and what it must no longer say.
+REVISIONS = {
+    "a-pushed-key": (
+        SEND,
+        (
+            "## A key that was pushed",
+            "revoked where it was issued",
+            "until no branch on GitHub holds",
+            "gh pr close NUMBER --delete-branch",
+        ),
+        (),
+    ),
+    "test-extra": (
+        KIND + "python-package.md",
+        ("does not install the `test` extra",),
+        ("under `test` when only a test does", "that the file leaves out"),
+    ),
+    "package-test-docstrings": (
+        KIND + "python-package.md",
+        ("Nothing under a `tests` folder needs one",),
+        ("only the classes need one",),
+    ),
+    "pipeline-test-docstrings": (
+        KIND + "python-pipeline.md",
+        ("Nothing under a `tests` folder needs one",),
+        ("only the classes need one",),
+    ),
+    "two-printed-lines": (
+        SEND,
+        ("`true` or `false`",),
+        ("and then the fork's owner",),
+    ),
+    "first-commit": (START, ("with no function and no test",), ()),
+    "shiny-lock-file": (
+        KIND + "shiny-app.md",
+        ("the fourth writes `renv.lock`",),
+        ("Once the code and the tests are written, `Rscript",),
+    ),
+    "existing-folder": (
+        START,
+        ("## A folder that already holds work", "Move and delete nothing"),
+        (),
+    ),
+    "who-merges": (TOLD, ("have the owner's word",), ()),
+    "who-merges-send": (
+        SEND,
+        ("has the owner's word",),
+        ("OWNER/REPOSITORY", "fork's owner"),
+    ),
+    "who-decides-privacy": (
+        START,
+        ("Ask who will answer for the repository",),
+        ("as the repository's owner, decides",),
+    ),
+    "merge-methods": (
+        SEND,
+        (
+            "gh repo view --json "
+            "mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed",
+        ),
+        (),
+    ),
+    "fork-edits": (
+        SEND,
+        ("gh pr view NUMBER --json maintainerCanModify",),
+        (),
+    ),
+    "run-states": (SEND, ("`pending`", "`skipping`", "`cancel`"), ()),
+    "another-branch": (SEND, ("When another branch is checked out",), ()),
+    "unpushed-file": (
+        SEND,
+        ("git reset --soft BASE", "git rm --cached PATH"),
+        (),
+    ),
+    "placeholders": (
+        SEND,
+        (
+            "--body-file BODY",
+            "--notes-file NOTES",
+            "stands as NUMBER",
+            "FOLDER below",
+        ),
+        ("--body-file FILE", "--notes-file FILE"),
+    ),
+    "uv-place": (
+        KIND + "python-package.md",
+        ("AppData/Local/Microsoft/WinGet/Packages",),
+        ("~/.local/bin",),
+    ),
+    "analysis-dated-lock": (
+        KIND + "r-analysis.md",
+        ("put `latest` in place of the date",),
+        ("Leave it so",),
+    ),
+    "shiny-dated-lock": (
+        KIND + "shiny-app.md",
+        ("put `latest` in place of the date",),
+        ("Leave it so",),
+    ),
+    "package-setuptools": (
+        KIND + "python-package.md",
+        ("setuptools>=77",),
+        ("setuptools>=75",),
+    ),
+    "pipeline-setuptools": (
+        KIND + "python-pipeline.md",
+        ("setuptools>=77",),
+        ("setuptools>=75",),
+    ),
+    "release-tag": (SEND, (), ("cannot be moved or deleted",)),
+    "first-time-contributor": (
+        SEND,
+        ("first-time contributor",),
+        ("as on any other",),
+    ),
+    "settings-reload": (
+        SETUP,
+        ("applies most changes",),
+        ("start Claude again before the first commit",),
+    ),
+    "python-in-markdown": (
+        KIND + "documentation-and-configuration.md",
+        ("where the repository tracks a Python file or notebook",),
+        (),
+    ),
+    "warnings-of-a-passed-run": (
+        SEND,
+        ("read `summary.txt` for warnings", "A warning never holds up"),
+        (),
+    ),
+    "warnings-in-the-summary": (
+        "plugins/standards/rules.md",
+        ("shown in the run's summary and does not block",),
+        ("is printed and fails nothing",),
+    ),
+    "skipped-test": (
+        SEND,
+        ("the rule `silenced-check`",),
+        ("removed or skipped, ask the person why",),
+    ),
+    "analysis-missing-values": (
+        KIND + "r-analysis.md",
+        ("`anyNA()` says whether", "convention", "`swallowed-error` warns"),
+        ("counts its missing values",),
+    ),
+    "package-missing-values": (
+        KIND + "r-package.md",
+        ("`anyNA()` says whether", "convention", "`swallowed-error` warns"),
+        ("counts its missing values",),
+    ),
+    "yaml": (
+        KIND + "documentation-and-configuration.md",
+        ("one indent step",),
+        ("YAML is indented by two spaces and says",),
+    ),
+    "analysis-first-commit": (
+        KIND + "r-analysis.md",
+        (),
+        ("refuses a README that names",),
+    ),
+    "r-version-of-a-package": (
+        START_PAGES + "r-on-the-computer.md",
+        ("`renv.lock` and no `DESCRIPTION`", "where the kind has one"),
+        ("for the project's own lock file and tests",),
+    ),
+    "windows-window": (
+        START_PAGES + "r-on-the-computer.md",
+        ("with nothing printed",),
+        (),
+    ),
+    "shiny-hosting": (
+        KIND + "shiny-app.md",
+        ("belongs to an account of the organization",),
+        ("publishes the app again",),
+    ),
+    "web-hosting": (
+        KIND + "web-or-mobile-app.md",
+        ("belongs to an account of the organization",),
+        ("builds the app from `main`",),
+    ),
+    "capital-suffix": (START, ('git lfs track "*.JPG"',), ()),
+    "web-tool-versions": (
+        KIND + "web-or-mobile-app.md",
+        ("its own versions of TypeScript and vitest",),
+        (),
+    ),
+    "silencing": (
+        TOLD,
+        ("silenced only as the rule `silenced-check` allows",),
+        ("a check is not silenced to pass it",),
+    ),
+    "silencing-in-python": (KIND + "python-package.md", (), ("`# noqa`",)),
+    "skip-in-r": (START_PAGES + "needs-marker.md", ("`silenced-check`",), ()),
+    "credit": (
+        SEND,
+        ("under the rule `attribution`",),
+        ("credit a tool or a person",),
+    ),
+    "hosting-document": (
+        KIND + "web-or-mobile-app.md",
+        ("`docs/HOSTING.md`",),
+        ("- `HOSTING.md`",),
+    ),
+    "settings-test": (
+        KIND + "documentation-and-configuration.md",
+        ("no code and no JSON settings",),
+        (),
+    ),
+    "package-license": (START, ("keeps that text in `LICENSE.md`",), ()),
+    "git-first": ("plugins/standards/README.md", ("1. Install [git]",), ()),
+    "what-setup-installs": (
+        "CONTRIBUTING.md",
+        ("installs what is still missing",),
+        ("installs the GitHub CLI",),
+    ),
+    "why-a-test-goes": (
+        SEND,
+        ("the rule `test-removed` asks for",),
+        ("ask the person why, in plain words",),
+    ),
+    "look-before-a-push": (
+        START,
+        (),
+        ("A public repository shows the first commit at once",),
+    ),
+    "restart-once": (
+        START,
+        ("as step 3 of the skill `standards:set-up` says",),
+        ("close Claude and every terminal window",),
+    ),
+    "time-limit-once": (SEND, (), ("unless the person's settings raise it",)),
+    "hand-run-once": (
+        START_PAGES + "needs-marker.md",
+        (),
+        ("block. Run by hand", "and runs otherwise"),
+    ),
+    "shiny-secrets": (
+        KIND + "shiny-app.md",
+        (),
+        ("No password or token is in the code",),
+    ),
+    "web-secrets": (
+        KIND + "web-or-mobile-app.md",
+        (),
+        ("No password, token or key is in the code",),
+    ),
+    "settings-secrets": (
+        KIND + "documentation-and-configuration.md",
+        (),
+        ("No password, token or key is in a settings file",),
+    ),
+    "notebook-outputs": (
+        KIND + "python-pipeline.md",
+        (),
+        ("Its outputs are cleared",),
+    ),
+    "lfs-install-once": (START, (), ("git lfs install",)),
+    "added-marketplace": (SETUP, (), ("when the marketplace was added",)),
+    "result-kept": (SEND, ("expires_at",), ("seven days GitHub keeps",)),
+    "run-time": (SEND, (), ("some seconds to a few minutes",)),
+}
+
+
+@pytest.mark.parametrize("name", REVISIONS)
+def test_a_page_says_what_holds(name):
+    page, said, unsaid = REVISIONS[name]
+    text = flat((ROOT / page).read_text(encoding="utf-8"))
+    for words in said:
+        assert words in text
+    for words in unsaid:
+        assert words not in text

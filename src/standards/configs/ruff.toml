@@ -2,6 +2,12 @@
 # the rule sets are their union plus the codes the rule list in rules.py assigns to ruff.
 line-length = 79
 target-version = "py313"
+# Code published with a paper is kept as published.
+extend-exclude = ["publication-data"]
+# `standards fix` names each file on the command line, and ruff leaves out a named file only with this.
+force-exclude = true
+# A Windows launcher is Python that ruff does not read by default.
+extend-include = ["*.pyw"]
 
 [lint]
 select = [
@@ -16,7 +22,8 @@ pycodestyle = { max-line-length = 100 }
 
 [lint.per-file-ignores]
 "__init__.py" = ["D104"]
-"tests/**" = ["D100", "D103"]
+# A test's name says what it shows, so nothing in a tests folder at any depth needs a docstring.
+"**/tests/**" = ["D100", "D101", "D102", "D103", "D104", "D105", "D106", "D107"]
 
 [format]
 quote-style = "preserve"

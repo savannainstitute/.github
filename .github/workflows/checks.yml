@@ -6,53 +6,113 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref }}
-  cancel-in-progress: true
-
-# The command does the work: a step here installs what it needs or calls it.
+# A stand-in for the trials of the hosted check, never merged: it shows what a ruleset run is given.
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Check out the pull request's own commit, with its whole history
+      - name: Show what the run is given
+        env:
+          JOB: ${{ toJSON(job) }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          ACTION: ${{ github.event.action }}
+        run: |
+          echo "job context: $JOB"
+          echo "github.workflow_ref: $WORKFLOW_REF"
+          echo "github.workflow_sha: $WORKFLOW_SHA"
+          echo "github.repository: $REPOSITORY"
+          echo "head repository: $HEAD_REPOSITORY"
+          echo "base: $BASE_REF at $BASE_SHA"
+          echo "head: $HEAD_SHA"
+          echo "action: $ACTION"
+
+      - name: Check out the pull request's last commit, with its whole history and its LFS files
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
+          lfs: true
+
+      - name: Say whether the checkout holds the base commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git cat-file -e "$BASE_SHA^{commit}"; then
+            echo "base commit held: $BASE_SHA"
+            echo "merge base: $(git merge-base HEAD "$BASE_SHA")"
+          else
+            echo "base commit missing: $BASE_SHA"
+          fi
+          git branch --all --verbose
 
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
 
-      - name: Install Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-
       - name: Install conda
+        if: hashFiles('environment.yml') != ''
         uses: conda-incubator/setup-miniconda@v4
         with:
           miniforge-version: latest
 
-      - name: Install rig, and the current R with it
-        working-directory: ${{ runner.temp }}
+      - name: Install rig, and the R the lock file names
+        if: hashFiles('renv.lock') != ''
         env:
           RELEASES: https://github.com/r-lib/rig/releases/download
           VERSION: 0.12.1
           SHA256: 690c8554dbc41c64f7eb9690df9a7cc9280f6e074327e2832ad3961ff18a2c5d
         run: |
+          cd "$RUNNER_TEMP"
           curl -sSLf -o rig.tar.gz "$RELEASES/v$VERSION/rig-linux-x86_64-$VERSION.tar.gz"
           echo "$SHA256  rig.tar.gz" | sha256sum -c -
           sudo tar -xzf rig.tar.gz -C /usr/local
-          sudo rig add release
+          cd "$GITHUB_WORKSPACE"
+          time sudo rig add "$(jq -r .R.Version renv.lock)"
+          rig list
 
-      - name: Install the standards command from this commit
-        run: uv tool install --python 3.13 .
+      # The fallback is the trial's own, so one run answers the later steps where the context is empty.
+      - name: Install the command from the workflow's own repository and commit
+        env:
+          FROM_REPOSITORY: ${{ job.workflow_repository }}
+          FROM_SHA: ${{ job.workflow_sha }}
+        run: |
+          echo "job.workflow_repository: '$FROM_REPOSITORY'"
+          echo "job.workflow_sha: '$FROM_SHA'"
+          repository="${FROM_REPOSITORY:-savannainstitute/.github}"
+          commit="${FROM_SHA:-trial/hosted}"
+          time uv tool install --python 3.13 "git+https://github.com/$repository@$commit"
+          command -v standards
 
       - name: Call standards check
+        continue-on-error: true
         env:
           TEXT: ${{ github.event.pull_request.body }}
         run: |
           printf '%s' "$TEXT" > "$RUNNER_TEMP/text.txt"
-          standards check --pr-text "$RUNNER_TEMP/text.txt"
+          time standards check --pr-text "$RUNNER_TEMP/text.txt"
+
+      - name: Leave the patch the formatters make
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/result"
+          standards fix > "$RUNNER_TEMP/result/summary.txt" 2>&1 || true
+          git diff > "$RUNNER_TEMP/result/fix.patch"
+          git checkout -- .
+          cat "$RUNNER_TEMP/result/summary.txt"
+          wc -c "$RUNNER_TEMP/result/fix.patch"
+
+      - name: Upload the result
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: standards
+          path: ${{ runner.temp }}/result
+          retention-days: 7

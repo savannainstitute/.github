@@ -628,8 +628,10 @@ REVISIONS = {
     "the-keys-pull-request": (
         SEND,
         (
-            "gh pr list --head a-short-name --state all --json number,state",
-            "whose state is `OPEN`",
+            "gh pr list --head a-short-name --state all "
+            "--json number,state,isCrossRepository",
+            "whose state is `OPEN` and whose `isCrossRepository` is `false`",
+            "comes from a fork's branch of the same name and is left alone",
             "gh pr close OLD --delete-branch",
             "git push origin --delete a-short-name",
             "git branch -D a-short-name",
@@ -1022,10 +1024,11 @@ REVISIONS = {
         (
             "The actual result comes from running the code",
             "say in the text that the actual result is still owed",
-            "An owed result is brought into the text, with "
-            "`gh pr edit NUMBER --body-file BODY`, before the merge of step 9",
+            "An owed result is brought into the text before the merge of step 9",
+            "`gh pr view --json body --jq .body`",
+            "`gh pr edit --body-file BODY`",
         ),
-        (),
+        ("`gh pr edit NUMBER --body-file BODY`, before the merge of step 9",),
     ),
     "what-the-trial-reads": (
         "README.md",
@@ -1044,6 +1047,44 @@ REVISIONS = {
             "test login as a public fixture",
         ),
         ("never in the repository it concerns",),
+    ),
+    "how-a-package-test-names-its-parameters": (
+        KIND + "python-package.md",
+        (
+            'names them as a tuple of strings, `("count", "area")`',
+            "gives its cases as a list",
+            "`pytest.raises` of a broad error such as `ValueError` takes a `match`",
+            "An `assert` checks one thing",
+            "`@pytest.fixture`, with no brackets",
+        ),
+        (),
+    ),
+    "how-a-pipeline-test-names-its-parameters": (
+        KIND + "python-pipeline.md",
+        (
+            'names them as a tuple of strings, `("count", "area")`',
+            "gives its cases as a list",
+            "`pytest.raises` of a broad error such as `ValueError` takes a `match`",
+            "An `assert` checks one thing",
+            "`@pytest.fixture`, with no brackets",
+        ),
+        (),
+    ),
+    "a-squash-that-stops": (
+        SEND,
+        (
+            "Where the squash stops on one, correct the files it names and "
+            "`git add` them",
+        ),
+        (),
+    ),
+    "what-stops-an-existing-folder": (
+        START,
+        (
+            "a key, or a data file or an unpublished result the person has not "
+            "said may go out",
+        ),
+        ("anything else that should not go out",),
     ),
 }
 

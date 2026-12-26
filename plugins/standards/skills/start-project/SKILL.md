@@ -171,9 +171,9 @@ sent. Move and delete nothing the person did not agree to.
   the work in with the first change, so that the check reads it.
 - A git repository with commits that is not on GitHub: the look before a push covers every commit,
   which `git log -p --stat` shows, since the run's Secrets step reads all history. Where it finds a
-  key, a data file or anything else that should not go out, stop before any push and tell the person
-  which commit holds what: taking it out of old commits rewrites the folder's history, which is the
-  person's to decide. Where it finds nothing of that kind, then with the person's word its existing
-  commits become the default branch: make the repository as step 3 says. In place of step 3's push
-  line, push them with `git push -u origin HEAD:main`. Then make the layout's changes on a branch
-  and send them as a pull request, which gets the run.
+  key, or a data file or an unpublished result the person has not said may go out, stop before any
+  push and tell the person which commit holds what: taking it out of old commits rewrites the
+  folder's history, which is the person's to decide. Where it finds nothing of that kind, then with
+  the person's word its existing commits become the default branch: make the repository as step 3
+  says. In place of step 3's push line, push them with `git push -u origin HEAD:main`. Then make the
+  layout's changes on a branch and send them as a pull request, which gets the run.

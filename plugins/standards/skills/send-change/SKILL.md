@@ -98,8 +98,9 @@ missing values are treated, and an expected result that was worked out apart fro
 the actual one. The actual result comes from running the code. Where the code has not run on this
 computer, tell the person that the review needs that result, and ask whether to run it here, which
 may need a program installed first, or to say in the text that the actual result is still owed. An
-owed result is brought into the text, with `gh pr edit NUMBER --body-file BODY`, before the merge of
-step 9. A person with the expertise reviews it. The
+owed result is brought into the text before the merge of step 9: `gh pr view --json body --jq .body`
+prints the text GitHub holds, which goes into BODY with the result, and
+`gh pr edit --body-file BODY` sends it. A person with the expertise reviews it. The
 [policy](https://github.com/savannainstitute/.github/blob/main/docs/POLICY.md#scientific-validation)
 lists what the review reads.
 
@@ -302,18 +303,20 @@ git merge --squash a-short-name
 ```
 
 Where the first merge stops on a conflict, correct the files it names, `git add` them and
-`git commit --no-edit` before the next line.
+`git commit --no-edit` before the next line. Where the squash stops on one, correct the files it
+names and `git add` them: the commit below takes them.
 
 Take the key out of the files. The old branch's pull request is not always the one you are sending,
 so find it:
 
 ```text
-gh pr list --head a-short-name --state all --json number,state
+gh pr list --head a-short-name --state all --json number,state,isCrossRepository
 ```
 
-The number of the one whose state is `OPEN` stands as OLD below. Then commit, keeping each
-`Tests removed or skipped:` line of the old commits, look as step 3 says, delete the old branch on
-GitHub, and open a new pull request:
+The number of the one whose state is `OPEN` and whose `isCrossRepository` is `false` stands as OLD
+below. One whose `isCrossRepository` is `true` comes from a fork's branch of the same name and is
+left alone. Then commit, keeping each `Tests removed or skipped:` line of the old commits, look as
+step 3 says, delete the old branch on GitHub, and open a new pull request:
 
 ```text
 git add FILES

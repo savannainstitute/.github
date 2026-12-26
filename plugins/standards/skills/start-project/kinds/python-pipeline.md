@@ -114,6 +114,11 @@ When it leaves rows or images out, it prints how many and why.
 - Each module, class and function has a docstring whose first line is a sentence that ends with a
   period. Nothing under a `tests` folder needs one.
 - An `except` names the error it expects, and does something with it.
+- A test with parameters names them as a tuple of strings, `("count", "area")`, or as one string
+  where there is one, and gives its cases as a list, of tuples where the names are several.
+  `pytest.raises` of a broad error such as `ValueError` takes a `match`, and its block holds one
+  statement. An `assert` checks one thing, and a fixture is written `@pytest.fixture`, with no
+  brackets.
 - A threshold or other number given a name in capitals has a comment on the line above saying where
   it comes from.
 

@@ -48,9 +48,9 @@ window.
 
 ## 3. Start Claude again
 
-A session does not find a program installed after it started. When you installed anything in step 2,
-ask the person to close Claude and every terminal window, open it again and say "go on with the
-setup". Then begin again at step 1, which finds what is done.
+A session does not find a program installed after it started. After an install, ask the person to
+close Claude and every terminal window, open it again and say to go on. In this setup, then begin
+again at step 1, which finds what is done.
 
 ## 4. Git and GitHub
 
@@ -98,10 +98,10 @@ is no file, make one.
 }
 ```
 
-The entry `savannainstitute` is already there with its `source`, written when the marketplace was
-added. Add `autoUpdate` beside the `source`, and leave the `source` as it is. When the entry is
-missing, leave `extraKnownMarketplaces` out and ask the person to run `/plugin`, open the
-Marketplaces tab, choose `savannainstitute` and turn its automatic update on.
+The entry `savannainstitute` is already there with its `source`. Add `autoUpdate` beside the
+`source`, and leave the `source` as it is. When the entry is missing, leave `extraKnownMarketplaces`
+out and ask the person to run `/plugin`, open the Marketplaces tab, choose `savannainstitute` and
+turn its automatic update on.
 
 Read the file back and see that it is still valid JSON.
 
@@ -114,8 +114,8 @@ git config --global user.name
 git config --global user.email
 ```
 
-Each prints an answer. When the settings changed in this session, ask the person to start Claude
-again before the first commit.
+Each prints an answer. Claude Code applies most changes of its settings file to the running session,
+so ask for no new start on account of step 5.
 
 Tell the person what was installed, what was there already, and that they can now describe a new
 project or open one they have.

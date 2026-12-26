@@ -118,11 +118,30 @@ def test_a_step_that_prints_a_fence_does_not_close_the_pages_own():
     assert page == "`````\n````\n# A\n````\n`````\n"
 
 
-def test_colors_and_annotations_are_no_part_of_the_summary():
+def test_colors_and_a_repeated_annotation_are_no_part_of_the_summary():
+    """The rules number a finding on no line 0, and its annotation 1."""
     printed = (
-        "\x1b[1ma.py:1: error: x\x1b[0m\n::error file=a.py,line=1::x\nlast\n"
+        "\x1b[1ma.py:1: error: x\x1b[0m\n::error file=a.py,line=1::x\n"
+        "tests/:0: error: r: No tests.\n"
+        "::error file=tests/,line=1,title=r::No tests.\nlast\n"
     )
-    assert result.plain(printed) == "a.py:1: error: x\nlast"
+    assert result.plain(printed) == (
+        "a.py:1: error: x\ntests/:0: error: r: No tests.\nlast"
+    )
+
+
+def test_an_annotation_that_repeats_no_line_is_put_in_words():
+    """Two findings in one file can have the same words."""
+    printed = (
+        "::group::a b.yml\n"
+        "::error file=a b.yml,line=1,col=7::too many spaces\n"
+        "::warning file=a b.yml,line=2,col=7::too many spaces\n"
+        "::endgroup::\n\n::notice::50%25 of%0Aa file\n"
+    )
+    assert result.plain(printed) == (
+        "a b.yml\na b.yml:1:7: error: too many spaces\n"
+        "a b.yml:2:7: warning: too many spaces\n\nnotice: 50% of\na file"
+    )
 
 
 def test_the_page_is_cut_at_githubs_limit(tmp_path, monkeypatch):

@@ -1,5 +1,7 @@
 """The steps that read files and need no language's runtime."""
 
+import json
+
 from standards import machine, rules_check, tools
 from standards.run import FAILED, Outcome, ended, not_needed
 
@@ -34,6 +36,7 @@ def large_files(run):
 
 def secrets(run):
     """Look for a secret anywhere in the history."""
+    report = run.folder / "secrets.json"
     code, _ = run.call(
         machine.downloaded("gitleaks", run.folder),
         "git",
@@ -41,8 +44,14 @@ def secrets(run):
         tools.config_path("gitleaks.toml"),
         "--redact",
         "--no-banner",
+        f"--report-path={report}",
         ".",
     )
+    # gitleaks prints a place only beside the name and email of the author.
+    found = json.loads(report.read_text("utf-8")) if report.is_file() else []
+    for one in found:
+        place = f"{one['File']}:{one['StartLine']}"
+        print(f"{place}: {one['RuleID']}, in commit {one['Commit']}")
     return ended(code)
 
 

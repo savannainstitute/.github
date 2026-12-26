@@ -14,8 +14,16 @@ PATCH = "fix.patch"
 # GitHub takes this much from a step (docs.github.com, "Workflow commands").
 PAGE_BYTES = 1024 * 1024
 COLOR = re.compile(r"\x1b\[[0-9;]*m")
-# A line that GitHub's log turns into an annotation repeats the one above.
-ANNOTATION = re.compile(r"^::(error|warning|notice)\b.*\n?", re.M)
+# A command to GitHub's log, `::error file=a.py,line=1::text`.
+COMMAND = re.compile(
+    r"::(error|warning|notice|group|endgroup)(?: (.*?))?::(.*)"
+)
+PROPERTY = re.compile(r"(\w+)=(.*?)(?=,\w+=|$)")
+# What GitHub has a command write for these characters, the last one last.
+ESCAPED = (
+    *(("%0D", "\r"), ("%0A", "\n"), ("%3A", ":"), ("%2C", ",")),
+    ("%25", "%"),
+)
 
 
 class Copied(io.TextIOBase):
@@ -43,9 +51,40 @@ def clear(folder):
         (folder / name).unlink(missing_ok=True)
 
 
+def in_words(kind, properties, message):
+    """Return a command to GitHub's log as a line for a person to read."""
+    if kind == "group":
+        return message
+    named = dict(PROPERTY.findall(properties))
+    place = ":".join(
+        named[key] for key in ("file", "line", "col") if key in named
+    )
+    text = f"{place}: {kind}: {message}" if place else f"{kind}: {message}"
+    for written, character in ESCAPED:
+        text = text.replace(written, character)
+    return text
+
+
 def plain(output):
-    """Return what a step printed, less its colors and its annotations."""
-    return ANNOTATION.sub("", COLOR.sub("", output)).strip("\n")
+    """Return what a step printed, for a reader with no GitHub log.
+
+    Colors go. A command to GitHub's log is put in words, unless the line
+    above it already says the same of the same file.
+    """
+    lines, above = [], ""
+    for line in COLOR.sub("", output).splitlines():
+        command = COMMAND.fullmatch(line)
+        if command is None:
+            lines.append(line)
+            above = line
+            continue
+        kind, properties, message = command.groups(default="")
+        file = dict(PROPERTY.findall(properties)).get("file", "")
+        said = above.startswith(file) and above.endswith(message)
+        if kind != "endgroup" and not (above and said):
+            lines.append(in_words(kind, properties, message))
+        above = ""
+    return "\n".join(lines).strip("\n")
 
 
 def fenced(text, kind=""):

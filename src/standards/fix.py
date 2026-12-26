@@ -31,16 +31,16 @@ def contents(folder, paths):
 
 def formatters(folder, data, env):
     """Yield (name, function) for each language the folder holds."""
-    # The Python files ruff 0.17.0 finds by itself (ruff check --show-files).
-    python = files(folder, "*.py", "*.pyi", "*.ipynb")
+    # The Python files ruff 0.17.0 finds with the shipped settings (ruff check --show-files).
+    python = files(folder, "*.py", "*.pyi", "*.pyw", "*.ipynb")
     markdown = files(folder, "*.md")
     if python:
-        lint = tools.ruff("check", "--fix-only", "--force-exclude")
+        lint = tools.ruff("check", "--fix-only")
         yield "ruff's fixes", lambda: tools.each(lint, python, folder, env)
     # ruff format reads the Python code blocks of Markdown; ruff check does not.
     formatted = python + markdown
     if formatted:
-        layout = tools.ruff("format", "--force-exclude")
+        layout = tools.ruff("format")
         yield "Python", lambda: tools.each(layout, formatted, folder, env)
     if markdown:
         rumdl = tools.rumdl("fmt", "--silent")

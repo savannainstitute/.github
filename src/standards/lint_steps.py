@@ -6,8 +6,8 @@ from standards.run import FAILED, Outcome, ended, not_needed
 DOCKERFILES = ("*Dockerfile*", "*Containerfile*")
 YAML = ("*.yaml", "*.yml", ".yamllint", "*/.yamllint")
 MARKDOWNLINT = (".markdownlint*", "*/.markdownlint*")
-# A file of either kind makes the Python lint and format steps run.
-PYTHON = ("*.py", "*.ipynb")
+# A file of any of these kinds makes the Python lint and format steps run.
+PYTHON = ("*.py", "*.pyw", "*.ipynb")
 
 
 def large_files(run):

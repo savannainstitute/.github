@@ -28,6 +28,18 @@ def test_the_files_are_the_tracked_and_the_new_ones(repository, standards):
     assert (folder / "scratch" / "d.py").read_text() == miss
 
 
+def test_a_windows_launcher_is_formatted_and_published_code_is_kept(
+    repository, standards
+):
+    miss = "A = [1,2]\n"
+    repository.commit({"launch.pyw": miss, "publication-data/a.py": miss})
+    result = standards(repository, "fix")
+    assert result.returncode == 0, result.stdout
+    assert changed(result.stdout) == ["launch.pyw"]
+    published = repository.folder / "publication-data" / "a.py"
+    assert published.read_text() == miss
+
+
 def test_a_file_a_formatter_cannot_read_fails_and_the_rest_are_written(
     repository, standards
 ):

@@ -102,6 +102,14 @@ def test_a_line_the_formatter_cannot_wrap_is_a_finding_only_past_100(
     assert output.count("E501") == 1, output
 
 
+def test_a_windows_launcher_alone_is_linted_and_format_checked(start, capsys):
+    """An unused import is ruff's F401, and the list lacks a space."""
+    run = start({"launch.pyw": '"""A."""\n\nimport os\n\nA = [1,2]\n'})
+    assert lint_steps.python_lint(run).state == "failed"
+    assert lint_steps.python_format(run).state == "failed"
+    assert "F401" in capsys.readouterr().out
+
+
 def test_a_tracked_python_file_git_ignores_is_linted(start, capsys):
     """An unused import is ruff's F401."""
     files = {".gitignore": "a.py\n", "a.py": '"""A."""\n\nimport os\n'}

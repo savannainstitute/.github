@@ -119,8 +119,8 @@ def installed_versions(rig, env, version, install):
     listed = rig_answer(rig, env, "list")
     if not install or version in [entry["version"] for entry in listed]:
         return listed
-    # rig puts R where this computer keeps it, not in the run's folder.
-    code, _ = call([rig, "add", version], Path.cwd(), env)
+    # rig puts R where this computer keeps it; its own pak would go to the home.
+    code, _ = call([rig, "add", version, "--without-pak"], Path.cwd(), env)
     if code:
         raise CannotRunError(f"rig could not install R {version}; see above.")
     return rig_answer(rig, env, "list")

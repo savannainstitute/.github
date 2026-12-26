@@ -143,7 +143,7 @@ def check_with_rig(repository, standards, tmp_path):
 def test_the_r_picked_is_installed_where_rig_lacks_it(check_with_rig, version):
     """The stand-in's Rscript is empty, so the step stops after it is found."""
     printed, added = check_with_rig(version, "--install-r")
-    assert added == [f"add {version}"], printed
+    assert added == [f"add {version} --without-pak"], printed
     assert f"adding {version}" in printed
     assert f"R {version}, for a repository of the kind" in printed
 
@@ -161,7 +161,7 @@ def test_an_r_rig_holds_is_not_installed_again(check_with_rig):
 
 def test_an_r_rig_cannot_install_leaves_the_step_not_run(check_with_rig):
     printed, added = check_with_rig("9.9.9", "--install-r")
-    assert added == ["add 9.9.9"]
+    assert added == ["add 9.9.9 --without-pak"]
     assert "could not run: rig could not install R 9.9.9" in printed
 
 

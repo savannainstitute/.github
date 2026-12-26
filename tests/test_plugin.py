@@ -303,7 +303,7 @@ def test_a_patch_is_left_out_only_for_someone_elses_fork():
         "else's fork" in told
     )
     assert "takes its patch, from their own fork too" in told
-    assert "gh pr view NUMBER --json headRepositoryOwner" in text
+    assert "--json isCrossRepository,headRepositoryOwner" in text
 
 
 @pytest.mark.parametrize("path", REFERENCES)

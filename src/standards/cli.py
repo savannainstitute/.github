@@ -11,17 +11,16 @@ from pathlib import Path
 from standards import check, fix, render_rules
 from standards.machine import CannotRunError
 
-CHECK = """Run the whole check on one commit: the secret scan, the linters and
-formatters, the rules, the tests and the coverage.
+CHECK = """Run the whole check on the commit checked out: the secret scan, the
+linters and formatters, the rules, the tests and the coverage.
 
-It reads the commit and no other file, in a checkout of its own, so commit
-the work first. It changes nothing in your files."""
+It reads the folder it is started in, and of it the files git tracks, so
+commit the work first. The project's own tools run there too, and leave there
+what they make: npm ci replaces node_modules. All else the run installs or
+downloads goes in a temporary folder and is removed at the end."""
 CHECK_END = """It ends with 0 when the check passed, 1 when the work needs a
 correction, and 2 when the check could not finish, such as for a program that
-is not installed. The summary at the end says which step and what to do.
-
-STANDARDS_DATA names the folder the check keeps its checkouts, environments
-and tools in, instead of its place in your data folder."""
+is not installed. The summary at the end says which step and what to do."""
 FIX = """Format every Python, R, Markdown, JavaScript, TypeScript, CSS and
 HTML file, every Python notebook and the Python code in Markdown, and make
 ruff's own fixes.
@@ -44,17 +43,27 @@ def parser():
         epilog=CHECK_END,
         **layout,
     )
-    checking.add_argument(
-        "commit",
-        nargs="?",
-        default="HEAD",
-        help="the commit to check; the one checked out when left out",
+    reading = checking.add_mutually_exclusive_group(required=True)
+    reading.add_argument(
+        "--base",
+        metavar="COMMIT",
+        help="read the change from where this folder's commit left COMMIT",
+    )
+    reading.add_argument(
+        "--whole",
+        action="store_true",
+        help="read every tracked line and every commit as the change",
     )
     checking.add_argument(
         "--pr-text",
         type=Path,
         metavar="FILE",
         help="a file holding the pull request's text, which a rule reads",
+    )
+    checking.add_argument(
+        "--install-r",
+        action="store_true",
+        help="let rig install the R the repository needs on this computer",
     )
     commands.add_parser(
         "fix", help="format the files", description=FIX, **layout
@@ -94,9 +103,7 @@ def main(argv=None):
         if args.command == "fix":
             return fix.fix(Path.cwd())
         text = read_text(args.pr_text) if args.pr_text else ""
-        outcome = check.checked(
-            Path.cwd(), args.commit, text, check.version()
-        )[1]
+        outcome = check.checked(Path.cwd(), args.base, text, args.install_r)
         return check.EXIT[outcome]
     except (CannotRunError, OSError) as error:
         print(f"The check could not finish: {error}", file=sys.stderr)

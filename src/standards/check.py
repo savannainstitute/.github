@@ -1,15 +1,11 @@
-"""Run every step of the check on one commit and keep the result.
+"""Run every step of the check on the commit checked out in a folder.
 
 Every step runs after another fails, but for one that reads what the failed
-step should have made. A finished run writes repos/<repository>/results/
-<commit>.json under the check's data folder: the repository, the commit, the
-base, the version of the check, a hash of the pull request's text it read and
-the outcome. A run in which a step could not start, and none failed, is not
-finished and writes nothing, and neither does a run that left the tests out.
-
-A run that could not read the remote writes nothing either. It puts uv in its
-offline mode, and a step that only fetches or installs and does not succeed
-in it could not run.
+step should have made. A step that reads files reads the ones git tracks. The
+project's own tools run in the folder and leave there what they make; all
+else a run installs or downloads goes in a temporary folder, removed at the
+run's end. A run in which a step could not start, and none failed, is not
+finished.
 """
 
 import json
@@ -60,13 +56,6 @@ def coverage(run):
 NODE = "Node packages"
 JS = "JavaScript and TypeScript"
 R = "R and its packages"
-# These only fetch or install.
-FETCHES = ("Large files", NODE, "Python environment", R)
-# Of those, the ones that read no file, so each of their failures is a fetch's.
-ONLY_FETCH = ("Large files", NODE)
-# Said of such a step that could not run in a run with the remote unread.
-UNREAD = "git could not read the remote, so the network may be down."
-# The linters that walk the folder come before anything installs into it.
 STEPS = (
     ("Large files", lint_steps.large_files, ()),
     ("Secrets", lint_steps.secrets, ()),
@@ -98,15 +87,6 @@ STEPS = (
         coverage,
         (f"{JS} tests", "Python tests", "R tests", "R coverage"),
     ),
-)
-# The steps that run a repository's tests or read what they measured.
-TEST_STEPS = (
-    f"{JS} tests",
-    "Python environment",
-    "Python tests",
-    "R tests",
-    "R coverage",
-    "Coverage",
 )
 
 
@@ -146,33 +126,16 @@ def answer(run, function):
         return Outcome(COULD_NOT_RUN, str(error))
 
 
-def unfetched(name, outcome):
-    """Return the outcome of a step that fetches, with the remote unread."""
-    state = outcome.state
-    if state == FAILED and name in ONLY_FETCH:
-        state = COULD_NOT_RUN
-    if state != COULD_NOT_RUN:
-        return outcome
-    return Outcome(state, f"{UNREAD} {outcome.note}")
-
-
-def run_steps(run, steps=STEPS, left_out=()):
-    """Run each step in order, printing its name before what it prints.
-
-    A step named in left_out is not run.
-    """
-    for name, function, needs in steps:
+def run_steps(run):
+    """Run each step in order, printing its name before what it prints."""
+    for name, function, needs in STEPS:
         print(f"\n== {name}", flush=True)
         blocker = blocked_by(run, needs)
-        if name in left_out:
-            outcome = not_needed("tests are left out")
-        elif blocker:
+        if blocker:
             reason = f"it needs {blocker}, which did not pass"
             outcome = Outcome(COULD_NOT_RUN, reason)
         else:
             outcome = answer(run, function)
-        if run.checkout.unreached and name in FETCHES:
-            outcome = unfetched(name, outcome)
         run.outcomes[name] = outcome
         print(": ".join(filter(None, (outcome.state, outcome.note))))
 
@@ -203,91 +166,23 @@ def print_summary(run):
         print(f"The check could not finish on commit {commit}.")
 
 
-def subject(source, pr_text, installed):
-    """Return what a result is about: all that a run's outcome rests on."""
-    return {
-        "repository": source.repository,
-        "commit": source.commit,
-        "base": source.base,
-        "version": installed,
-        # Lines alone, since GitHub may keep other line endings than a file.
-        "pr_text": machine.digest("\n".join(pr_text.rstrip().splitlines())),
-    }
+def checked(folder, base, pr_text="", install_r=False):
+    """Check the commit checked out; return passed, failed or None.
 
-
-def result_path(source):
-    """Return the file that holds the result of a commit."""
-    return source.home / "results" / f"{source.commit}.json"
-
-
-def record(source, about, outcome):
-    """Write the result of a finished run over any earlier one."""
-    path = result_path(source)
-    path.parent.mkdir(exist_ok=True)
-    result = json.dumps(about | {"outcome": outcome}, indent=2)
-    path.write_text(result + "\n", encoding="utf-8")
-
-
-def earlier(source, about):
-    """Return the outcome kept for exactly this subject, or None."""
-    path = result_path(source)
-    if not path.is_file():
-        return None
-    result = json.loads(path.read_text("utf-8"))
-    outcome = result.pop("outcome")
-    return outcome if result == about else None
-
-
-def checked(
-    folder,
-    revision,
-    pr_text,
-    installed,
-    reuse=False,
-    refuse=None,
-    tests=True,
-    keep=True,
-):
-    """Check one commit; return its Checkout and passed, failed or None.
-
-    None is a run that did not finish. installed is the version of the
-    check. With reuse, the result of an earlier run on the same repository,
-    commit, base, version and text stands in for a run. refuse is given the
-    Checkout before any step, and raises to stop the run. Without tests, the
-    test steps are left out and no result is kept, and without keep none is.
+    None is a run that did not finish. base is the commit the change is read
+    against, or None to read every tracked line. install_r has rig install
+    the R the repository needs where this computer lacks it.
     """
-    data = machine.data_folder()
-    source = checkout.top(folder)
-    home = checkout.home_of(data, source, checkout.remote(source)[0])
-    with machine.locked(home / "run.lock"):
-        made = checkout.prepare(source, revision, data)
-        if made.unreached:
-            print(
-                "git could not read the remote, so the change is read "
-                "against the base last fetched from it:\n"
-                f"{made.unreached}",
-                flush=True,
-            )
-        if refuse:
-            refuse(made)
-        about = subject(made, pr_text, installed)
-        outcome = earlier(made, about) if reuse else None
-        if outcome:
-            print(f"An earlier run on commit {made.commit} {outcome}.")
-            return made, outcome
-        run = Run(made, data, pr_text)
-        if made.unreached:
-            # uv's own variable for its --offline: what it kept, no network.
-            run.env["UV_OFFLINE"] = "1"
-        machine.remove(home / "coverage")
-        (home / "coverage").mkdir()
-        print(f"Checking commit {made.commit}", flush=True)
-        if made.repository is None:
-            print("No remote is named origin, so every file is read as new.")
-        run_steps(run, left_out=() if tests else TEST_STEPS)
+    source = checkout.at(folder, base)
+    print(f"Checking commit {source.commit}", flush=True)
+    differing = source.differing()
+    if differing:
+        print(
+            "These files differ from the commit, and the check reads them as "
+            f"they are in the folder: {', '.join(differing)}"
+        )
+    with machine.run_folder() as own:
+        run = Run(source, own, pr_text, install_r)
+        run_steps(run)
         print_summary(run)
-        outcome = result_of(run.outcomes)
-        # A kept result would let mark post what this run could not show.
-        if outcome and tests and keep and not made.unreached:
-            record(made, about, outcome)
-    return made, outcome
+    return result_of(run.outcomes)

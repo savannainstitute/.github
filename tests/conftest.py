@@ -96,21 +96,25 @@ def repository(tmp_path):
     return Repository(tmp_path)
 
 
-@pytest.fixture(scope="session")
-def data(tmp_path_factory):
-    """Return the folder the command keeps its files in for these tests."""
-    return tmp_path_factory.mktemp("data")
+@pytest.fixture(scope="session", autouse=True)
+def _around_every_run(tmp_path_factory):
+    """Have uv download its Python once, and write to no page of GitHub's."""
+    downloads = tmp_path_factory.mktemp("downloads")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("UV_PYTHON_CACHE_DIR", str(downloads))
+        patch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+        yield
 
 
 @pytest.fixture
-def standards(data):
+def standards():
     """Return a function that runs the command in a repository's folder."""
 
     def run(repository, *args, **variables):
         return subprocess.run(
             [sys.executable, "-m", "standards", *args],
             cwd=repository.folder,
-            env={**os.environ, "STANDARDS_DATA": str(data), **variables},
+            env={**os.environ, **variables},
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,

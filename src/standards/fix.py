@@ -29,10 +29,12 @@ def contents(folder, paths):
     }
 
 
-def formatters(folder, data, env):
-    """Yield (name, function) for each language the folder holds."""
-    # The Python files ruff 0.17.0 finds with the shipped settings (ruff check --show-files).
-    python = files(folder, "*.py", "*.pyi", "*.pyw", "*.ipynb")
+def formatters(folder, own, env):
+    """Yield (name, function) for each language the folder holds.
+
+    The check's Node tools install under own, the run's temporary folder.
+    """
+    python = files(folder, *tools.PYTHON)
     markdown = files(folder, "*.md")
     if python:
         lint = tools.ruff("check", "--fix-only")
@@ -50,7 +52,7 @@ def formatters(folder, data, env):
         yield "R", lambda: tools.air(folder, r, env, write=True)[0]
     code = files(folder, *tools.PRETTIER)
     if code and node_steps.has_package(folder):
-        node = node_steps.installed(data, env)
+        node = node_steps.installed(own, env)
         prettier = tools.prettier(node, "--write", "--log-level", "warn")
         yield (
             "JavaScript, TypeScript, CSS and HTML",
@@ -58,18 +60,17 @@ def formatters(folder, data, env):
         )
 
 
-def fix(folder, data=None):
+def fix(folder):
     """Format the repository's files; return 1 when a formatter failed."""
     folder = checkout.top(folder)
-    env = machine.environment()
     before = contents(folder, files(folder))
     failed = []
-    for name, function in formatters(
-        folder, data or machine.data_folder(), env
-    ):
-        print(f"== {name}", flush=True)
-        if function():
-            failed.append(name)
+    with machine.run_folder() as own:
+        env = machine.environment(**machine.contained(own))
+        for name, function in formatters(folder, own, env):
+            print(f"== {name}", flush=True)
+            if function():
+                failed.append(name)
     after = contents(folder, files(folder))
     changed = sorted(p for p in after if after[p] != before.get(p))
     for path in changed:

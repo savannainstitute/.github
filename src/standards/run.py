@@ -69,19 +69,28 @@ def call(command, folder, env):
 
 @dataclass
 class Run:
-    """The checkout under check, and what earlier steps left for later ones."""
+    """The checkout under check, and what earlier steps left for later ones.
+
+    folder is the run's own temporary folder, which takes all it installs or
+    downloads. install_r lets the R step install the R it needs.
+    """
 
     checkout: Checkout
-    data: Path
+    folder: Path
     pr_text: str = ""
+    install_r: bool = False
     outcomes: dict = field(default_factory=dict)
     left_out: list = field(default_factory=list)
     reports: list = field(default_factory=list)
-    env: dict = field(default_factory=machine.environment)
+    env: dict = field(init=False)
     # What the installs found, read by the steps that use it.
     node: object = None
     python: object = None
     r: object = None
+
+    def __post_init__(self):
+        """Set the variables the steps' programs run with."""
+        self.env = machine.environment(**machine.contained(self.folder))
 
     def call(self, *command, env=None):
         """Run a program in the checkout and return (exit code, output)."""
@@ -97,4 +106,6 @@ class Run:
 
     def report(self, name):
         """Return where a test step writes its coverage report."""
-        return self.checkout.home / "coverage" / name
+        folder = self.folder / "coverage"
+        folder.mkdir(exist_ok=True)
+        return folder / name

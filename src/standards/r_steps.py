@@ -1,10 +1,10 @@
-"""The R steps, on the R that rig installed and libraries of the check's own.
+"""The R steps, on the R that rig installed and libraries of the run's own.
 
 A repository with a DESCRIPTION is a package, one with a renv.lock restores
-that lock in the check's checkout, and any other has no packages of its own.
-The person's R library and R profile are never read. The check's own R tools
-come from one day's snapshot of the package server, so that every computer
-lints and measures with the same versions.
+that lock, and any other has no packages of its own. The person's R library
+and R profile are never read. The check's own R tools come from one day's
+snapshot of the package server, so that every computer lints and measures
+with the same versions.
 """
 
 import json
@@ -71,11 +71,11 @@ def release(rig):
         ) from error
 
 
-def kind_of(folder):
+def kind_of(checkout):
     """Return package, renv or plain."""
-    if (folder / "DESCRIPTION").is_file():
+    if checkout.tracked("DESCRIPTION"):
         return "package"
-    return "renv" if (folder / "renv.lock").is_file() else "plain"
+    return "renv" if checkout.tracked("renv.lock") else "plain"
 
 
 def locked_version(folder):
@@ -104,6 +104,18 @@ def rscript(version, listed):
     )
 
 
+def installed_versions(rig, version, install):
+    """Return the R rig lists; with install, this version is added first."""
+    listed = rig_answer(rig, "list")
+    if not install or version in [entry["version"] for entry in listed]:
+        return listed
+    # rig puts R where this computer keeps it, not in the run's folder.
+    code, _ = call([rig, "add", version], Path.cwd(), machine.environment())
+    if code:
+        raise CannotRunError(f"rig could not install R {version}; see above.")
+    return rig_answer(rig, "list")
+
+
 def server(day):
     """Return the address packages come from, with binaries on Linux."""
     if platform.system() == "Linux":
@@ -120,22 +132,25 @@ def script(name):
 
 def variables(run, *libraries):
     """Return the environment R runs in, less the person's own files."""
-    nobody = run.data / "r" / "home"
+    own = run.folder / "r"
+    nobody = own / "home"
     nobody.mkdir(parents=True, exist_ok=True)
-    kept = run.env | {
+    given = run.env | {
         # R reads ~/.Rprofile and ~/.Renviron from R_USER on Windows.
         "HOME": str(nobody),
         "R_USER": str(nobody),
         "R_LIBS_USER": str(nobody / "no-library"),
         "R_LIBS_SITE": str(nobody / "no-library"),
-        "R_USER_CACHE_DIR": str(run.data / "r" / "cache"),
-        "RENV_PATHS_ROOT": str(run.data / "r" / "renv"),
+        "R_USER_CACHE_DIR": str(own / "cache"),
+        "RENV_PATHS_ROOT": str(own / "renv"),
+        # A project library in the folder would link to the root above.
+        "RENV_PATHS_LIBRARY": str(own / "project"),
         "STANDARDS_NO_NEEDS": "true",
     }
     if libraries:
         separator = ";" if machine.WINDOWS else ":"
-        kept["R_LIBS"] = separator.join(str(path) for path in libraries)
-    return kept
+        given["R_LIBS"] = separator.join(str(path) for path in libraries)
+    return given
 
 
 def why_not(output, windows):
@@ -148,32 +163,26 @@ def why_not(output, windows):
     return "The R packages did not install; see above."
 
 
-def install(checkout, folder, path, env, name, *arguments):
-    """Run one install script in the folder, or raise what failing there is."""
+def install(folder, path, env, name, *arguments):
+    """Run one install script in the folder, or raise StepFailedError."""
     code, output = call([path, script(name), *arguments], folder, env)
     if code:
-        raise checkout.not_installed(why_not(output, machine.WINDOWS))
+        raise StepFailedError(why_not(output, machine.WINDOWS))
 
 
-def tools_library(run, path, version):
-    """Return the library of lintr, testthat and covr, made on first need."""
-    key = machine.digest(version, SNAPSHOT, *TOOLS)
-
-    def make(folder):
-        folder.mkdir(parents=True)
-        address = server(SNAPSHOT)
-        env = variables(run, folder)
-        # In the checkout a .Rprofile that starts renv would install into it.
-        install(
-            *(run.checkout, folder, path, env),
-            *("install_tools.R", ".", address, *TOOLS),
-        )
-
-    folder = run.data / "r" / f"{version}-{SNAPSHOT}"
-    return machine.kept(folder, key, make)
+def tools_library(run, path):
+    """Make and return the library of lintr, testthat and covr."""
+    library = run.folder / "r" / "tools"
+    library.mkdir(parents=True)
+    # In the checkout a .Rprofile that starts renv would install into it.
+    install(
+        *(library, path, variables(run, library), "install_tools.R"),
+        *(".", server(SNAPSHOT), *TOOLS),
+    )
+    return library
 
 
-def package_library(run, path, version, shared):
+def package_library(run, path, shared):
     """Return the library of what DESCRIPTION declares, and the package."""
     folder = run.checkout.folder
     # A package may declare another encoding; the two fields read are ASCII.
@@ -184,21 +193,17 @@ def package_library(run, path, version, shared):
             "DESCRIPTION records no roxygen2 version. Run "
             "roxygen2::roxygenise() and commit what it writes."
         )
-
-    def make(library):
-        library.mkdir(parents=True)
-        install(
-            *(run.checkout, library, path, variables(run, library, shared)),
-            *("install_package.R", folder, library, server("latest")),
-            roxygen[1],
-        )
-
-    key = machine.digest(version, description)
-    library = machine.kept(run.checkout.home / "r-library", key, make)
+    library = run.folder / "r" / "package"
+    library.mkdir(parents=True)
+    env = variables(run, library, shared)
+    install(
+        *(library, path, env, "install_package.R"),
+        *(folder, library, server("latest"), roxygen[1]),
+    )
     code, _ = run.call(
         *(path, "-e", "tools::Rcmd(commandArgs(TRUE))", "INSTALL"),
         *("--no-test-load", f"--library={library}", "."),
-        env=variables(run, library, shared),
+        env=env,
     )
     if code:
         raise StepFailedError("The package itself did not install; see above.")
@@ -210,21 +215,22 @@ def packages(run):
     if not run.has(*SOURCES):
         return NONE
     folder = run.checkout.folder
-    kind = kind_of(folder)
+    kind = kind_of(run.checkout)
     version = locked_version(folder) if kind == "renv" else None
     rig = machine.find("rig")
     if version is None:
         version = release(rig)
-    path = rscript(version, rig_answer(rig, "list"))
+    listed = installed_versions(rig, version, run.install_r)
+    path = rscript(version, listed)
     print(f"R {version}, for a repository of the kind {kind}")
-    shared = tools_library(run, path, version)
+    shared = tools_library(run, path)
     own = {"STANDARDS_R_LIB": str(shared)}
     if kind == "package":
-        library = package_library(run, path, version, shared)
+        library = package_library(run, path, shared)
         env = variables(run, library, shared)
     elif kind == "renv":
         env = variables(run) | own
-        install(run.checkout, folder, path, env, "restore_lock.R", shared)
+        install(folder, path, env, "restore_lock.R", shared)
     else:
         env = variables(run, shared)
     run.r = R(path, kind, env | own)
@@ -246,7 +252,7 @@ def lint(run):
 
 def has_tests(run):
     """Whether the repository has a testthat folder."""
-    return (run.checkout.folder / "tests" / "testthat").is_dir()
+    return run.has("tests/testthat")
 
 
 def tests(run):
@@ -264,8 +270,7 @@ def coverage(run):
         return NONE
     if not has_tests(run):
         return not_needed("there is no tests/testthat folder")
-    code_folder = run.checkout.folder / "R"
-    if run.r.kind != "package" and not any(code_folder.glob("*.[Rr]")):
+    if run.r.kind != "package" and not run.has(":(glob)R/*.[Rr]"):
         return not_needed("no R file is under R/")
     report = run.report("r.xml")
     run.reports.append(report)

@@ -1,7 +1,8 @@
 """The JavaScript and TypeScript steps, for a package.json at the top.
 
-The tools install from the package's lock file into the check's data folder
-and run by full path, never through a script of the repository.
+The tools install from this package's lock file into the run's own folder and
+run by full path, never through a script of the repository. The project's own
+packages install beside its package.json, where Node looks for them.
 """
 
 import re
@@ -53,14 +54,14 @@ def major_of(node, printed):
 
 
 def find_node():
-    """Return Node's path and major version, or raise CannotRunError."""
+    """Return the path of a Node the check can use, or raise CannotRunError."""
     node = machine.find("node")
     printed = subprocess.run(
         [node, "--version"], capture_output=True, text=True, check=False
     ).stdout
-    major = major_of(node, printed)
+    major_of(node, printed)
     print(f"Node {printed.strip()}; the check asks for {NODE} or newer.")
-    return node, major
+    return node
 
 
 def npm(node):
@@ -71,25 +72,18 @@ def npm(node):
     return found
 
 
-def installed(data, env):
-    """Return Node with the pinned tools, installed on first need."""
-    node, major = find_node()
+def installed(folder, env):
+    """Install the pinned tools under the folder and return them with Node."""
+    node = find_node()
     env = machine.with_program(node, env)
-    texts = {
-        name: Path(tools.config_path(name)).read_bytes() for name in FILES
-    }
-    key = machine.digest(major, *texts.values())
-
-    def make(folder):
-        folder.mkdir(parents=True)
-        for name, text in texts.items():
-            (folder / name).write_bytes(text)
-        code, _ = call([npm(node), "ci", "--no-audit"], folder, env)
-        if code:
-            raise CannotRunError("The check's Node tools did not install.")
-
-    folder = data / "node" / key[:12]
-    return Node(node, machine.kept(folder, key, make), env)
+    home = folder / "node"
+    home.mkdir(exist_ok=True)
+    for name in FILES:
+        shutil.copyfile(tools.config_path(name), home / name)
+    code, _ = call([npm(node), "ci", "--no-audit"], home, env)
+    if code:
+        raise CannotRunError("The check's Node tools did not install.")
+    return Node(node, home, env)
 
 
 def has_package(folder):
@@ -99,9 +93,9 @@ def has_package(folder):
 
 def packages(run):
     """Install the check's Node tools and the project's own packages."""
-    if not has_package(run.checkout.folder):
+    if not run.has("package.json"):
         return NONE
-    run.node = installed(run.data, run.env)
+    run.node = installed(run.folder, run.env)
     code, _ = run.call(npm(run.node.path), "ci", env=run.node.env)
     if code:
         raise StepFailedError("npm ci failed; see its message above.")
@@ -112,9 +106,17 @@ def lint(run):
     """Lint with ESLint."""
     if run.node is None:
         return NONE
+    paths = run.checkout.tracked(*tools.JAVASCRIPT)
+    if not paths:
+        return not_needed("no JavaScript or TypeScript file is tracked")
     config = str(run.node.folder / "eslint.config.mjs")
-    command = [*run.node.script("eslint/bin/eslint.js"), "--config", config]
-    return ended(run.call(*command, ".", env=run.node.env)[0])
+    # ESLint warns of a named file its settings leave out, unless told not to.
+    command = [
+        *run.node.script("eslint/bin/eslint.js"),
+        *("--config", config, "--no-warn-ignored"),
+    ]
+    folder = run.checkout.folder
+    return ended(tools.each(command, paths, folder, run.node.env))
 
 
 def formatting(run):

@@ -26,7 +26,7 @@ def test_a_text_file_in_another_encoding_ends_as_not_finished(
     commit = repository.commit({"README.md": "# A\n"})
     text = repository.folder.parent / "text.txt"
     text.write_text("Why.\n", encoding="utf-16")
-    result = standards(repository, "check", "--pr-text", str(text))
+    result = standards(repository, "check", "--whole", "--pr-text", str(text))
     assert result.returncode == 2
     assert f"{text} is not UTF-8 text" in result.stdout
     assert "Traceback" not in result.stdout
@@ -62,28 +62,37 @@ def test_a_stale_rule_list_of_the_plugin_is_named(repository, standards):
     assert f"{path} is stale" in stale.stdout
 
 
-def test_a_commit_that_does_not_exist_ends_as_not_finished(
-    repository, standards
+def test_a_base_the_folder_lacks_ends_as_not_finished(repository, standards):
+    repository.commit({"README.md": "# A\n"})
+    absent = "a" * 40
+    result = standards(repository, "check", "--base", absent)
+    assert result.returncode == 2
+    assert "The check could not finish: " in result.stdout
+    assert f"holds no commit {absent}." in result.stdout
+
+
+@pytest.mark.parametrize(
+    "reading", [[], ["--base", "HEAD", "--whole"]], ids=["neither", "both"]
+)
+def test_neither_or_both_readings_is_a_usage_error_that_names_both(
+    repository, standards, reading
 ):
     repository.commit({"README.md": "# A\n"})
-    result = standards(repository, "check", "no-such-branch")
+    result = standards(repository, "check", *reading)
     assert result.returncode == 2
-    assert "The check could not finish: git rev-parse" in result.stdout
-
-
-def test_an_earlier_commit_is_checked_by_name(repository, standards):
-    first = repository.commit({"README.md": "# A\n"})
-    repository.commit({"README.md": "#A\n"})
-    result = standards(repository, "check", "HEAD~1")
-    assert result.returncode == 0, result.stdout
-    assert f"passed on commit {first}" in result.stdout
+    assert "standards check: error: " in result.stdout
+    error = result.stdout.split("error: ")[1]
+    assert "--base" in error
+    assert "--whole" in error
 
 
 def test_a_text_file_that_is_absent_ends_as_not_finished(
     repository, standards
 ):
     repository.commit({"README.md": "# A\n"})
-    result = standards(repository, "check", "--pr-text", "absent.txt")
+    result = standards(
+        repository, "check", "--whole", "--pr-text", "absent.txt"
+    )
     assert result.returncode == 2
     assert "absent.txt" in result.stdout
     assert "Traceback" not in result.stdout

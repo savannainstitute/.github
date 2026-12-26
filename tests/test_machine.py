@@ -1,10 +1,11 @@
-"""Programs are found, downloaded and kept, and a missing one is named."""
+"""Programs are found and downloaded, and a missing one is named."""
 
 import io
 import socket
 import tarfile
 import threading
 import zipfile
+from pathlib import Path
 
 import pytest
 
@@ -72,56 +73,42 @@ def test_a_program_is_read_out_of_each_kind_of_archive():
         assert machine.member(content, address, "gitleaks") == b"program"
 
 
-@pytest.mark.parametrize("name", sorted(machine.PLACES))
+@pytest.mark.parametrize("name", sorted(machine.INSTALL))
 def test_a_missing_program_is_named_with_its_install_line(name):
     with pytest.raises(CannotRunError) as error:
-        machine.find(name, places=[], search="")
-    assert name in str(error.value)
+        machine.find(name, search="")
+    assert f"{name} is not on the PATH" in str(error.value)
     assert machine.INSTALL[name] in str(error.value)
 
 
-def test_a_missing_gh_is_named_with_its_install_and_its_sign_in():
-    told = "gh is not installed. Run: .*cli.*, then: gh auth login"
-    with pytest.raises(CannotRunError, match=told):
-        machine.find("gh", places=[], search="")
-
-
-def test_a_program_is_found_where_its_installer_puts_it(tmp_path):
-    """The shell's PATH is empty, as one opened before the install lacks it."""
+def test_a_program_is_found_on_the_path(tmp_path):
     program = tmp_path / ("node.exe" if machine.WINDOWS else "node")
     program.write_bytes(b"")
     program.chmod(0o755)
-    found = machine.find("node", places=[tmp_path], search="")
+    found = machine.find("node", search=str(tmp_path))
     assert found.lower() == str(program).lower()
 
 
-def test_a_folder_is_made_again_when_its_key_changes(tmp_path):
-    made = []
+def test_a_runs_folder_is_gone_when_the_run_stops():
+    def stop():
+        with machine.run_folder() as folder:
+            (folder / "half").write_text("")
+            raise CannotRunError(str(folder))
 
-    def make(folder):
-        made.append(folder)
-        folder.mkdir()
-        (folder / str(len(made))).write_text("")
-
-    for key in ("one", "one", "two"):
-        machine.kept(tmp_path / "kept", key, make)
-    assert len(made) == 2
-    names = {path.name for path in (tmp_path / "kept").iterdir()}
-    assert names == {"2", machine.KEY}
+    with pytest.raises(CannotRunError) as error:
+        stop()
+    folder = Path(str(error.value))
+    assert folder.name.startswith("standards-")
+    assert not folder.exists()
 
 
-def test_a_folder_whose_making_stopped_is_made_again(tmp_path):
-    folder = tmp_path / "kept"
-
-    def stop(path):
-        path.mkdir()
-        (path / "half").write_text("")
-        raise CannotRunError("stopped")
-
-    with pytest.raises(CannotRunError):
-        machine.kept(folder, "key", stop)
-    machine.kept(folder, "key", lambda path: path.mkdir())
-    assert not (folder / "half").exists()
+def test_what_programs_download_goes_in_the_folder(tmp_path):
+    """CONDA_REGISTER_ENVS holds no path; it stops a list in the home."""
+    named = machine.contained(tmp_path / "run")
+    assert named.pop("CONDA_REGISTER_ENVS") == "false"
+    assert {"TEMP", "TMPDIR", "UV_CACHE_DIR", "PIP_CACHE_DIR"} <= set(named)
+    for place in named.values():
+        assert Path(place).is_relative_to(tmp_path / "run")
 
 
 def test_a_persons_settings_do_not_reach_a_tool(monkeypatch):

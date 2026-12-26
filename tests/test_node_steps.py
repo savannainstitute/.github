@@ -58,12 +58,12 @@ def test_a_web_project_is_linted_typed_and_tested(repository, standards):
             'it("adds", () => {\n  expect(add(1, 2)).toBe(3);\n});\n',
         }
     )
-    node = node_steps.find_node()[0]
+    node = node_steps.find_node()
     lock = [node_steps.npm(node), "install", "--package-lock-only"]
     env = machine.with_program(node, machine.environment())
     assert node_steps.call(lock, repository.folder, env)[0] == 0
     repository.commit({})
-    result = standards(repository, "check")
+    result = standards(repository, "check", "--whole")
     rows = {
         line[17:].split(":")[0]: line[2:16].strip()
         for line in result.stdout.splitlines()

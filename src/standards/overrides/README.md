@@ -60,7 +60,7 @@ configured. Malformed policies fail validation.
 
 Review the policy, test cases, measurement scope, and expected pass/fail results together before
 merging it here. Targets are read from the version of the check that runs, never from the project
-being checked, so a changed target holds on a computer once its `standards` command has the change.
+being checked, so a changed target holds from the next run after it is merged.
 
 Existing `start_percent` records with `measured_at_commit` remain enforceable as an overall minimum.
 They do not imply a changed-line target. Use either `start_percent` or `floor_percent`, not both.

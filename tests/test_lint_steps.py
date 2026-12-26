@@ -9,33 +9,26 @@ LFS = "*.png filter=lfs diff=lfs merge=lfs -text\n"
 
 
 @pytest.fixture
-def start(repository, data, tmp_path):
+def start(repository, tmp_path):
     """Return a function that commits files and gives a run on them."""
 
     def make(files):
         repository.commit(files)
-        home = tmp_path / "data"
-        return Run(checkout.prepare(repository.folder, "HEAD", home), data)
+        made = checkout.at(repository.folder, None)
+        return Run(made, tmp_path / "run")
 
     return make
 
 
-@pytest.fixture
-def lfs(repository):
-    """Turn Git LFS on in the person's repository."""
+def test_a_large_file_whose_content_is_in_the_folder_passes(repository, start):
     repository.git("lfs", "install", "--local", "--skip-repo")
-
-
-@pytest.mark.usefixtures("lfs")
-def test_a_large_file_not_pushed_yet_comes_from_the_persons_clone(start):
     run = start({".gitattributes": LFS, "a.png": "the image"})
-    path = run.checkout.folder / "a.png"
-    assert path.read_text().startswith("version https://git-lfs")
     assert lint_steps.large_files(run).state == "passed"
+    path = run.checkout.folder / "a.png"
     assert path.read_text() == "the image"
 
 
-def test_a_large_file_with_no_content_anywhere_fails(start):
+def test_a_large_file_with_no_content_in_the_folder_fails(start):
     """The pointer is committed by hand, so no clone holds its content."""
     pointer = (
         "version https://git-lfs.github.com/spec/v1\n"

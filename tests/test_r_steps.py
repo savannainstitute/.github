@@ -19,10 +19,13 @@ from standards.machine import CannotRunError, StepFailedError
         ([], "plain"),
     ],
 )
-def test_the_kind_is_read_from_the_file_at_the_top(tmp_path, names, kind):
-    for name in names:
-        (tmp_path / name).write_text("")
-    assert r_steps.kind_of(tmp_path) == kind
+def test_the_kind_is_read_from_the_tracked_file_at_the_top(
+    repository, names, kind
+):
+    repository.commit({"sub/DESCRIPTION": "", **dict.fromkeys(names, "")})
+    repository.write({"DESCRIPTION": "", "renv.lock": ""})
+    made = checkout.at(repository.folder, None)
+    assert r_steps.kind_of(made) == kind
 
 
 def test_a_lock_file_names_the_version_of_r(tmp_path):
@@ -73,7 +76,7 @@ def test_a_release_rig_cannot_ask_for_is_named_and_none_is_guessed(
         }
     )
     path = stand_in(tmp_path / "programs", "rig", code)
-    result = standards(repository, "check", PATH=path)
+    result = standards(repository, "check", "--whole", PATH=path)
     named = "could not run: rig could not ask which R is the release."
     assert named in result.stdout, result.stdout
     assert "Cannot download JSON" in result.stdout
@@ -81,24 +84,88 @@ def test_a_release_rig_cannot_ask_for_is_named_and_none_is_guessed(
     assert result.returncode == 2
 
 
+# It holds R 4.6.1 and each version it adds, and it cannot add 9.9.9.
+RIG = """
+import json, sys
+from pathlib import Path
+
+here = Path(__file__).parent
+asked = sys.argv[1:]
+with open(here / "asked.txt", "a") as log:
+    print(*asked, file=log)
+if asked[0] == "add":
+    print("adding", asked[1])
+    if asked[1] == "9.9.9":
+        raise SystemExit(1)
+    folder = here / "R" / asked[1] / "bin"
+    folder.mkdir(parents=True)
+    (folder / "Rscript").write_text("")
+if asked[0] == "resolve":
+    print(json.dumps([{"version": "4.6.2"}]))
+if asked[0] == "list":
+    held = ["4.6.1", *(path.name for path in here.glob("R/*"))]
+    print(json.dumps([
+        {"version": name, "binary": str(here / "R" / name / "bin" / "R")}
+        for name in held
+    ]))
+"""
+
+
+@pytest.fixture
+def check_with_rig(repository, standards, tmp_path):
+    """Return a function that checks an R repository with the stand-in rig.
+
+    It returns what the run printed and what rig was asked to add.
+    """
+    folder = tmp_path / "programs"
+    path = stand_in(folder, "rig", RIG)
+
+    def check(version, *flags):
+        lock = json.dumps({"R": {"Version": version}, "Packages": {}})
+        files = {"README.md": "# Planted\n\nPlanted.\n", "a.R": "x <- 1\n"}
+        if version != "4.6.2":
+            files["renv.lock"] = f"{lock}\n"
+        repository.commit(files)
+        result = standards(repository, "check", "--whole", *flags, PATH=path)
+        asked = (folder / "asked.txt").read_text().splitlines()
+        return result.stdout, [line for line in asked if "add" in line]
+
+    return check
+
+
 @pytest.mark.parametrize(
-    ("unreached", "raised"),
-    [("git failed", CannotRunError), (None, StepFailedError)],
-    ids=["remote unread", "remote read"],
+    "version", ["4.6.2", "4.5.3"], ids=["release", "lock"]
 )
-def test_packages_that_do_not_install_are_a_finding_only_with_the_remote_read(
-    tmp_path, unreached, raised
-):
-    made = checkout.Checkout(
-        *(tmp_path, tmp_path, "0" * 40, "0" * 40, tmp_path, None, None),
-        unreached,
-    )
+def test_the_r_picked_is_installed_where_rig_lacks_it(check_with_rig, version):
+    """The stand-in's Rscript is empty, so the step stops after it is found."""
+    printed, added = check_with_rig(version, "--install-r")
+    assert added == [f"add {version}"], printed
+    assert f"adding {version}" in printed
+    assert f"R {version}, for a repository of the kind" in printed
+
+
+def test_no_r_is_installed_without_the_flag(check_with_rig):
+    printed, added = check_with_rig("4.5.3")
+    assert added == []
+    assert "Run: rig add 4.5.3" in printed
+
+
+def test_an_r_rig_holds_is_not_installed_again(check_with_rig):
+    printed, added = check_with_rig("4.6.1", "--install-r")
+    assert added == [], printed
+
+
+def test_an_r_rig_cannot_install_leaves_the_step_not_run(check_with_rig):
+    printed, added = check_with_rig("9.9.9", "--install-r")
+    assert added == ["add 9.9.9"]
+    assert "could not run: rig could not install R 9.9.9" in printed
+
+
+def test_packages_that_do_not_install_fail_the_step(tmp_path):
     path = stand_in(tmp_path / "programs", "Rscript", "raise SystemExit(1)\n")
     program = shutil.which("Rscript", path=path)
-    with pytest.raises(raised, match="did not install"):
-        r_steps.install(
-            made, tmp_path, program, dict(os.environ), "restore_lock.R"
-        )
+    with pytest.raises(StepFailedError, match="did not install"):
+        r_steps.install(tmp_path, program, dict(os.environ), "restore_lock.R")
 
 
 @pytest.mark.parametrize(
@@ -157,7 +224,7 @@ def test_a_restore_that_fails_stops_the_r_steps_after_it(
             "analysis/a.R": "values <- c(1, 2)\n",
         }
     )
-    result = standards(repository, "check")
+    result = standards(repository, "check", "--whole")
     assert "failed         R and its packages: " in result.stdout
     assert "could not run  R lint: it needs R and its pack" in result.stdout
     assert result.returncode == 1
@@ -180,7 +247,7 @@ def test_an_analysis_with_a_lock_file_is_linted_tested_and_measured(
             "  expect_identical(add(1, 2), 3)\n})\n",
         }
     )
-    result = standards(repository, "check")
+    result = standards(repository, "check", "--whole")
     for step in ("R and its packages", "R format", "R lint", "R tests"):
         assert f"passed         {step}\n" in result.stdout, result.stdout
     assert "passed         R coverage\n" in result.stdout

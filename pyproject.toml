@@ -13,8 +13,6 @@ requires-python = ">=3.11"
 dependencies = [
     "air-formatter==0.12.0",
     "coverage==7.16.2",
-    "filelock==4.6.1",
-    "platformdirs==4.15.1",
     "pytest==9.1.1",
     "pyyaml==6.0.3",
     "ruff==0.17.0",

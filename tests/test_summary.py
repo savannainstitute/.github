@@ -180,7 +180,8 @@ def test_the_summary_holds_each_warning_of_the_rules_once(
     ran, without = parts()
     failed = ["Rules"] if blocks else []
     assert list(without) == failed, ran.stdout
-    values = '"""Values."""\n\nVALUES = {}\nVALUE = VALUES.get("a", "")\n'
+    given = '"a", ""'
+    values = f'"""Values."""\n\nVALUES = {{}}\nVALUE = VALUES.get({given})\n'
     repository.commit({"src/a.py": values})
     ran, held = parts()
     lines = ran.stdout.splitlines()
@@ -189,7 +190,7 @@ def test_the_summary_holds_each_warning_of_the_rules_once(
     heading = "Warnings of the rules, which do not block"
     assert list(held) == [*failed, heading], ran.stdout
     assert held[heading] == [warning]
-    assert warning not in held.get("Rules", [])
+    assert not any(warning in held[step] for step in failed)
     assert ran.returncode == int(blocks)
 
 

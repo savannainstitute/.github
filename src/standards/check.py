@@ -221,14 +221,11 @@ def checked(folder, base, **options):
         )
     with machine.run_folder() as own:
         run = Run(source, own, **options)
-        left, patch = run.result, None
-        if left is not None:
-            patch = fix.patch(run)
-            # A step's note reads here whether there is a patch.
-            run.result = own
+        if run.result is not None:
+            run.patch = fix.patch(run)
         run_steps(run)
     told = summary(run)
     print("\n".join(["", "== Summary", *told]))
     text = "\n".join([*told, *findings(run)])
-    result.leave(left, version(), text, patch)
+    result.leave(run.result, version(), text, run.patch)
     return result_of(run.outcomes)

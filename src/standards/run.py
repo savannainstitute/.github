@@ -76,7 +76,8 @@ class Run:
     downloads. install_r lets the R step install the R it needs. result is the
     folder that takes the summary and the patch, or None. files_only leaves
     out each step that is not in check.FILES_ONLY. printed holds what each
-    step printed. lacking says what the patch may lack, where one was made.
+    step printed. patch holds the patch's bytes, or None where none was made.
+    lacking says what the patch may lack, where one was made.
     """
 
     checkout: Checkout
@@ -88,6 +89,7 @@ class Run:
     outcomes: dict = field(default_factory=dict)
     printed: dict = field(default_factory=dict)
     left_out: list = field(default_factory=list)
+    patch: bytes | None = None
     lacking: list = field(default_factory=list)
     reports: list = field(default_factory=list)
     env: dict = field(init=False)
@@ -116,7 +118,7 @@ class Run:
         """Return the note of a format finding: where its correction is."""
         if self.result is None:
             return f"With --result FOLDER the correction is in {PATCH}"
-        if (self.result / PATCH).is_file():
+        if self.patch is not None:
             return f"{PATCH} in the result corrects the format"
         return "Correct the format of what is named above"
 

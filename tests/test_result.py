@@ -18,10 +18,12 @@ def patched(repository, tmp_path):
     def make(**options):
         own = next(places)
         source = checkout.at(repository.folder, None)
-        content = fix.patch(Run(source, own, **options))
+        content = fix.patch(Run(source, own / "folder", **options))
+        if content is None:
+            return None
         path = own / "fix.patch"
-        assert (path.read_bytes() if path.is_file() else None) == content
-        return path if content else None
+        path.write_bytes(content)
+        return path
 
     return make
 

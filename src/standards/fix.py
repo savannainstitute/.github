@@ -138,9 +138,8 @@ def patch(run):
     """Return the bytes of what the formatters change; put the files back.
 
     Only the tracked files are formatted, each by a formatter whose step runs.
-    With no change to one it returns None. Otherwise the run's folder holds
-    the patch too. A formatter that fails leaves its files out of the patch,
-    which the run's summary then says.
+    With no change to one it returns None. A formatter that fails leaves its
+    files out of the patch, which the run's summary then says.
     """
     folder = run.checkout.folder
     print(f"Making {result.PATCH}", flush=True)
@@ -193,7 +192,6 @@ def patch(run):
                 file.write_bytes(content)
     content = made.read_bytes()
     if not content:
-        made.unlink()
         return None
     run.lacking = lacking
     return content

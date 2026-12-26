@@ -365,24 +365,6 @@ def test_a_test_marked_with_a_need_is_counted_in_the_summary(
     assert "1 test(s) left out because they need: a GPU" in summary
 
 
-def test_a_run_that_leaves_the_tests_out_keeps_no_result(
-    repository, standards, data
-):
-    """A kept pass would let mark post one for tests that never ran."""
-    commit = repository.commit(
-        {
-            "README.md": README,
-            "tests/test_a.py": "def test_sum():\n    assert 1 + 1 == 3\n",
-        }
-    )
-    result = standards(repository, "check", "--no-tests")
-    assert result.returncode == 0, result.stdout
-    for step in ("Python environment", "Python tests", "Coverage"):
-        assert states(result.stdout)[step] == "not needed"
-    kept = data / "repos" / "savannainstitute--planted" / "results"
-    assert not (kept / f"{commit}.json").exists()
-
-
 def lose(repository):
     """Point origin where nothing is, as a remote git cannot read."""
     gone = repository.folder.parent / "gone" / "savannainstitute"

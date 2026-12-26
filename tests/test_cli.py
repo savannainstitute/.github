@@ -8,32 +8,25 @@ def test_help_says_what_each_subcommand_does(repository, standards):
     assert result.returncode == 0, result.stdout
     for line in (
         "run the whole check on a commit",
-        "check, push and mark a change",
-        "mark a commit GitHub already has",
         "format the files",
-        "try a change to the check",
     ):
         assert line in result.stdout
 
 
-def test_sends_help_shows_how_to_give_the_text(repository, standards):
-    text = " ".join(standards(repository, "send", "--help").stdout.split())
-    assert "standards send --pr-text FILE" in text
+@pytest.mark.parametrize("gone", ["send", "mark", "hook"])
+def test_a_subcommand_that_is_gone_is_refused(repository, standards, gone):
+    result = standards(repository, gone)
+    assert result.returncode == 2
+    assert f"invalid choice: '{gone}'" in result.stdout
 
 
-def test_marks_help_says_which_commits_it_marks(repository, standards):
-    text = " ".join(standards(repository, "mark", "--help").stdout.split())
-    assert "a commit of a pull request, or a new repository's single" in text
-
-
-@pytest.mark.parametrize("command", ["check", "send"])
 def test_a_text_file_in_another_encoding_ends_as_not_finished(
-    repository, standards, command
+    repository, standards
 ):
     commit = repository.commit({"README.md": "# A\n"})
     text = repository.folder.parent / "text.txt"
     text.write_text("Why.\n", encoding="utf-16")
-    result = standards(repository, command, "--pr-text", str(text))
+    result = standards(repository, "check", "--pr-text", str(text))
     assert result.returncode == 2
     assert f"{text} is not UTF-8 text" in result.stdout
     assert "Traceback" not in result.stdout

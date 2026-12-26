@@ -5,11 +5,11 @@ from pathlib import Path
 
 import yaml
 
-from standards import cli, r_steps
+from standards import cli, node_steps, r_steps
 
 WORKFLOWS = Path(__file__).parents[1] / ".github" / "workflows"
 BOTH = ("checks.yml", "try.yml")
-# Versions and rig's sum: the hosted trial's; Node's: the earlier checks.yml.
+# As the workflows pin them; rig's sum is the digest GitHub lists for its file.
 CHECKOUT = "actions/checkout@v7"
 UV = "astral-sh/setup-uv@v10.4.2"
 NODE = "actions/setup-node@v7"
@@ -78,13 +78,24 @@ def test_each_action_is_named_at_its_version():
 
 
 def test_the_check_reads_the_last_commit_with_its_history_and_lfs_files():
-    assert steps("checks.yml")[0] == using("checks.yml", CHECKOUT)
-    assert using("checks.yml", CHECKOUT)["with"] == {
-        "ref": "${{ github.event.pull_request.head.sha }}",
-        "fetch-depth": 0,
-        "lfs": True,
+    checkout = using("checks.yml", CHECKOUT)
+    assert steps("checks.yml")[0] == checkout
+    given = checkout["with"]
+    assert given["ref"] == "${{ github.event.pull_request.head.sha }}"
+    assert given["fetch-depth"] == 0
+    assert given["lfs"] is True
+
+
+def test_the_checkout_leaves_no_token_in_gits_settings():
+    given = using("checks.yml", CHECKOUT)["with"]
+    assert given["persist-credentials"] is False
+
+
+def test_node_is_the_commands_version_uncached_and_conda_is_miniforge():
+    assert using("checks.yml", NODE)["with"] == {
+        "node-version": str(node_steps.NODE),
+        "package-manager-cache": False,
     }
-    assert using("checks.yml", NODE)["with"]["node-version"] == "24"
     given = using("checks.yml", CONDA)["with"]
     assert given == {"miniforge-version": "latest"}
 
@@ -185,6 +196,16 @@ def test_no_cache_is_kept_between_runs():
     for name in BOTH:
         assert using(name, UV)["with"] == {"enable-cache": False}
     assert using("checks.yml", NODE)["with"]["package-manager-cache"] is False
+
+
+def test_the_trials_steps_are_uv_two_installs_the_listing_clones_and_try():
+    uv, main, change, listing, cloning, trying = steps("try.yml")
+    assert uv == using("try.yml", UV)
+    assert main == running("try.yml", '@main"')
+    assert change == running("try.yml", '@$GITHUB_SHA"')
+    assert listing == running("try.yml", "gh api")
+    assert cloning == running("try.yml", "git clone")
+    assert only_command(trying)[1] == "try"
 
 
 def test_the_trial_installs_main_and_the_pull_request_each_in_its_own_folder():

@@ -23,7 +23,7 @@ jobs:
           UV_TOOL_BIN_DIR: ${{ runner.temp }}/main/bin
         run: uv tool install --python 3.13 "git+https://github.com/$GITHUB_REPOSITORY@main"
 
-      # GITHUB_SHA is the pull request merged into its base, so only its own change shows.
+      # GITHUB_SHA is the pull request merged into its base branch.
       - name: Install the command as the pull request has it
         env:
           UV_TOOL_DIR: ${{ runner.temp }}/change/tools

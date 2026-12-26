@@ -23,7 +23,8 @@ INTRO = [
     "output, its scope, the requirement, and the corrective action. Examples "
     "illustrate detected patterns; they are not an exhaustive "
     "specification.",
-    "The `standards` command that reads these rules also runs "
+    "GitHub runs the check on each pull request of a repository under the "
+    "organization's rule. Besides these rules it runs "
     "language-specific formatting, static analysis, tests, coverage checks, "
     "and secret scanning. Those can fail independently of the rules below. "
     "See [CONTRIBUTING](https://github.com/savannainstitute/"
@@ -47,9 +48,10 @@ INTRO = [
 ]
 
 PLUGIN_INTRO = (
-    "The `standards` command reads each commit of a Savanna Institute "
-    "repository against these rules. A rule that blocks fails the check, and "
-    "a rule that warns is printed and fails nothing. The "
+    "GitHub runs the check on each pull request of a repository under the "
+    "organization's rule, against these rules. A rule that blocks fails the "
+    "check, and a rule that warns is shown in the run's summary and does not "
+    "block. The "
     "[reference](https://github.com/savannainstitute/"
     ".github/blob/main/docs/RULES.md) shows the shapes each rule looks for."
 )

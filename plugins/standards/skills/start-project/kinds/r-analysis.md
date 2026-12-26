@@ -3,6 +3,21 @@
 Scripts that answer one question, from input tables to figures and result tables. The packages and
 their versions are held by renv.
 
+## Contents
+
+- What the computer needs
+- Layout
+- renv
+- `run.R`
+- The tests
+- Code the check accepts
+- Run it
+
+## What the computer needs
+
+R, installed with rig, as [R on the computer](../r-on-the-computer.md) says. Ask the person before
+you install it.
+
 ## Layout
 
 - `run.R`: runs the scripts in order. It is the one way the analysis is run.
@@ -16,11 +31,8 @@ their versions are held by renv.
 - `renv.lock`, `.Rprofile` and `renv/`: written by renv.
 
 The first commit holds the README, the license, `.gitignore`, `.gitattributes`, `data/README.md`,
-`.Rprofile`, `renv/` and `renv.lock`, and none of `run.R`, `scripts/`, `R/` and `tests/`. Those come
-with the first step, in the first change, so for this kind no code is written before the first
-commit: the check refuses a repository that holds R code and no test, and a tests folder with no
-test file in it. Until then the README neither names them nor tells its reader to run them, since
-the check also refuses a README that names a file the repository does not hold.
+`.Rprofile`, `renv/` and `renv.lock`. `run.R`, `scripts/`, `R/` and `tests/` come with the first
+step, in the first change.
 
 Under `data`, the inputs go in a folder named `raw`, and no script changes one. What the scripts
 compute goes in a folder named `derived`, and figures in an output folder. Both can be made again,
@@ -44,8 +56,9 @@ they use in `renv.lock`, and after a package is added or updated. Commit `renv.l
 that needs it. On another computer `Rscript -e "renv::restore(prompt = FALSE)"` installs what the
 file lists.
 
-No package address in `renv.lock` holds a date: each one ends in `latest` or is
-`https://cloud.r-project.org`. Leave it so, since an address with a date in it serves old builds.
+A package address in `renv.lock` ends in `latest` or is `https://cloud.r-project.org`. After each
+snapshot, look for one that holds a date, which serves old builds: put `latest` in place of the date
+in `renv.lock` before you commit it.
 
 ## `run.R`
 
@@ -94,14 +107,17 @@ A small table that several tests use is built by a function in a file whose name
 
 ## Code the check accepts
 
-- Lines are at most 80 characters, and `standards fix` formats the code.
+- Lines are at most 80 characters. The check asks for its own formatting of the code, which the
+  patch of a failed run gives.
 - Names are `snake_case`, and `<-` assigns.
 - A path is built with `file.path()` and is never absolute.
 - A test uses `expect_identical()`, or `expect_equal()` with a `tolerance` for a computed decimal.
   It writes the actual value first.
-- A function counts its missing values with `anyNA()` and stops, or a comment on the same line as
-  `na.omit()` or `na.rm = TRUE` says how many it leaves out and why.
-- `tryCatch()` never returns nothing for an error.
+- A function stops on a missing value it cannot accept: `anyNA()` says whether there is one.
+- A line that leaves rows out, such as one with `na.omit()`, has a comment on it with the count or
+  the reason. The rule `silent-row-drop` warns where it has none. By the organization's convention,
+  `na.rm = TRUE` has the same comment.
+- `tryCatch()` does not return nothing for an error: the rule `swallowed-error` warns where it does.
 
 ## Run it
 

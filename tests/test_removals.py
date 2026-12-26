@@ -36,6 +36,12 @@ GONE = {
         r"agent_files|shared_files|render[-_]agent|rules_hook"
         r"|standards/agent\b|configs/(caller|gitattributes|gitignore)"
     ),
+    "a command that is gone": r"\bstandards[\s`]+(send|mark|hook)\b",
+    "the mark and its commit status": (
+        r"\bcommit[\s`]+status\b|\bmark[\s`]+named\b"
+        r"|\b(passing|failing|its|check's|for[\s`]+the)[\s`]+mark\b"
+        r"|\bposts?[\s`]+(the|a)[\s`]+(failing[\s`]+)?mark\b"
+    ),
 }
 # This file holds the patterns.
 SEARCHER = "tests/test_removals.py"

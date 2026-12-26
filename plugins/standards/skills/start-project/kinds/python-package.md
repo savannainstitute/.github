@@ -4,6 +4,29 @@ Code that other people install with pip or uv and import, or run as a command. T
 name `plotmeans`: put the package's own import name, which is lowercase with no hyphen, in its
 place.
 
+## Contents
+
+- What the computer needs
+- Layout
+- `pyproject.toml`
+- `src/plotmeans/__init__.py`
+- Code the check accepts
+- Run it
+- What the README adds
+
+## What the computer needs
+
+uv, for the environment and the tests. Look with `uv --version`. Ask the person before you install
+it. This installs it on Windows:
+
+```text
+winget install --id astral-sh.uv --exact --accept-source-agreements --accept-package-agreements
+```
+
+On macOS and Linux it is `curl -LsSf https://astral.sh/uv/install.sh | sh`. When uv is installed on
+Windows and still not found after a new start, run `uv.exe` by its whole path, from its folder under
+`AppData/Local/Microsoft/WinGet/Packages` in the person's user folder.
+
 ## Layout
 
 - `pyproject.toml`: the name, the version, what the package needs and its command. It is the one
@@ -25,7 +48,7 @@ from.
 
 ```toml
 [build-system]
-requires = ["setuptools>=75"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -48,8 +71,11 @@ where = ["src"]
 ```
 
 - Leave `[project.scripts]` out when there is no command.
-- List a package under `dependencies` when the code imports it, and under `test` when only a test
-  does.
+- List under `dependencies` every package that the code or a test imports, other than pytest and
+  coverage. The check installs what `dependencies` lists and brings pytest and coverage itself, and
+  it does not install the `test` extra. So a package that only a test imports is listed there too,
+  or its import fails on GitHub while the test passes on this computer.
+- `test` holds pytest, for the run on this computer.
 
 ## `src/plotmeans/__init__.py`
 
@@ -63,11 +89,11 @@ __version__ = version("plotmeans")
 
 ## Code the check accepts
 
-- `standards fix` wraps code at 79 characters. A line it cannot wrap is a finding only past 100.
+- The check asks for code wrapped at 79 characters, and the patch of a failed run wraps it. A line
+  it cannot wrap is a finding only past 100.
 - Each module, class and function has a docstring whose first line is a sentence that ends with a
-  period. In `tests` only the classes need one.
+  period. Nothing under a `tests` folder needs one.
 - An `except` names the error it expects, and does something with it.
-- A `# noqa` or `# type: ignore` names its rule and gives a reason on the same line.
 
 ## Run it
 
@@ -77,8 +103,8 @@ uv pip install -e ".[test]"
 uv run --no-sync pytest
 ```
 
-The check makes an environment of its own from `pyproject.toml` on Python 3.13, so a package that is
-missing there fails in the check and not here.
+The check makes an environment of its own on Python 3.13 with what `dependencies` lists, so a
+package that is not listed there fails the check even where this computer has it.
 
 ## What the README adds
 

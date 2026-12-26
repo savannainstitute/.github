@@ -12,10 +12,11 @@ Advisory findings are warnings for review and do not fail the check. Each entry 
 reported in the output, its scope, the requirement, and the corrective action. Examples illustrate
 detected patterns; they are not an exhaustive specification.
 
-The `standards` command that reads these rules also runs language-specific formatting, static
-analysis, tests, coverage checks, and secret scanning. Those can fail independently of the rules
-below. See [CONTRIBUTING](https://github.com/savannainstitute/.github/blob/main/CONTRIBUTING.md) for
-how to send a change and what to do when the check fails.
+GitHub runs the check on each pull request of a repository under the organization's rule. Besides
+these rules it runs language-specific formatting, static analysis, tests, coverage checks, and
+secret scanning. Those can fail independently of the rules below. See
+[CONTRIBUTING](https://github.com/savannainstitute/.github/blob/main/CONTRIBUTING.md) for how to
+send a change and what to do when the check fails.
 
 Coverage reports identify untested lines. Numeric coverage targets are optional and
 repository-specific, recorded with a rationale in the standards repository. Configured targets block

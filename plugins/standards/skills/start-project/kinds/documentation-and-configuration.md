@@ -2,13 +2,18 @@
 
 Documents people read, or the settings a tool reads, with little or no code.
 
+## What the computer needs
+
+Nothing, for documents alone. The settings test and any code need uv, installed as the page for a
+[Python package](python-package.md) says. Ask the person before you install it.
+
 ## Layout
 
 - `README.md`: what the documents and settings are for, who reads them, which tool reads the
   settings, and a list of what is where.
 - `docs/`: every document beyond the README, one topic per file, with a file name that says what it
   holds.
-- `tests/`: where the repository holds settings, a test that they can be read.
+- `tests/`: where the repository holds JSON settings, a test that they can be read.
 
 The files a tool reads go in the folder and under the names that tool asks for. What people should
 know about them goes in `docs`.
@@ -16,8 +21,9 @@ know about them goes in `docs`.
 ## Documents
 
 - A file has one top heading, on its first line.
-- Lines are filled to 100 characters, and `standards fix` does it. A table and a block of code keep
-  their lines, but a block of Python is formatted as a Python file is.
+- Lines are filled to 100 characters, and the patch of a failed run fills them. A table and a block
+  of code keep their lines, but a block of Python is formatted as a Python file is, where the
+  repository tracks a Python file or notebook.
 - A block of code names its language after the opening backticks, or `text` when it has none.
 - A file or folder that is there is named in backticks, with its path from the top of the repository
   or from the document's own folder. The check looks for each, so describe one that is not there yet
@@ -27,11 +33,13 @@ know about them goes in `docs`.
 
 ## Settings
 
-- YAML is indented by two spaces and says `true` and `false`.
-- No password, token or key is in a settings file, and no path that exists on one computer alone.
+- The check reads YAML with yamllint, and a finding names the file and the line. The patch holds no
+  YAML change, so correct each finding by hand.
+- Two spaces, and `true` and `false` in place of `yes` and `no`, are the organization's convention.
+- No path that exists on one computer alone is in a settings file.
 
-A repository with no code needs no test. One that holds JSON settings gains from this small test,
-which reads each JSON file git knows. Write it as `tests/test_settings.py`:
+A repository with no code and no JSON settings needs no test. One that holds JSON settings has this
+small test, which reads each JSON file git knows. Write it as `tests/test_settings.py`:
 
 ```python
 """Every JSON file of the repository can be read."""

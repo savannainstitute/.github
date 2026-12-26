@@ -90,8 +90,8 @@ to document method checks and expected results.
 ## Writing consistency and coding agents
 
 Use American English and the shared formatting conventions in project-authored prose. Coding agents
-must read the repository instructions, apply the configured formatters, review changed prose for
-consistency, and rerun checks after corrections. Contributors remain responsible for the result.
+must read the repository instructions, apply the formatting the check gives, review changed prose
+for consistency, and push again after corrections. Contributors remain responsible for the result.
 
 Preserve external API names, identifiers required by file formats, data values, quotations, and
 reference titles. A spelling correction must not change a public interface or scientific meaning.
@@ -124,14 +124,14 @@ maintain the service and recover access.
 ## Standards updates and compute
 
 The check has one current version, the `main` of the standards repository. A change to it is run
-over every active repository before it merges, and its pull request shows what it adds and removes
-in the public ones.
+over the organization's public repositories before it merges, and its pull request shows what it
+adds and removes there.
 
-Routine checks run on the contributor's computer and use small representative datasets. Where a
-repository runs a workflow of its own, cancel superseded runs, set timeouts, cache dependencies, and
-limit artifact retention. Assess long analyses, training, specialized hardware, and platform tests
-separately with the owner. A self-hosted runner requires an identified maintainer and an isolation
-and recovery plan.
+Routine checks run on GitHub's machines, on each pull request, and use small representative
+datasets. Where a repository runs a workflow of its own, cancel superseded runs, set timeouts, cache
+dependencies, and limit artifact retention. Assess long analyses, training, specialized hardware,
+and platform tests separately with the owner. A self-hosted runner requires an identified maintainer
+and an isolation and recovery plan.
 
 ## Migration and maintenance
 
@@ -151,7 +151,7 @@ repositories may be archived, with compliance required before work resumes.
 The standards coordinator maintains the shared checks and operating instructions. Review recurring
 failures and contributor feedback periodically; responses may include clearer instructions, a change
 to a kind's page, correcting or removing a check, or adding a tested rule. Publish material
-requirements changes, and run each over every active repository before it merges.
+requirements changes, and run each over the organization's public repositories before it merges.
 
 ## Feedback on the standards
 

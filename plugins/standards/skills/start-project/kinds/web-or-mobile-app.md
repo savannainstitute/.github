@@ -3,6 +3,28 @@
 A page or an app written in TypeScript, built with Vite and tested with Vitest. An app for phones is
 laid out the same way, and its framework's own files come on top.
 
+## Contents
+
+- What the computer needs
+- Layout
+- `package.json`
+- `tsconfig.json`
+- `index.html`
+- Code the check accepts
+- Run it
+- Publishing
+
+## What the computer needs
+
+Node 24 or later. Look with `node --version`, and on Windows in `C:/Program Files/nodejs` too. Ask
+the person before you install it. This installs it on Windows:
+
+```text
+winget install --id OpenJS.NodeJS.24 --exact --accept-source-agreements --accept-package-agreements
+```
+
+On macOS and Linux it comes from <https://nodejs.org>.
+
 ## Layout
 
 - `package.json`: the packages the app needs and its commands. It is at the top of the repository,
@@ -16,8 +38,8 @@ laid out the same way, and its framework's own files come on top.
 - `public/`: files the page serves as they are.
 - `tests/`: one test file per file in `src/`, so `src/summary.ts` has `tests/summary.test.ts`. Files
   the tests read go in a fixtures folder there, whose README says where each comes from.
-- `HOSTING.md`: written when the app is first published. It says which service hosts the app, which
-  account of the organization owns it, its address, who can change it, and how to put the last
+- `docs/HOSTING.md`: written when the app is first published. It says which service hosts the app,
+  which account of the organization owns it, its address, who can change it, and how to put the last
   version back.
 
 Add `coverage/` and `*.tsbuildinfo` to `.gitignore`.
@@ -89,15 +111,16 @@ A package the running app uses is installed with `npm install --save-exact NAME`
 
 ## Code the check accepts
 
-- `standards fix` formats TypeScript, CSS and HTML, and nothing else in the project needs a
-  formatter or a linter.
+- The check asks for its own formatting of TypeScript, CSS and HTML, which the patch of a failed run
+  gives, and nothing else in the project needs a formatter or a linter.
 - No value has the type `any`, no variable is left unused, and `tsc` finds no error.
 - A function that reads a file or an address throws an error when the answer failed, and one that
   reads a table throws when a value is blank.
 - A test gives the code its input, such as a function that returns a fixture's text in place of
   `fetch`.
-- No password, token or key is in the code. What is in `src` or `public` is readable by everyone who
-  opens the page.
+- What is in `src` or `public` is readable by everyone who opens the page.
+- The check runs its own versions of TypeScript and vitest, which can differ from the ones
+  `npm install` brought, so a run can report what this computer did not.
 
 ## Run it
 
@@ -113,5 +136,5 @@ folder named dist, which is never committed.
 
 ## Publishing
 
-The hosting service builds the app from `main` whenever `main` changes. No workflow in the
-repository deploys it, and no password of the service is stored there.
+The hosting service belongs to an account of the organization, never to one person. No workflow in
+the repository deploys the app, and no password of the service is stored there.

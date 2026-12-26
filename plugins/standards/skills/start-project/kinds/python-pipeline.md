@@ -4,6 +4,28 @@ Stages that turn input files into output files, run by one command in a conda en
 examples use the name `treecount`: put the pipeline's own import name, which is lowercase with no
 hyphen, in its place.
 
+## Contents
+
+- What the computer needs
+- Layout
+- `environment.yml`
+- `pyproject.toml`
+- The command
+- Code the check accepts
+- Run it
+
+## What the computer needs
+
+conda, which Miniforge brings. Look with `conda --version`, and on Windows in `~/miniforge3/Scripts`
+too. Ask the person before you install it. This installs it on Windows:
+
+```text
+winget install --id CondaForge.Miniforge3 --exact --accept-source-agreements --accept-package-agreements
+```
+
+On macOS and Linux it comes from <https://conda-forge.org/download>. When conda is there and is
+still not found after a new start, run it by its whole path.
+
 ## Layout
 
 - `environment.yml`: the conda environment. A package that conda has to give, such as GDAL, is
@@ -22,8 +44,7 @@ pipeline writes goes in a folder named `outputs` and can be made again. Add `dat
 collection, such as the tiles of every flight, lives in object storage, and `data/README.md` says
 where.
 
-A notebook shows a walkthrough and holds no code the pipeline needs. Its outputs are cleared before
-it is committed.
+A notebook shows a walkthrough and holds no code the pipeline needs.
 
 ## `environment.yml`
 
@@ -42,7 +63,7 @@ dependencies:
 
 ```toml
 [build-system]
-requires = ["setuptools>=75"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -80,9 +101,10 @@ When it leaves rows or images out, it prints how many and why.
 
 ## Code the check accepts
 
-- `standards fix` wraps code at 79 characters. A line it cannot wrap is a finding only past 100.
+- The check asks for code wrapped at 79 characters, and the patch of a failed run wraps it. A line
+  it cannot wrap is a finding only past 100.
 - Each module, class and function has a docstring whose first line is a sentence that ends with a
-  period. In `tests` only the classes need one.
+  period. Nothing under a `tests` folder needs one.
 - An `except` names the error it expects, and does something with it.
 - A threshold or other number given a name in capitals has a comment on the line above saying where
   it comes from.

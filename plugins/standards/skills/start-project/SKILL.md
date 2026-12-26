@@ -117,8 +117,8 @@ gh repo create savannainstitute/NAME --private --description "What it is for" --
 standards send
 ```
 
-Leave `--push` out, since a push of its own leaves no mark. An organization owner makes a repository
-public later, after a look through its history.
+Leave `--push` out, since a push of its own leaves no mark. The repository's owner makes it public
+later, after a look through its history.
 
 ## 5. The first change
 

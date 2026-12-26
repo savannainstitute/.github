@@ -95,7 +95,8 @@ def packages(run):
     """Install the check's Node tools and the project's own packages."""
     if not run.has("package.json"):
         return NONE
-    run.node = installed(run.folder, run.env)
+    if run.node is None:
+        run.node = installed(run.folder, run.env)
     code, _ = run.call(npm(run.node.path), "ci", env=run.node.env)
     if code:
         raise StepFailedError("npm ci failed; see its message above.")
@@ -128,7 +129,7 @@ def formatting(run):
         return not_needed("no file Prettier formats is tracked")
     command = tools.prettier(run.node, "--check")
     code = tools.each(command, paths, run.checkout.folder, run.node.env)
-    return ended(code, "Run: standards fix")
+    return ended(code, run.correction())
 
 
 def types(run):

@@ -8,7 +8,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from standards import check, fix, render_rules
+from standards import check, fix, render_rules, result
 from standards.machine import CannotRunError
 
 CHECK = """Run the whole check on the commit checked out: the secret scan, the
@@ -61,6 +61,13 @@ def parser():
         help="a file holding the pull request's text, which a rule reads",
     )
     checking.add_argument(
+        "--result",
+        type=Path,
+        metavar="FOLDER",
+        help="leave summary.txt there, with the findings, and fix.patch "
+        "where a formatter would change a file",
+    )
+    checking.add_argument(
         "--install-r",
         action="store_true",
         help="let rig install the R the repository needs on this computer",
@@ -102,9 +109,16 @@ def main(argv=None):
             return render_rules.update(Path.cwd(), args.check)
         if args.command == "fix":
             return fix.fix(Path.cwd())
+        if args.result:
+            result.clear(args.result)
         text = read_text(args.pr_text) if args.pr_text else ""
-        outcome = check.checked(Path.cwd(), args.base, text, args.install_r)
+        outcome = check.checked(
+            *(Path.cwd(), args.base, text, args.install_r, args.result)
+        )
         return check.EXIT[outcome]
     except (CannotRunError, OSError) as error:
-        print(f"The check could not finish: {error}", file=sys.stderr)
+        told = f"The check could not finish: {error}"
+        print(told, file=sys.stderr)
+        if args.command == "check":
+            result.leave(args.result, check.version(), told)
         return check.EXIT[None]

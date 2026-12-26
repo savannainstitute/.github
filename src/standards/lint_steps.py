@@ -73,7 +73,7 @@ def python_format(run):
     paths = run.checkout.tracked(*tools.PYTHON, "*.md")
     command = tools.ruff("format", "--check", "--no-respect-gitignore")
     code = tools.each(command, paths, run.checkout.folder, run.env)
-    return ended(code, "Run: standards fix")
+    return ended(code, run.correction())
 
 
 def yaml(run):
@@ -120,7 +120,8 @@ def markdown(run):
         return not_needed("no Markdown file is tracked")
     command = tools.rumdl("check")
     code = tools.each(command, paths, run.checkout.folder, run.env)
-    return ended(code, "Run standards fix, then correct what it leaves")
+    note = f"{run.correction()}; correct by hand what that leaves"
+    return ended(code, note)
 
 
 def r_format(run):
@@ -131,4 +132,4 @@ def r_format(run):
     code, differ = tools.air(run.checkout.folder, paths, run.env, write=False)
     for path in differ:
         print(f"Would reformat: {path}")
-    return ended(code or len(differ), "Run: standards fix")
+    return ended(code or len(differ), run.correction())

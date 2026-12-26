@@ -1,13 +1,18 @@
-"""Let each formatter write to the person's own files.
+"""Let each formatter write to the files, for good or for a patch alone.
 
-The files are the ones git tracks and the new ones it does not ignore, so a
-file is formatted before its first commit. ruff's own fixes are made too, and
-the Python code blocks of Markdown are formatted.
+fix() formats the person's own files: the ones git tracks and the new ones it
+does not ignore, so a file is formatted before its first commit. It makes
+ruff's own fixes too. patch() formats the tracked files, keeps the difference
+and puts the files back. Both format the Python code blocks of Markdown.
 """
 
+import contextlib
 import hashlib
+import io
+import shutil
 
-from standards import checkout, machine, node_steps, tools
+from standards import checkout, machine, node_steps, result, tools
+from standards.machine import CannotRunError
 
 
 def files(folder, *patterns):
@@ -29,35 +34,34 @@ def contents(folder, paths):
     }
 
 
-def formatters(folder, own, env):
-    """Yield (name, function) for each language the folder holds.
+def formatters(folder, listed, node, env):
+    """Yield (name, function) for each language the listed files hold.
 
-    The check's Node tools install under own, the run's temporary folder.
+    listed returns the paths that match some git patterns. node returns the
+    check's Node tools, and is called only where the folder needs them.
     """
-    python = files(folder, *tools.PYTHON)
-    markdown = files(folder, "*.md")
-    if python:
-        lint = tools.ruff("check", "--fix-only")
-        yield "ruff's fixes", lambda: tools.each(lint, python, folder, env)
-    # ruff format reads the Python code blocks of Markdown; ruff check does not.
-    formatted = python + markdown
+    # ruff format reads the Python code blocks of Markdown.
+    formatted = listed(*tools.PYTHON) + listed("*.md")
     if formatted:
         layout = tools.ruff("format")
         yield "Python", lambda: tools.each(layout, formatted, folder, env)
+    markdown = listed("*.md")
     if markdown:
         rumdl = tools.rumdl("fmt", "--silent")
         yield "Markdown", lambda: tools.each(rumdl, markdown, folder, env)
-    r = files(folder, *tools.R_SOURCES)
+    r = listed(*tools.R_SOURCES)
     if r:
         yield "R", lambda: tools.air(folder, r, env, write=True)[0]
-    code = files(folder, *tools.PRETTIER)
+    code = listed(*tools.PRETTIER)
     if code and node_steps.has_package(folder):
-        node = node_steps.installed(own, env)
-        prettier = tools.prettier(node, "--write", "--log-level", "warn")
-        yield (
-            "JavaScript, TypeScript, CSS and HTML",
-            lambda: tools.each(prettier, code, folder, node.env),
-        )
+
+        def prettier():
+            """Install Prettier and let it write to the files."""
+            found = node()
+            command = tools.prettier(found, "--write", "--log-level", "warn")
+            return tools.each(command, code, folder, found.env)
+
+        yield "JavaScript, TypeScript, CSS and HTML", prettier
 
 
 def fix(folder):
@@ -65,9 +69,25 @@ def fix(folder):
     folder = checkout.top(folder)
     before = contents(folder, files(folder))
     failed = []
+
+    def listed(*patterns):
+        """Return the paths fix() formats that match the patterns."""
+        return files(folder, *patterns)
+
     with machine.run_folder() as own:
         env = machine.environment(**machine.contained(own))
-        for name, function in formatters(folder, own, env):
+        python = listed(*tools.PYTHON)
+        if python:
+            print("== ruff's fixes", flush=True)
+            lint = tools.ruff("check", "--fix-only")
+            if tools.each(lint, python, folder, env):
+                failed.append("ruff's fixes")
+
+        def node():
+            """Install the check's Node tools."""
+            return node_steps.installed(own, env)
+
+        for name, function in formatters(folder, listed, node, env):
             print(f"== {name}", flush=True)
             if function():
                 failed.append(name)
@@ -81,3 +101,73 @@ def fix(folder):
         print(f"These could not format a file: {', '.join(failed)}")
         return 1
     return 0
+
+
+def staged(run):
+    """Return git's variables for an index that holds the files as they are.
+
+    The index is the run's own copy, so the person's is left alone.
+    """
+    source = run.checkout
+    index = run.folder / "index"
+    own = source.git(
+        *("rev-parse", "--path-format=absolute", "--git-path", "index")
+    )
+    shutil.copyfile(own.strip(), index)
+    variables = {"GIT_INDEX_FILE": str(index)}
+    source.git("-c", "core.safecrlf=false", "add", "--update", **variables)
+    return variables
+
+
+def patch(run, path):
+    """Write to path what the formatters change, and put the files back.
+
+    Only the tracked files are formatted, and with no change to one no patch
+    is written. A formatter that fails leaves its files out of the patch.
+    """
+    folder = run.checkout.folder
+    print(f"Making {result.PATCH}", flush=True)
+
+    def listed(*patterns):
+        """Return the tracked files that match, less the links."""
+        found = run.checkout.tracked(*patterns)
+        return [
+            name
+            for name in found
+            if (folder / name).is_file() and not (folder / name).is_symlink()
+        ]
+
+    def node():
+        """Install the check's Node tools, which the Node steps use too."""
+        run.node = node_steps.installed(run.folder, run.env)
+        return run.node
+
+    patterns = (*tools.PYTHON, "*.md", *tools.R_SOURCES, *tools.PRETTIER)
+    before = {name: (folder / name).read_bytes() for name in listed(*patterns)}
+    if not before:
+        return
+    variables = staged(run)
+    made = run.folder / result.PATCH
+    try:
+        for name, function in formatters(folder, listed, node, run.env):
+            # The step on each language prints what stops its formatter.
+            with contextlib.redirect_stdout(io.StringIO()):
+                try:
+                    stopped = function()
+                except (CannotRunError, OSError):
+                    stopped = True
+            if stopped:
+                print(f"{result.PATCH} may lack format changes to {name}.")
+        run.checkout.git(
+            *("diff", "--binary", "--no-ext-diff", "--no-textconv"),
+            *("--no-color", "--src-prefix=a/", "--dst-prefix=b/"),
+            *("--ignore-submodules=all", f"--output={made}"),
+            **variables,
+        )
+    finally:
+        for name, content in before.items():
+            file = folder / name
+            if not file.is_file() or file.read_bytes() != content:
+                file.write_bytes(content)
+    if made.stat().st_size:
+        shutil.copyfile(made, path)

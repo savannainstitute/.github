@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 import pytest
-from conftest import stand_in
+from conftest import Repository, stand_in
 from test_python_steps import CONDA
 from test_python_steps import PACKAGE as PYTHON_PACKAGE
 
@@ -104,6 +104,119 @@ def test_a_formatting_miss_is_reported_and_gone_after_fix(
     repository.commit({})
     again = standards(repository, "check", "--whole")
     assert states(again.stdout)[STEP[language]] == "passed", again.stdout
+
+
+@NODE
+def test_the_patch_clears_each_formatting_miss_and_holds_no_more(
+    repository, standards, tmp_path
+):
+    """One test writes to tracked files, and one import is ruff's to remove."""
+    writes = (
+        "from pathlib import Path\n\n\ndef test_writes():\n"
+        '    Path("docs/a.md").write_text("* written\\n")\n'
+        '    Path("src/planted/written.py").write_text("WRITTEN = [1,2]\\n")\n'
+    )
+    sums = PYTHON_PACKAGE["src/planted/sums.py"]
+    files = {
+        "README.md": README,
+        "pyproject.toml": PYTHON_PACKAGE["pyproject.toml"],
+        **{"src/planted/__init__.py": "", "src/planted/written.py": ""},
+        "src/planted/sums.py": sums.replace("\n\n\n", "\n\nimport os\n\n", 1),
+        "tests/test_sums.py": PYTHON_PACKAGE["tests/test_sums.py"] + writes,
+        **{FORMATTED[name][0]: MISSED[name] for name in FORMATTED},
+        **PACKAGE,
+    }
+    repository.commit(files)
+    clone = tmp_path / "clone"
+    repository.git("clone", "-q", str(repository.folder), str(clone))
+    left = tmp_path / "result"
+    missed = standards(repository, "check", "--whole", "--result", str(left))
+    found = states(missed.stdout)
+    assert {found[STEP[name]] for name in FORMATTED} == {"failed"}
+    assert "Python tests" in found, missed.stdout
+    written = repository.folder / "src/planted/written.py"
+    assert written.read_text() == "WRITTEN = [1,2]\n", missed.stdout
+    patch = (left / "fix.patch").read_text("utf-8")
+    assert "written" not in patch.lower().replace("test_writes", "")
+    assert "-import os" not in patch
+    repository.git("apply", str(left / "fix.patch"), folder=clone)
+    for path, formatted in FORMATTED.values():
+        assert (clone / path).read_text("utf-8") == formatted
+    cloned = Repository(tmp_path / "other")
+    cloned.folder = clone
+    again = standards(cloned, "check", "--whole", "--result", str(left))
+    found = states(again.stdout)
+    assert {found[STEP[name]] for name in FORMATTED} == {"passed"}
+    assert not (left / "fix.patch").exists()
+
+
+def test_a_finding_names_the_patch_and_no_command(
+    repository, standards, tmp_path
+):
+    paths = {FORMATTED[n][0]: MISSED[n] for n in ("Python", "R", "Markdown")}
+    repository.commit({"README.md": README, **paths})
+    left = tmp_path / "result"
+    result = standards(repository, "check", "--whole", "--result", str(left))
+    notes = re.findall(
+        r"^  failed +(?:Python format|R format|Markdown): (.*)$",
+        result.stdout,
+        re.M,
+    )
+    assert len(notes) == 3, result.stdout
+    assert all("fix.patch in the result" in note for note in notes), notes
+    without = standards(repository, "check", "--whole")
+    for output in (result.stdout, without.stdout):
+        assert "standards fix" not in output
+    assert "With --result FOLDER the correction is in" in without.stdout
+
+
+def test_the_summary_holds_the_failed_steps_as_they_printed(
+    repository, standards, tmp_path
+):
+    """GitHub's log gets an annotation of each finding, the summary none."""
+    commit = repository.commit(
+        {"README.md": f"{README}\nSee `gone.md`.\n", "a.yml": "a: 1\n"}
+    )
+    left, page = tmp_path / "result", tmp_path / "page.md"
+    result = standards(
+        *(repository, "check", "--whole", "--result", str(left)),
+        GITHUB_ACTIONS="true",
+        GITHUB_STEP_SUMMARY=str(page),
+    )
+    finding = next(
+        line
+        for line in result.stdout.splitlines()
+        if line.startswith("README.md:5: error: readme-path")
+    )
+    assert "::error file=README.md" in result.stdout
+    summary = (left / "summary.txt").read_text("utf-8")
+    assert summary.startswith("Commit of the check: ")
+    assert f"The check failed on commit {commit}." in summary
+    assert f"\n== Rules\n{finding}\n1 blocking finding(s)" in summary
+    assert "\nfailed\n" in summary
+    assert "== YAML" not in summary
+    assert "::error" not in summary
+    assert page.read_text("utf-8") == f"```\n{summary}```\n"
+
+
+def test_a_run_that_could_not_start_says_so_in_its_result(
+    repository, standards, tmp_path
+):
+    """What an earlier run left in the folder is gone."""
+    repository.commit({"README.md": README})
+    left, page = tmp_path / "result", tmp_path / "page.md"
+    left.mkdir()
+    for name in ("summary.txt", "fix.patch"):
+        (left / name).write_text("earlier\n")
+    standards(
+        *(repository, "check", "--base", "a" * 40, "--result", str(left)),
+        GITHUB_STEP_SUMMARY=str(page),
+    )
+    summary = (left / "summary.txt").read_text("utf-8")
+    assert "The check could not finish: " in summary
+    assert f"holds no commit {'a' * 40}" in summary
+    assert "The check could not finish: " in page.read_text("utf-8")
+    assert [path.name for path in left.iterdir()] == ["summary.txt"]
 
 
 def notebook(source):

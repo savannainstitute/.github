@@ -7,6 +7,7 @@ from pathlib import Path
 
 from standards import machine
 from standards.checkout import Checkout
+from standards.result import PATCH
 
 PASSED = "passed"
 FAILED = "failed"
@@ -72,14 +73,18 @@ class Run:
     """The checkout under check, and what earlier steps left for later ones.
 
     folder is the run's own temporary folder, which takes all it installs or
-    downloads. install_r lets the R step install the R it needs.
+    downloads. install_r lets the R step install the R it needs. result is the
+    folder that takes the summary and the patch, or None. printed holds what
+    each step printed.
     """
 
     checkout: Checkout
     folder: Path
     pr_text: str = ""
     install_r: bool = False
+    result: Path | None = None
     outcomes: dict = field(default_factory=dict)
+    printed: dict = field(default_factory=dict)
     left_out: list = field(default_factory=list)
     reports: list = field(default_factory=list)
     env: dict = field(init=False)
@@ -103,6 +108,14 @@ class Run:
     def has(self, *patterns):
         """Whether git tracks a path that matches one of the patterns."""
         return bool(self.checkout.tracked(*patterns))
+
+    def correction(self):
+        """Return the note of a format finding: where its correction is."""
+        if self.result is None:
+            return f"With --result FOLDER the correction is in {PATCH}"
+        if (self.result / PATCH).is_file():
+            return f"{PATCH} in the result corrects the format"
+        return "Correct the format of what is named above"
 
     def report(self, name):
         """Return where a test step writes its coverage report."""

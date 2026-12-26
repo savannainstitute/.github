@@ -8,17 +8,21 @@ run's end. A run in which a step could not start, and none failed, is not
 finished.
 """
 
+import contextlib
 import json
+import sys
 from importlib import metadata
 
 from standards import (
     checkout,
     coverage_gate,
+    fix,
     lint_steps,
     machine,
     node_steps,
     python_steps,
     r_steps,
+    result,
     tools,
 )
 from standards.machine import CannotRunError, StepFailedError
@@ -126,18 +130,26 @@ def answer(run, function):
         return Outcome(COULD_NOT_RUN, str(error))
 
 
+def stated(outcome):
+    """Return an outcome's state, with its note where it has one."""
+    return ": ".join(filter(None, (outcome.state, outcome.note)))
+
+
 def run_steps(run):
     """Run each step in order, printing its name before what it prints."""
     for name, function, needs in STEPS:
         print(f"\n== {name}", flush=True)
         blocker = blocked_by(run, needs)
+        copied = result.Copied(sys.stdout)
         if blocker:
             reason = f"it needs {blocker}, which did not pass"
             outcome = Outcome(COULD_NOT_RUN, reason)
         else:
-            outcome = answer(run, function)
+            with contextlib.redirect_stdout(copied):
+                outcome = answer(run, function)
         run.outcomes[name] = outcome
-        print(": ".join(filter(None, (outcome.state, outcome.note))))
+        run.printed[name] = copied.kept.getvalue()
+        print(stated(outcome))
 
 
 def result_of(outcomes):
@@ -148,30 +160,40 @@ def result_of(outcomes):
     return None if COULD_NOT_RUN in states else PASSED
 
 
-def print_summary(run):
-    """Print each step's state, the tests left out, and the result."""
-    print("\n== Summary")
+def summary(run):
+    """Return each step's state, the tests left out, and how the run ended."""
+    lines = []
     for name, outcome in run.outcomes.items():
         note = f": {outcome.note}" if outcome.note else ""
-        print(f"  {outcome.state:<14} {name}{note}")
-    for line in run.left_out:
-        print(line)
+        lines.append(f"  {outcome.state:<14} {name}{note}")
+    lines += run.left_out
     commit = run.checkout.commit
-    result = result_of(run.outcomes)
-    if result == PASSED:
-        print(f"The check passed on commit {commit}.")
-    elif result == FAILED:
-        print(f"The check failed on commit {commit}. Correct what it names.")
-    else:
-        print(f"The check could not finish on commit {commit}.")
+    ending = {
+        PASSED: f"The check passed on commit {commit}.",
+        FAILED: f"The check failed on commit {commit}. Correct what it names.",
+        None: f"The check could not finish on commit {commit}.",
+    }
+    return [*lines, ending[result_of(run.outcomes)]]
 
 
-def checked(folder, base, pr_text="", install_r=False):
+def findings(run):
+    """Return what each step printed that failed or could not run."""
+    lines = []
+    for name, outcome in run.outcomes.items():
+        if outcome.state in (FAILED, COULD_NOT_RUN):
+            printed = result.plain(run.printed[name])
+            lines += ["", f"== {name}", *([printed] if printed else [])]
+            lines.append(stated(outcome))
+    return lines
+
+
+def checked(folder, base, pr_text="", install_r=False, left=None):
     """Check the commit checked out; return passed, failed or None.
 
     None is a run that did not finish. base is the commit the change is read
     against, or None to read every tracked line. install_r has rig install
-    the R the repository needs where this computer lacks it.
+    the R the repository needs where this computer lacks it. left is the
+    folder that takes the summary and the patch, or None.
     """
     source = checkout.at(folder, base)
     print(f"Checking commit {source.commit}", flush=True)
@@ -182,7 +204,11 @@ def checked(folder, base, pr_text="", install_r=False):
             f"they are in the folder: {', '.join(differing)}"
         )
     with machine.run_folder() as own:
-        run = Run(source, own, pr_text, install_r)
+        run = Run(source, own, pr_text, install_r, left)
+        if left is not None:
+            fix.patch(run, left / result.PATCH)
         run_steps(run)
-        print_summary(run)
+    told = summary(run)
+    print("\n".join(["", "== Summary", *told]))
+    result.leave(left, version(), "\n".join([*told, *findings(run)]))
     return result_of(run.outcomes)

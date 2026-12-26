@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import shlex
 import subprocess
 import tomllib
 from pathlib import Path
@@ -441,6 +442,35 @@ def test_the_first_change_starts_from_a_first_commit_just_sent(repository):
     assert repository.git("rev-parse", "HEAD") == commit
 
 
+@pytest.mark.parametrize("ignorecase", ["true", "false"])
+@pytest.mark.parametrize("committed", [True, False])
+def test_the_lines_for_a_capital_suffix_reach_the_check(
+    repository, tmp_path, committed, ignorecase
+):
+    """Windows matches the lowercase pattern by any case; GitHub does not."""
+    blocks = re.findall(
+        r"^```text\n(.*?)^```", read_skill("start-project"), re.M | re.S
+    )
+    given = [block for block in blocks if '"*.JPG"' in block]
+    assert len(given) == 2, "lines for a new file and for a committed one"
+    new, already = given
+    repository.git("lfs", "install", "--local")
+    repository.git("config", "core.ignorecase", ignorecase)
+    repository.git("lfs", "track", "*.jpg")
+    repository.commit({"a.JPG": "bytes"} if committed else {})
+    if not committed:
+        repository.write({"a.JPG": "bytes"})
+    for line in (already if committed else new).splitlines():
+        repository.git(*shlex.split(line)[1:])
+    if not committed:
+        repository.git("commit", "-q", "-m", "Add a photo")
+    assert repository.git("status", "--porcelain") == ""
+    clone = tmp_path / "clone"
+    repository.git("clone", "-q", repository.folder.as_posix(), str(clone))
+    repository.git("config", "core.ignorecase", "false", folder=clone)
+    assert not rules_check.binary_outside_lfs(clone, "HEAD", "a.JPG")
+
+
 def test_a_new_repository_ignores_every_machine_file():
     lines = {line.strip("/") for line in read_skill("start-project").split()}
     assert rules_check.MACHINE_COMPONENTS <= lines
@@ -487,7 +517,6 @@ def check_numbers():
     linted = int(re.search(r"line_length_linter\((\d+)L\)", lintr)[1])
     assert linted == air
     rumdl = tomllib.loads(shipped("rumdl.toml"))["global"]["line-length"]
-    linted_yaml = yaml.safe_load(shipped("yamllint.yaml"))["rules"]
     workflow = (ROOT / ".github/workflows/checks.yml").read_text("utf-8")
     job = yaml.safe_load(workflow)["jobs"]["check"]
     return {
@@ -503,10 +532,6 @@ def check_numbers():
         ),
         "r-width": (r"at most (\d+) characters", air),
         "markdown-width": (r"filled to (\d+) characters", rumdl),
-        "yaml-width": (
-            r"lines of up to (\d+) characters",
-            linted_yaml["line-length"]["max"],
-        ),
         "run-minutes": (r"after (\d+) minutes", job["timeout-minutes"]),
     }
 
@@ -683,8 +708,8 @@ REVISIONS = {
     ),
     "yaml": (
         KIND + "documentation-and-configuration.md",
-        ("one indent step",),
-        ("YAML is indented by two spaces and says",),
+        ("yamllint", "The patch holds no YAML change"),
+        ("one indent step", "YAML is indented by two spaces and says"),
     ),
     "analysis-first-commit": (
         KIND + "r-analysis.md",
@@ -712,6 +737,34 @@ REVISIONS = {
         ("builds the app from `main`",),
     ),
     "capital-suffix": (START, ('git lfs track "*.JPG"',), ()),
+    "stopped-formatter": (
+        SEND,
+        ("`No patch holds format changes`",),
+        ("where a formatter would change a file",),
+    ),
+    "another-branchs-key": (
+        SEND,
+        ("git branch -r --contains COMMIT", "whoever pushed that branch"),
+        (),
+    ),
+    "removal-line-kept": (
+        SEND,
+        (
+            "`git log origin/DEFAULT..HEAD`",
+            "`git log origin/DEFAULT..a-short-name`",
+        ),
+        (),
+    ),
+    "unpushed-history": (
+        START,
+        ("its existing commits become the default branch",),
+        (),
+    ),
+    "a-fork-without-claude": (
+        "CONTRIBUTING.md",
+        ("Apply no patch from the run of a pull request", "else's fork"),
+        (),
+    ),
     "web-tool-versions": (
         KIND + "web-or-mobile-app.md",
         ("its own versions of TypeScript and vitest",),
@@ -770,7 +823,7 @@ REVISIONS = {
     "shiny-secrets": (
         KIND + "shiny-app.md",
         (),
-        ("No password or token is in the code",),
+        ("No password or token is in the code", "A password or token"),
     ),
     "web-secrets": (
         KIND + "web-or-mobile-app.md",

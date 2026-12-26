@@ -5,7 +5,7 @@ Documents people read, or the settings a tool reads, with little or no code.
 ## What the computer needs
 
 Nothing, for documents alone. The settings test and any code need uv, installed as the page for a
-[Python package](python-package.md) says.
+[Python package](python-package.md) says. Ask the person before you install it.
 
 ## Layout
 

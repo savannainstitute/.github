@@ -16,7 +16,8 @@ place.
 
 ## What the computer needs
 
-uv, for the environment and the tests. Look with `uv --version`. This installs it on Windows:
+uv, for the environment and the tests. Look with `uv --version`. Ask the person before you install
+it. This installs it on Windows:
 
 ```text
 winget install --id astral-sh.uv --exact --accept-source-agreements --accept-package-agreements

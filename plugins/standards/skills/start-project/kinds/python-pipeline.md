@@ -17,7 +17,7 @@ hyphen, in its place.
 ## What the computer needs
 
 conda, which Miniforge brings. Look with `conda --version`, and on Windows in `~/miniforge3/Scripts`
-too. This installs it on Windows:
+too. Ask the person before you install it. This installs it on Windows:
 
 ```text
 winget install --id CondaForge.Miniforge3 --exact --accept-source-agreements --accept-package-agreements

@@ -264,18 +264,11 @@ def needed_by(kind):
 
 
 @pytest.mark.parametrize("kind", sorted(KINDS))
-def test_a_kinds_page_names_what_its_work_needs(kind):
+def test_a_kinds_page_names_what_its_work_needs_and_asks_first(kind):
     section = needed_by(kind)
+    assert "Ask the person before" in flat(section)
     for program in NEEDS[kind]:
         assert source(program) in section, program
-
-
-def test_the_skill_alone_has_claude_ask_before_an_install():
-    skill = flat(read_skill("start-project"))
-    assert "ask the person before you install it" in skill
-    for path in REFERENCES:
-        if path.startswith("skills/start-project/"):
-            assert "Ask the person before" not in flat(read(path)), path
 
 
 @pytest.mark.parametrize("path", [p for p in PAGES if p.endswith(".md")])

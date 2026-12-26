@@ -19,7 +19,8 @@ package's own name, which holds letters, digits and periods alone, in its place.
 
 ## What the computer needs
 
-R, installed with rig, as [R on the computer](../r-on-the-computer.md) says.
+R, installed with rig, as [R on the computer](../r-on-the-computer.md) says. Ask the person before
+you install it.
 
 ## Layout
 

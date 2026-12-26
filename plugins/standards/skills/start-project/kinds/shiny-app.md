@@ -16,7 +16,8 @@ An interactive page written in R. The packages and their versions are held by re
 ## What the computer needs
 
 R, installed with rig, as [R on the computer](../r-on-the-computer.md) says, and Google Chrome for
-the test that starts the app. This installs Chrome on Windows:
+the test that starts the app. Ask the person before you install either. This installs Chrome on
+Windows:
 
 ```text
 winget install --id Google.Chrome --exact --accept-source-agreements --accept-package-agreements

@@ -1,7 +1,8 @@
 # R on the computer
 
 The R kinds need R, installed with rig, for the project's own tests, and for its lock file where the
-kind has one. Before an install, say that Windows may ask for permission in a window of its own.
+kind has one. Ask the person before you install any of it, and say that Windows may ask for
+permission in a window of its own.
 
 Install rig when `rig list` is not found. On Windows look in `C:/Program Files/rig` first. This
 installs it there:

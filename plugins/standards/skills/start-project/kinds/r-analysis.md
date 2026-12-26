@@ -15,7 +15,8 @@ their versions are held by renv.
 
 ## What the computer needs
 
-R, installed with rig, as [R on the computer](../r-on-the-computer.md) says.
+R, installed with rig, as [R on the computer](../r-on-the-computer.md) says. Ask the person before
+you install it.
 
 ## Layout
 

@@ -16,8 +16,8 @@ laid out the same way, and its framework's own files come on top.
 
 ## What the computer needs
 
-Node 24 or later. Look with `node --version`, and on Windows in `C:/Program Files/nodejs` too. This
-installs it on Windows:
+Node 24 or later. Look with `node --version`, and on Windows in `C:/Program Files/nodejs` too. Ask
+the person before you install it. This installs it on Windows:
 
 ```text
 winget install --id OpenJS.NodeJS.24 --exact --accept-source-agreements --accept-package-agreements

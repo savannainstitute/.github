@@ -278,7 +278,7 @@ commit with the key. The finding names that commit, COMMIT below. These lines pr
 GitHub that hold it:
 
 ```text
-git fetch origin
+git fetch --prune origin
 git branch -r --contains COMMIT
 ```
 
@@ -286,25 +286,47 @@ Ask the person which of them are theirs. A branch that is not theirs is not your
 the person, who takes it to whoever pushed that branch.
 
 For a branch of the person's own, `a-short-name` below, and with their word, make a new branch from
-the default branch and bring the work over:
+the default branch and bring the work over. The first two lines give this computer's `a-short-name`
+the commits GitHub holds along with its own, whether or not the computer had the branch:
 
 ```text
+git switch a-short-name
+git merge --no-edit origin/a-short-name
 git switch -c a-new-name origin/DEFAULT
 git merge --squash a-short-name
 ```
 
-Take the key out of the files. Then commit, keeping each `Tests removed or skipped:` line of the old
-commits, look as step 3 says, delete the old branch on GitHub, and open a new pull request:
+Where the first merge stops on a conflict, correct the files it names, `git add` them and
+`git commit --no-edit` before the next line.
+
+Take the key out of the files. The old branch's pull request is not always the one you are sending,
+so find it:
+
+```text
+gh pr list --head a-short-name --state all --json number,state
+```
+
+The number of the one whose state is `OPEN` stands as OLD below. Then commit, keeping each
+`Tests removed or skipped:` line of the old commits, look as step 3 says, delete the old branch on
+GitHub, and open a new pull request:
 
 ```text
 git add FILES
 git commit -m "What the change does"
-gh pr close NUMBER --delete-branch
+gh pr close OLD --delete-branch
 git push -u origin a-new-name
 gh pr create --title "What the change does" --body-file BODY
 ```
 
-Where the old branch has no pull request, `git push origin --delete a-short-name` deletes it.
+Where the list is empty or holds no `OPEN` one, `git push origin --delete a-short-name` stands in
+place of the `gh pr close` line, and `git branch -D a-short-name` then removes this computer's copy,
+which holds the key too. Where the old branch was the one you were sending, the new pull request's
+number is NUMBER from here.
+
+Once the old branch is gone, whoever deleted it, run the two lines that print the branches again:
+they print none when no branch on GitHub holds the key. Where the old branch was not the one you are
+sending, then switch back to the branch you are sending and close and reopen its pull request, with
+the lines step 6 gives, which starts a new run.
 
 A key that is already in the default branch's history is not yours to clear. Say so, and have the
 person take it to the owner of `savannainstitute/.github`, the repository of the standards.

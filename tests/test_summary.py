@@ -144,7 +144,7 @@ def test_the_summary_says_which_format_changes_the_patch_may_lack(
 def test_each_failed_step_says_what_to_correct(
     repository, standards, tmp_path, files, expected
 ):
-    """No step but Coverage fails nowhere here, which has no targets to miss."""
+    """Each step fails in one case, but Coverage: no target is set here."""
     files = {"README.md": README, **files}
     if any(path.endswith(".ts") for path in files):
         web_project(repository, files)

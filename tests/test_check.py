@@ -427,7 +427,7 @@ def test_a_run_leaves_nothing_outside_the_folder(
 ):
     repository.commit({"README.md": README, **files})
     outside = tmp_path / "outside"
-    # Windows makes the last in a home that has none.
+    # A run on a conda project makes the last, empty, in a home without it.
     for name in (*OUTSIDE, "USERPROFILE/AppData/Roaming"):
         (outside / name).mkdir(parents=True)
     named = {name: str(outside / name) for name in OUTSIDE}

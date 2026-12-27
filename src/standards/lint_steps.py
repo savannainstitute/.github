@@ -17,11 +17,15 @@ POINTER = re.compile(r"^[0-9a-f]+ - (.+)$", re.M)
 FOUND = 3
 # The name gitleaks reads at the top of the folder it scans.
 IGNORED = ".gitleaksignore"
+# What gitleaks prints for a finding in a commit: commit:file:rule:line.
+FINGERPRINT = re.compile(r"[0-9a-f]{40}:.+:[^:]+:[0-9]+")
 REVOKE = f"""\
 Revoke each key where it was issued.
-If the commit cannot be taken out of the history, then list the key in a file \
-named {IGNORED} at the top of the repository, one line for each finding.
-The lines to add:"""
+A key in a commit that cannot be taken out of the history, such as one on the \
+default branch, still fails this step after that.
+To let it pass, add the lines below to a file named {IGNORED} at the top of \
+the repository. Each line names a commit and a place in a file, and holds no \
+key."""
 
 
 def large_files(run):
@@ -42,9 +46,18 @@ def large_files(run):
 
 
 def listed(path):
-    """Return how many findings a file of gitleaks' ignore format lists."""
-    lines = map(str.strip, path.read_text("utf-8", "replace").splitlines())
-    return sum(bool(line) and not line.startswith("#") for line in lines)
+    """Return the findings an ignore file lists, and each other line's number.
+
+    A blank line and a comment are neither.
+    """
+    findings, others = [], []
+    lines = path.read_text("utf-8-sig", "replace").split("\n")
+    for number, line in enumerate(map(str.strip, lines), 1):
+        if FINGERPRINT.fullmatch(line):
+            findings.append(line)
+        elif line and not line.startswith("#"):
+            others.append(number)
+    return list(dict.fromkeys(findings)), others
 
 
 def reported(path):
@@ -64,14 +77,30 @@ def secrets(run):
     """Look for a secret anywhere in the history.
 
     A finding the repository lists in its .gitleaksignore is left out, and
-    the summary says how many it lists.
+    the summary says how many it lists. A line there that lists none fails
+    the step before the scan.
     """
     ignored = run.checkout.folder / IGNORED
+    skipped = []
     if ignored.is_file():
+        findings, others = listed(ignored)
+        if others:
+            named = ", ".join(f"line {number}" for number in others)
+            return Outcome(
+                FAILED,
+                f"Take {named} out of {IGNORED}. Each line there has to be "
+                "one that the Secrets step printed for a finding, or a "
+                "comment that starts with #.",
+            )
+        count = len(findings)
         run.notes.append(
-            f"{IGNORED} lists {listed(ignored)} finding(s) for the secret "
-            "scan to skip."
+            f"The secret scan skips the {count} "
+            f"finding{'' if count == 1 else 's'} that {IGNORED} lists."
         )
+        # gitleaks takes a byte order mark for a part of the first line.
+        copy = run.folder / "listed.txt"
+        copy.write_text("\n".join(findings), "utf-8", newline="\n")
+        skipped = [f"--gitleaks-ignore-path={copy}"]
     report = run.folder / "secrets.json"
     code, _ = run.call(
         machine.downloaded("gitleaks", run.folder),
@@ -81,6 +110,7 @@ def secrets(run):
         "--ignore-gitleaks-allow",
         "--exit-code",
         FOUND,
+        *skipped,
         "--redact",
         "--no-banner",
         f"--report-path={report}",
@@ -98,8 +128,9 @@ def secrets(run):
         place = f"{one['File']}:{one['StartLine']}"
         print(f"{place}: {one['RuleID']}, in commit {one['Commit']}")
     print(REVOKE)
-    for one in found:
-        print(one["Fingerprint"])
+    # Two keys on one line of one commit have one fingerprint.
+    for line in dict.fromkeys(one["Fingerprint"] for one in found):
+        print(line)
     return ended(code)
 
 

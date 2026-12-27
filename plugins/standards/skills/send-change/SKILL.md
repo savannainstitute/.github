@@ -339,8 +339,9 @@ the lines step 6 gives, which starts a new run.
 A key that is already in the default branch's history stays there, so its finding is listed. Do this
 only once the person says that the key is revoked where it was issued. Then add to a file named
 `.gitleaksignore`, at the top of the repository, the line that the Secrets step prints for each
-finding, which names the commit. Commit the file and push it with the change. A `gitleaks:allow`
-comment clears no finding.
+finding, which names the commit. Commit the file and push it with the change. A branch made before
+the default branch held that file keeps failing until `origin/DEFAULT` is merged into it. A
+`gitleaks:allow` comment clears no finding.
 
 ## A pull request from a fork
 

@@ -292,6 +292,61 @@ def test_tests_that_run_no_code_of_the_repository_fail_by_name(start):
     assert "none of the repository's code" in outcome.note
 
 
+def configured(options, *, code):
+    """Return a project's files with these options in pytest's addopts."""
+    settings = {"pytest.ini": f"[pytest]\naddopts = {options}\n"}
+    if code:
+        return {**PACKAGE, **settings}
+    test = "def test_sum():\n    assert 1 + 1 == 2\n"
+    return {"tests/test_sum.py": test, **settings}
+
+
+CODE = pytest.mark.parametrize("code", [False, True], ids=["no-code", "code"])
+
+
+def test_a_setting_that_deselects_a_test_fails_the_tests(start, capsys):
+    more = "\n\ndef test_less():\n    assert sums.less(3, 1) == 2\n"
+    files = configured("-k add", code=True)
+    files["tests/test_sums.py"] += more
+    assert state_of(start(files)) == "failed"
+    assert "  tests/test_sums.py::test_less" in capsys.readouterr().out
+
+
+@CODE
+@pytest.mark.parametrize("options", ["--help", "-p no:standards_needs_count"])
+def test_a_setting_that_keeps_pytest_from_its_tests_fails_by_name(
+    start, options, code
+):
+    """The second is the name of the part of the plugin that counts."""
+    run = start(configured(options, code=code))
+    python_steps.environment(run)
+    with pytest.raises(StepFailedError, match="counted no test"):
+        python_steps.tests(run)
+
+
+@pytest.mark.parametrize("options", ["--fixtures", "--fixtures-per-test"])
+def test_a_setting_that_lists_the_fixtures_alone_fails_by_name(start, options):
+    """For these pytest collects the tests, and ends as passed whatever."""
+    run = start(configured(options, code=False))
+    python_steps.environment(run)
+    with pytest.raises(StepFailedError, match=r"left out 1 test\(s\)"):
+        python_steps.tests(run)
+
+
+@CODE
+def test_a_setting_that_unloads_the_plugin_by_name_changes_nothing(
+    start, capsys, code
+):
+    """The check names the plugin after the settings, so it is loaded."""
+    files = configured("-p no:standards_needs", code=code)
+    files["tests/test_gpu.py"] = (
+        'import pytest\n\n\n@pytest.mark.needs("a GPU")\n'
+        "def test_gpu():\n    assert 1 + 1 == 3\n"
+    )
+    assert state_of(start(files)) == "passed"
+    assert "1 test(s) left out" in capsys.readouterr().out
+
+
 def test_a_repository_with_no_python_test_needs_no_environment(start):
     run = start({"a.py": '"""A."""\n'})
     assert python_steps.environment(run).state == "not needed"

@@ -6,6 +6,7 @@ holds the project and its test extra, and tests with no code beside them one
 that holds pytest alone.
 """
 
+import json
 import re
 import shutil
 import tomllib
@@ -169,6 +170,26 @@ def environment(run):
     return ended(0)
 
 
+def check_counts(report):
+    """Raise StepFailedError where pytest passed and did not run its tests.
+
+    report is the file the plugin writes its counts in.
+    """
+    try:
+        left_out = json.loads(report.read_text("utf-8"))["left_out"]
+    except (FileNotFoundError, ValueError) as error:
+        raise StepFailedError(
+            "pytest ended as passed and counted no test. Take what ends it "
+            "before the tests run out of the project's pytest settings and "
+            "conftest.py."
+        ) from error
+    if left_out:
+        raise StepFailedError(
+            f"pytest ended as passed and left out {left_out} test(s), named "
+            "above. Take the setting out."
+        )
+
+
 def tests(run):
     """Run the Python tests, measuring coverage where there is code."""
     if run.python is None:
@@ -178,18 +199,20 @@ def tests(run):
     source = tools.PACKAGE / "pytest_needs.py"
     shutil.copyfile(source, plugin / f"{PLUGIN}.py")
     env = run.python.env | {"PYTHONPATH": str(plugin)}
+    counts = run.folder / "needs.json"
     pytest = ["pytest", "-p", PLUGIN, "--no-needs", "--strict-markers"]
-    pytest.append("tests")
-    if not code_files(run):
-        return ended(run.call(*run.python.start, "-m", *pytest, env=env)[0])
-    coverage = [run.python.path, "-m", "coverage"]
-    code, _ = run.call(
-        *(*run.python.start, "-m", "coverage", "run", "--source=."),
-        *(f"--omit={OMIT}", "-m", *pytest),
-        env=env,
-    )
+    pytest += [f"--needs-report={counts}", "tests"]
+    measured = bool(code_files(run))
+    if measured:
+        measure = ["coverage", "run", "--source=.", f"--omit={OMIT}", "-m"]
+        pytest = [*measure, *pytest]
+    code, _ = run.call(*run.python.start, "-m", *pytest, env=env)
     if code:
         return ended(code)
+    check_counts(counts)
+    if not measured:
+        return ended(0)
+    coverage = [run.python.path, "-m", "coverage"]
     report = run.report("python.xml")
     run.reports.append(report)
     code, output = run.call(*coverage, "report", "--skip-empty", env=env)

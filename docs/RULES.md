@@ -304,6 +304,45 @@ Scope: files under data/.
 Each file under data/ must be listed in data/README.md with its source, date, license, units, and
 input or output status. Add the missing entry or move a file that does not belong in data/.
 
+## What the test steps read of a project
+
+The test steps start each language's own test program in the repository, and that program reads the
+project's settings:
+
+- pytest reads one settings file, the first it finds in `tests/` and then in the folders above it:
+  pytest.toml, .pytest.toml, pytest.ini, .pytest.ini, or a pyproject.toml, tox.ini or setup.cfg with
+  a section for pytest. It also runs the conftest.py files, and each pytest plugin that the
+  project's `test` extra or its environment.yml installs.
+- coverage reads .coveragerc, .coveragerc.toml, setup.cfg, tox.ini or pyproject.toml. They change
+  which lines are measured, and no test.
+- vitest reads the project's vitest.config file, or its vite.config file where there is none.
+- The Types step reads tsconfig.json. It runs no test.
+- testthat runs the helper and setup files of `tests/testthat/`, and each R step that starts in the
+  repository runs the project's .Rprofile.
+
+Each of these fails the test step:
+
+- A pytest setting or plugin that leaves out a test pytest had collected, such as `-k`, `-m`,
+  `--deselect`, `--collect-only`, `--setup-only` or a conftest.py that deselects. The step names
+  each test left out. A test marked `needs` with a reason is not one of them.
+- `--ignore` or `--ignore-glob` in pytest's settings.
+- A setting that ends pytest before the tests run, such as `--help` or `--fixtures`.
+- A setting that has pytest-xdist distribute the tests, since the check counts them in one process.
+- An R test that skips with no `needs()`.
+
+The check does not see a test that is never collected, so each of these can leave one out and pass:
+
+- a Python test file or folder kept out by `python_files` or `norecursedirs`, or by `collect_ignore`
+  or `collect_ignore_glob` in a conftest.py
+- a Python test kept out by `python_classes` or `python_functions`
+- a Python test file that `--last-failed` passes over, on a computer that holds pytest's cache of an
+  earlier run
+- a test kept out by any vitest setting, such as `include` or `exclude`
+- a file in `tests/testthat/` whose name does not start with test
+
+A skip written in the code is no setting. The rule `silenced-check` reads the line it is on, and not
+whether the test ran.
+
 ## Maintaining this reference
 
 The rule descriptions are generated from `src/standards/rules.py` using `standards render-rules`.

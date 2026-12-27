@@ -40,6 +40,32 @@ def test_blocking_and_advisory_requirements_are_separate():
         assert f"\n### {rule.id}\n" in section
 
 
+def test_the_page_says_which_settings_the_test_steps_read():
+    """The names of pytest's and coverage's files are the ones each tries."""
+    text = " ".join(render_rules.render().split())
+    section = text.split("## What the test steps read of a project ")[1]
+    section = section.split(" ## ")[0]
+    for name in (
+        *("pytest.toml", ".pytest.toml", "pytest.ini", ".pytest.ini"),
+        *("pyproject.toml", "tox.ini", "setup.cfg", "conftest.py"),
+        *("`test` extra", ".coveragerc", ".coveragerc.toml"),
+        *("vitest.config", "vite.config", "tsconfig.json"),
+        *("helper", "setup", ".Rprofile"),
+    ):
+        assert name in section, name
+    fails, unseen = section.split("The check does not see")
+    for name in (
+        *("`--deselect`", "`--ignore`", "`--ignore-glob`", "`--help`"),
+        "pytest-xdist",
+    ):
+        assert name in fails, name
+    for name in (
+        *("python_files", "norecursedirs", "collect_ignore"),
+        *("python_classes", "python_functions", "vitest"),
+    ):
+        assert name in unseen, name
+
+
 def test_no_rule_names_a_hook_the_hosted_check_or_a_copied_file():
     gone = ("pre-commit", "hosted", "repository settings", "standards-adopt")
     for rule in rules.RULES:

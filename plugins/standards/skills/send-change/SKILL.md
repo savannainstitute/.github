@@ -292,8 +292,30 @@ Ask the person which of them are theirs. A branch that is not theirs is not your
 the person, who takes it to whoever pushed that branch.
 
 For a branch of the person's own, `a-short-name` below, and with their word, make a new branch from
-the default branch and bring the work over. The first two lines give this computer's `a-short-name`
-the commits GitHub holds along with its own, whether or not the computer had the branch:
+the default branch and bring the work over.
+
+First move the person's own files out of the way. Where the old branch tracks a file that this
+folder holds as an ignored file of the person's own, the four lines below put the branch's copy in
+its place with no warning. These two lines find such files, from any folder of the repository:
+
+```text
+git ls-files --others --ignored --exclude-standard --directory --full-name -- ":/"
+git ls-tree -r --name-only --full-tree origin/a-short-name -- PATHS
+```
+
+The first prints the files and folders here that git ignores and does not track. PATHS are all that
+it printed, a folder among them, each in quotes. Where the first line prints nothing, leave the
+second out, since with no PATHS it prints every file of the branch. Run the second again with
+`a-short-name` in place of `origin/a-short-name`, for this computer's own branch. Where the computer
+has no such branch, git says that the name is not valid, and the first run has found all there is.
+Where either line prints a name inside double quotes, run both again with
+`git -c core.quotePath=false` in place of `git`, which prints the letters of the name as they are.
+
+Move each file the second line prints that the folder holds to a place outside the repository. Its
+path begins at the repository's top folder.
+
+The first two of the four lines give this computer's `a-short-name` the commits GitHub holds along
+with its own, whether or not the computer had the branch:
 
 ```text
 git switch a-short-name
@@ -305,6 +327,16 @@ git merge --squash a-short-name
 Where the first merge stops on a conflict, correct the files it names, `git add` them and
 `git commit --no-edit` before the next line. Where the squash stops on one, correct the files it
 names and `git add` them: the commit below takes them.
+
+For each file moved out, run this line with its path as FILE, which takes the branch's copy out of
+the commit below:
+
+```text
+git restore --staged -- ":/FILE"
+```
+
+Then move the person's copy back over the branch's copy, which is still in the folder, and tell the
+person which files were moved out and put back.
 
 Take the key out of the files. The old branch's pull request is not always the one you are sending,
 so find it:

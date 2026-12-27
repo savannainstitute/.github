@@ -178,17 +178,19 @@ repo. For a public test fixture, add the comment and the cited allowlist entry.
 
 Scope: the pull request's changes.
 
-A change that removes a test function must say why in a commit message of the change, on a line that
-begins `Tests removed or skipped:`. A later commit of the same change may carry the line. Write the
-removed tests and the reason after those words, on the same line, or retain the test.
+A change that removes a test function must say why in a commit message of the change, a merge
+commit's included, on a line that begins `Tests removed or skipped:`. A later commit of the same
+change may carry the line. Write the removed tests and the reason after those words, on the same
+line, or retain the test.
 
 ### attribution
 
 Scope: commit messages and the pull request text.
 
-Commit messages and pull request descriptions must omit coding-tool attribution, including
-model-vendor co-author trailers, generated-with statements, and vendor noreply addresses. Remove the
-attribution and turn off the coding tool's automatic credit in your own settings.
+Commit messages, those of merge commits included, and pull request descriptions must omit
+coding-tool attribution, including model-vendor co-author trailers, generated-with statements, and
+vendor noreply addresses. Remove the attribution and turn off the coding tool's automatic credit in
+your own settings.
 
 ```text
 Co-authored-by: Claude <noreply@anthropic.com>
@@ -303,6 +305,51 @@ Scope: files under data/.
 
 Each file under data/ must be listed in data/README.md with its source, date, license, units, and
 input or output status. Add the missing entry or move a file that does not belong in data/.
+
+## What the test steps read of a project
+
+The test steps start each language's own test program in the repository, and that program reads the
+project's settings:
+
+- pytest reads one settings file, the first it finds in `tests/` and then in the folders above it:
+  pytest.toml, .pytest.toml, pytest.ini, .pytest.ini, or a pyproject.toml, tox.ini or setup.cfg with
+  a section for pytest. It also runs the conftest.py files, and each pytest plugin that the
+  project's `test` extra or its environment.yml installs.
+- coverage reads .coveragerc, .coveragerc.toml, setup.cfg, tox.ini or pyproject.toml. They change
+  which lines are measured, and no test.
+- vitest reads the project's vitest.config file, or its vite.config file where there is none.
+- The Types step reads tsconfig.json. It runs no test.
+- testthat runs the helper and setup files of `tests/testthat/`, and each R step that starts in the
+  repository runs the project's .Rprofile.
+
+Each of these fails the test step:
+
+- A pytest setting or plugin that leaves out a test pytest had collected, such as `-k`, `-m`,
+  `--deselect`, `--collect-only`, `--setup-only` or a conftest.py that deselects. The step names
+  each test left out. A test marked `needs` with a reason is not one of them.
+- `--ignore` or `--ignore-glob` in pytest's settings.
+- A setting that ends pytest before the tests run, such as `--help` or `--fixtures`.
+- A setting that spreads the tests over several processes with pytest-xdist, such as `-n`. The check
+  runs them one after another.
+- `--cov` in pytest's settings, in a repository with Python code outside its tests. It turns on
+  pytest-cov, which measures coverage in the check's place.
+- An R test that skips with no `needs()`.
+
+The check does not see a test that is never collected, so each of these can leave one out and pass:
+
+- a Python test file or folder kept out by `python_files` or `norecursedirs`, or by
+  `collect_ignore`, `collect_ignore_glob` or a `pytest_ignore_collect` hook in a conftest.py
+- a Python test kept out by `python_classes` or `python_functions`
+- a test of a `unittest.TestCase` class where `addopts` holds `-p no:unittest`
+- a test that its file imports from another, where the settings hold
+  `collect_imported_tests = false`
+- a Python test file that `--last-failed` passes over, on a computer that holds pytest's cache of an
+  earlier run
+- a test kept out by any vitest setting, such as `include` or `exclude`
+- a file in `tests/testthat/` whose name does not start with test
+
+A skip written in the code is no setting. The rule `silenced-check` reads the line it is on, and not
+whether the test ran.
 
 ## Maintaining this reference
 

@@ -94,6 +94,14 @@ pull request too when it was open before the rule reached the repository, since 
 for it by itself. A finding in a commit's message that a later commit cannot clear, such as credit
 to a coding tool, needs a new branch with a new message and a new pull request.
 
+A password, token or key that the check found is revoked first, where it was issued, since a later
+commit does not take it out of the history. Where its commit cannot be taken out of the history,
+such as one on the default branch, then list the finding in a file named `.gitleaksignore` at the
+top of the repository. The check prints the line to add for each finding, which names the commit,
+and any other line but a comment fails the check. Commit the file and push. A branch made before the
+file was added keeps failing until you merge the default branch into it. A `gitleaks:allow` comment
+clears no finding.
+
 If a finding is wrong or a rule blocks valid work, open an
 [issue](https://github.com/savannainstitute/.github/issues/new) with the rule ID and what it
 stopped. The issue is public: keep private examples out of it.

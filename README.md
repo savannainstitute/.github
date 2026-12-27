@@ -87,14 +87,21 @@ among them. They run in the check's R tests step, so GitHub runs them on the pul
 
 ## Where a repository's exception is recorded
 
-Here. Each repository that needs one has a folder named for it on GitHub, and an exception reaches
-the check by a pull request here:
+Here, for all but the secret scan. Each repository that needs one has a folder named for it on
+GitHub, and an exception reaches the check by a pull request here. That pull request comes from a
+fork, since only this repository's owner pushes a branch here.
 
 - `src/standards/overrides/<repository>/exempt.yaml` exempts a file from a rule, with a reason.
 - `src/standards/overrides/<repository>/public_fixtures.yaml` lists published test logins.
 - `src/standards/overrides/<repository>/coverage.yaml` sets coverage targets.
 
 [Per-repository exceptions](src/standards/overrides/README.md) shows each file.
+
+An exception to the secret scan is recorded in the repository that has the finding, for a key in a
+commit that cannot be taken out of the history. First the key is revoked where it was issued. Then
+the finding is listed, by its commit, in a file named .gitleaksignore at the top of that repository.
+The check prints the line to add for each finding, and any other line but a comment fails the check.
+Its summary says how many findings the file lists. A `gitleaks:allow` comment clears no finding.
 
 What a rule itself accepts is written in the repository it concerns: a silenced finding with its
 reason, a test marked with what it needs, the `Tests removed or skipped:` line of a commit message,

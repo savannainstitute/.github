@@ -122,7 +122,9 @@ def installed_versions(rig, env, version, install):
     # rig puts R where this computer keeps it; its own pak would go to the home.
     code, _ = call([rig, "add", version, "--without-pak"], Path.cwd(), env)
     if code:
-        raise CannotRunError(f"rig could not install R {version}; see above.")
+        raise CannotRunError(
+            f"rig could not install R {version}. This step's lines say why."
+        )
     return rig_answer(rig, env, "list")
 
 
@@ -170,7 +172,7 @@ def why_not(output, windows):
             "An R package has to be compiled and no compiler was found. "
             "Run: rig add rtools"
         )
-    return "The R packages did not install; see above."
+    return "The R packages did not install. This step's lines say why."
 
 
 def install(folder, path, env, name, *arguments):
@@ -216,7 +218,9 @@ def package_library(run, path, shared):
         env=env,
     )
     if code:
-        raise StepFailedError("The package itself did not install; see above.")
+        raise StepFailedError(
+            "The package itself did not install. This step's lines say why."
+        )
     return library
 
 

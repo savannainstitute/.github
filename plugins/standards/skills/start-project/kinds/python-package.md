@@ -79,11 +79,13 @@ where = ["src"]
 ```
 
 - Leave `[project.scripts]` out when there is no command.
-- List under `dependencies` every package that the code or a test imports, other than pytest and
-  coverage. The check installs what `dependencies` lists and brings pytest and coverage itself, and
-  it does not install the `test` extra. So a package that only a test imports is listed there too,
-  or its import fails on GitHub while the test passes on this computer.
-- `test` holds pytest, for the run on this computer.
+- List under `dependencies` every package that the code imports.
+- A package that only a test imports is listed under `test`, beside pytest, which is there for the
+  run on this computer. On GitHub the check installs the project with its `test` extra, and brings
+  its own version of pytest and of coverage: a `test` extra that does not allow those versions fails
+  the check.
+- Write the key as `test`, in this table. The check does not read a `test` extra that setuptools
+  makes dynamic, a key spelled any other way, or `[dependency-groups]`.
 
 ## `src/plotmeans/__init__.py`
 
@@ -119,8 +121,8 @@ uv pip install -e ".[test]"
 uv run --no-sync pytest
 ```
 
-The check makes an environment of its own on Python 3.13 with what `dependencies` lists, so a
-package that is not listed there fails the check even where this computer has it.
+The check makes an environment of its own on Python 3.13 with what `dependencies` and `test` list,
+so a package that neither lists fails the check even where this computer has it.
 
 ## What the README adds
 

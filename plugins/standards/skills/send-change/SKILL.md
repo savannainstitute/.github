@@ -292,51 +292,71 @@ Ask the person which of them are theirs. A branch that is not theirs is not your
 the person, who takes it to whoever pushed that branch.
 
 For a branch of the person's own, `a-short-name` below, and with their word, make a new branch from
-the default branch and bring the work over.
-
-First move the person's own files out of the way. Where the old branch tracks a file that this
-folder holds as an ignored file of the person's own, the four lines below put the branch's copy in
-its place with no warning. These two lines find such files, from any folder of the repository:
+the default branch and bring the work over. The first three lines give this computer's
+`a-short-name` the commits GitHub holds along with its own, whether or not the computer had the
+branch:
 
 ```text
-git ls-files --others --ignored --exclude-standard --directory --full-name -- ":/"
-git ls-tree -r --name-only --full-tree origin/a-short-name -- PATHS
+git switch --no-overwrite-ignore --detach origin/a-short-name
+git switch --no-overwrite-ignore a-short-name
+git merge --no-edit origin/a-short-name
+git switch --no-overwrite-ignore -c a-new-name origin/DEFAULT
+git merge --squash a-short-name
 ```
 
-The first prints the files and folders here that git ignores and does not track. PATHS are all that
-it printed, a folder among them, each in quotes. Where the first line prints nothing, leave the
-second out, since with no PATHS it prints every file of the branch. Run the second again with
-`a-short-name` in place of `origin/a-short-name`, for this computer's own branch. Where the computer
-has no such branch, git says that the name is not valid, and the first run has found all there is.
-Where either line prints a name inside double quotes, run both again with
-`git -c core.quotePath=false` in place of `git`, which prints the letters of the name as they are.
+A branch can track a file that this folder holds as an ignored file of the person's own, and git
+writes over such a file with no warning. `--no-overwrite-ignore` has git refuse the switch instead.
+A merge has no such refusal, so run all five lines in this order: the first writes what GitHub's
+branch holds by a switch, before a merge could.
 
-Move each file the second line prints that the folder holds to a place outside the repository. Its
-path begins at the repository's top folder.
+Where git refuses a line over untracked files, which it says would be overwritten or lost, it names
+each path on a line of its own, after a tab. Move what the folder holds at each of these paths,
+whatever the case of its letters, into a new, empty folder outside the repository, and run the same
+line again. Any other refusal is not about these files, so read it and deal with it first.
 
-The first two of the four lines give this computer's `a-short-name` the commits GitHub holds along
-with its own, whether or not the computer had the branch:
+In the lines that move a path, NAME is the path as git printed it, FILE is that path as the folder
+spells it, TOP is what `git rev-parse --show-toplevel` prints, and OUT is the full path of the new
+folder. In Git Bash:
 
 ```text
-git switch a-short-name
-git merge --no-edit origin/a-short-name
-git switch -c a-new-name origin/DEFAULT
-git merge --squash a-short-name
+mkdir -p "$(dirname "OUT/FILE")" && mv "TOP/FILE" "OUT/FILE"
+```
+
+In PowerShell:
+
+```text
+New-Item -ItemType Directory -Force (Split-Path "OUT/FILE"); Move-Item -LiteralPath "TOP/FILE" -Destination "OUT/FILE"
 ```
 
 Where the first merge stops on a conflict, correct the files it names, `git add` them and
 `git commit --no-edit` before the next line. Where the squash stops on one, correct the files it
 names and `git add` them: the commit below takes them.
 
-For each file moved out, run this line with its path as FILE, which takes the branch's copy out of
-the commit below:
+When the five lines are through, see to each path moved out. Where the path of the person's file now
+holds a folder, or the path of their folder now holds a file, leave theirs in OUT, tell the person
+where it is, and run none of the lines below for it. Otherwise take the branch's copy out of the
+commit:
 
 ```text
-git restore --staged -- ":/FILE"
+git restore --staged -- ":/NAME"
 ```
 
-Then move the person's copy back over the branch's copy, which is still in the folder, and tell the
-person which files were moved out and put back.
+Where git answers that this did not match any file it knows, the branch holds no such file, so go
+on. Then move the person's copy back, over the branch's copy where there is one. In Git Bash:
+
+```text
+mkdir -p "$(dirname "TOP/FILE")" && mv -f "OUT/FILE" "TOP/FILE"
+```
+
+In PowerShell:
+
+```text
+New-Item -ItemType Directory -Force (Split-Path "TOP/FILE"); Move-Item -Force -LiteralPath "OUT/FILE" -Destination "TOP/FILE"
+```
+
+Tell the person which files were moved out and put back. A file put back that the default branch
+tracks now shows as changed: leave it out of the commit and tell the person. The old branch's own
+change to such a file is not in the new commit either, so tell them that too.
 
 Take the key out of the files. The old branch's pull request is not always the one you are sending,
 so find it:

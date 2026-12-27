@@ -7,6 +7,7 @@ import shlex
 import subprocess
 import tomllib
 from pathlib import Path
+from typing import NamedTuple
 
 import pytest
 import yaml
@@ -460,122 +461,182 @@ def code_blocks(text):
     return re.findall(r"^```text\n(.*?)^```", text, re.M | re.S)
 
 
-@pytest.mark.parametrize(
-    ("here", "pushed_since", "files"),
-    [
-        (None, False, {"work.txt"}),
-        ([], False, {"work.txt"}),
-        (["local.txt"], False, {"work.txt", "local.txt"}),
-        (["local.txt"], True, {"work.txt", "local.txt", "since.txt"}),
-    ],
-    ids=["on-github-alone", "the-same", "computer-ahead", "each-ahead"],
-)
-def test_the_work_of_a_keys_branch_comes_over(
-    repository, tmp_path, here, pushed_since, files
-):
-    section = read_skill("send-change").split("## A key that was pushed")[1]
-    [block] = [b for b in code_blocks(section) if "merge --squash" in b]
-    repository.commit({"README.md": "# A\n"})
-    repository.push()
-    repository.git("switch", "-q", "-c", "a-short-name")
-    repository.commit({"work.txt": "work\n"})
-    repository.git("push", "-q", "origin", "a-short-name")
-
-    other = tmp_path / "other"
-    repository.git("clone", "-q", repository.origin.as_posix(), str(other))
-    if here is not None:
-        repository.git("switch", "-q", "a-short-name", folder=other)
-        for name in here:
-            (other / name).write_text("here\n", encoding="utf-8")
-            repository.git("add", name, folder=other)
-            repository.git("commit", "-q", "-m", "Here", folder=other)
-        repository.git("switch", "-q", "main", folder=other)
-    if pushed_since:
-        repository.commit({"since.txt": "since\n"})
-        repository.git("push", "-q", "origin", "a-short-name")
-    repository.git("fetch", "-q", "origin", folder=other)
-
-    for line in block.splitlines():
-        args = shlex.split(line.replace("DEFAULT", "main"))[1:]
-        repository.git(*args, folder=other)
-    staged = repository.git("diff", "--cached", "--name-only", folder=other)
-    assert set(staged.split()) == files
-
-
-# Ignored files of the old branch; git quotes the second name by default.
+# Ignored files a key's commit adds in most states; git would quote the second.
 KEPT = ("settings.py", "local data/site cl\u00e9.txt")
-# What the default branch holds in p.csv, a file it tracks and ignores.
+# The person's own in most states: the same two, and one no branch holds.
+MINE = (*KEPT, "local data/mine.txt")
+IGNORED = "settings.py\nlocal data/\ndata/\nblob\n*.csv\n"
+KEY = "the branch's\n"
+OWN = "the person's\n"
+# A file the default branch tracks and ignores.
 ROWS = "1\n2\n3\n4\n5\n"
 
 
+class State(NamedTuple):
+    """A key's branch, the person's folder, and how both are to end."""
+
+    keys: tuple
+    mine: tuple
+    named: tuple
+    holds: dict
+    staged: set
+    main: dict
+    outside: dict
+
+
+def a_state(keys=KEPT, mine=MINE, named=None, added=(), **more):
+    """Return a state where each file of the person's own stays as theirs."""
+    outside = more.get("outside", {})
+    holds = dict.fromkeys(mine, OWN) | more.get("holds", {})
+    return State(
+        keys,
+        mine,
+        keys if named is None else named,
+        {name: text for name, text in holds.items() if name not in outside},
+        {"A work.txt", *added},
+        more.get("main", {}),
+        outside,
+    )
+
+
+HELD_AS_THE_BRANCHS = a_state(
+    mine=(),
+    named=(),
+    added=[f"A {name}" for name in KEPT],
+    holds=dict.fromkeys(KEPT, KEY),
+)
+STATES = {
+    "on-github-alone": a_state(),
+    "the-same": a_state(keys=(), mine=()),
+    "computer-ahead": a_state(added=["A local.txt"]),
+    "each-ahead": a_state(
+        keys=("since.txt",),
+        mine=(),
+        named=(),
+        added=["A local.txt", "A since.txt"],
+    ),
+    "computer-behind": a_state(),
+    "never-pushed": a_state(),
+    "the-default-tracks-another": a_state(
+        main={"p.csv": ROWS}, holds={"p.csv": ROWS}
+    ),
+    "checked-out": HELD_AS_THE_BRANCHS,
+    "no-copy-here": HELD_AS_THE_BRANCHS,
+    "both-changed": a_state(
+        keys=(*KEPT, "p.csv"),
+        named=KEPT,
+        added=["M p.csv"],
+        main={"p.csv": ROWS},
+        holds={"p.csv": ROWS.replace("1", "branch").replace("5", "main")},
+    ),
+    "case-file": a_state(
+        keys=("settings.py",), mine=("Settings.py",), named=("settings.py",)
+    ),
+    "case-folder": a_state(
+        keys=("data/site.csv",),
+        mine=("Data/site.csv",),
+        named=("data/site.csv",),
+    ),
+    "third-default-only": a_state(
+        keys=(), mine=("p.csv",), named=("p.csv",), main={"p.csv": ROWS}
+    ),
+    "third-both": a_state(
+        keys=("p.csv",), mine=("p.csv",), main={"p.csv": ROWS}
+    ),
+    "template": a_state(
+        keys=("settings.py",),
+        mine=("settings.py",),
+        main={"settings.py": "a template\n"},
+    ),
+    "ahead-true": a_state(added=["A local.txt"]),
+    "removed-here": a_state(keys=KEPT[1:], mine=KEPT[1:]),
+    "a-folder-at-the-files-path": a_state(
+        keys=("blob/x",),
+        mine=("blob",),
+        named=("blob",),
+        added=["A blob/x"],
+        holds={"blob/x": KEY},
+        outside={"blob": OWN},
+    ),
+    "a-file-at-the-folders-path": a_state(
+        keys=("blob",),
+        mine=("blob/mine.txt",),
+        added=["A blob"],
+        holds={"blob": KEY},
+        outside={"blob/mine.txt": OWN},
+    ),
+}
+
+
+def write(path, text):
+    """Write one file, making the folders it lies in."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline="\n")
+
+
 def a_keys_branch(repository, other, state):
-    """Make a key's branch and the person's folder, in one of its states.
+    """Put a key's branch on GitHub, clone it, and leave the clone in a state."""
+    case, git, here = STATES[state], repository.git, repository.folder
+    branchs = dict.fromkeys(case.keys, KEY)
+    if "p.csv" in branchs:
+        branchs["p.csv"] = ROWS.replace("1", "branch")
 
-    Return what each file of that folder is to hold once the work is over.
-    """
-    origin = repository.origin.as_posix()
+    def commit(folder, files):
+        """Write the files and commit them, ignored or not."""
+        for name, text in files.items():
+            write(folder / name, text)
+        git("add", "-f", "--", *files, folder=folder)
+        git("commit", "-q", "-m", "Change", folder=folder)
 
-    def write(folder, name, text):
-        """Write one file of a folder, making the folder it lies in."""
-        (folder / name).parent.mkdir(exist_ok=True)
-        (folder / name).write_text(text, encoding="utf-8", newline="\n")
+    def untrack(folder):
+        """Commit the key's files as no longer tracked, and keep them."""
+        git("rm", "-q", "--cached", "--", *case.keys, folder=folder)
+        git("commit", "-q", "-m", "Untrack", folder=folder)
 
-    def track_the_files(folder):
-        """Commit the ignored files on the branch a folder has checked out."""
-        for name in KEPT:
-            write(folder, name, "the branch's\n")
-        repository.git("add", "-f", *KEPT, folder=folder)
-        repository.git("commit", "-q", "-m", "Key", folder=folder)
+    def clone():
+        """Clone the origin as the person's folder."""
+        git("clone", "-q", repository.origin.as_posix(), str(other))
 
-    ignored = "settings.py\nlocal data/\n*.csv\n"
-    repository.write({"README.md": "# A\n", ".gitignore": ignored})
-    repository.write({"sub/x.txt": "x\n"})
-    has_rows = state in ("the-default-tracks-another", "both-changed")
-    if has_rows:
-        repository.write({"p.csv": ROWS})
-        repository.git("add", "-f", "p.csv")
-    repository.commit({})
+    commit(here, {".gitignore": IGNORED, "README.md": "# A\n", "sub/x": "x\n"})
+    git("branch", "third")
+    git("push", "-q", "origin", "third")
+    if case.main:
+        commit(here, case.main)
     repository.push()
-    repository.git("switch", "-q", "-c", "a-short-name")
-    repository.commit({"work.txt": "work\n"})
-    if state == "both-changed":
-        repository.commit({"p.csv": ROWS.replace("1", "branch")})
-    repository.git("push", "-q", "origin", "a-short-name")
-    if state == "computer-behind":
-        repository.git("clone", "-q", origin, str(other))
-        repository.git("switch", "-q", "a-short-name", folder=other)
-    if state != "never-pushed":
-        track_the_files(repository.folder)
-        repository.git("push", "-q", "origin", "a-short-name")
-    if state != "computer-behind":
-        repository.git("clone", "-q", origin, str(other))
-    if state in ("computer-ahead", "checked-out", "never-pushed"):
-        repository.git("switch", "-q", "a-short-name", folder=other)
-    if state == "computer-ahead":
-        write(other, "local.txt", "here\n")
-        repository.git("add", "local.txt", folder=other)
-        repository.git("commit", "-q", "-m", "Here", folder=other)
+    base = "third" if state == "third-default-only" else "main"
+    git("switch", "-q", "-c", "a-short-name", base)
+    commit(here, {"work.txt": "work\n"})
+    git("push", "-q", "origin", "a-short-name")
+    if state in ("computer-behind", "ahead-true", "each-ahead"):
+        clone()
+        git("switch", "-q", "a-short-name", folder=other)
+    if case.keys and state != "never-pushed":
+        commit(here, branchs)
+        if state == "template":
+            untrack(here)
+        git("push", "-q", "origin", "a-short-name")
+    if not other.exists():
+        clone()
+    on_it = ("the-same", "computer-ahead", "never-pushed", "checked-out")
+    if state in (*on_it, "removed-here", "template"):
+        git("switch", "-q", "a-short-name", folder=other)
+    if state in ("computer-ahead", "ahead-true", "each-ahead"):
+        commit(other, {"local.txt": "here\n"})
     if state == "never-pushed":
-        track_the_files(other)
-    if state != "checked-out":
-        repository.git("switch", "-q", "main", folder=other)
+        commit(other, branchs)
+    if state == "removed-here":
+        untrack(other)
+    if state.startswith("third"):
+        git("switch", "-q", "third", folder=other)
+    elif state not in ("checked-out", "removed-here", "template"):
+        git("switch", "-q", "main", folder=other)
     if state == "both-changed":
-        repository.git("switch", "-q", "main")
-        repository.commit({"p.csv": ROWS.replace("5", "main")})
+        git("switch", "-q", "main")
+        commit(here, {"p.csv": ROWS.replace("5", "main")})
         repository.push()
-    holds = dict.fromkeys(KEPT, b"the branch's\n")
-    if state not in ("checked-out", "no-copy-here"):
-        holds = dict.fromkeys(KEPT, b"the person's\n")
-        holds["local data/mine.txt"] = b"mine\n"
-        for name, text in holds.items():
-            write(other, name, text.decode())
-    if state == "the-default-tracks-another":
-        holds["p.csv"] = ROWS.encode()
-    if state == "both-changed":
-        merged = ROWS.replace("1", "branch").replace("5", "main")
-        holds["p.csv"] = merged.encode()
-    repository.git("fetch", "-q", "origin", folder=other)
-    return holds
+    for name in case.mine:
+        write(other / name, OWN)
+    git("fetch", "-q", "origin", folder=other)
 
 
 def in_shell(program, line, folder):
@@ -604,72 +665,111 @@ def in_shell(program, line, folder):
     )
 
 
+def refused(message):
+    """Return the paths git names as untracked files in a line's way."""
+    names, listed = [], False
+    for line in message.splitlines():
+        if line.startswith("error: "):
+            listed = "untracked" in line
+        elif listed and line.startswith("\t"):
+            names.append(line[1:])
+    return names
+
+
+def on_disk(top, name):
+    """Return the path a folder holds at a name, spelled as it spells it."""
+    parts = []
+    for part in name.split("/"):
+        held = os.listdir(top.joinpath(*parts))
+        if part not in held:
+            [part] = [x for x in held if x.casefold() == part.casefold()]
+        parts.append(part)
+    return "/".join(parts)
+
+
 def bring_over(program, folder, other, aside):
     """Do what the page says to bring a key's branch over, from one folder.
 
-    Every command is the page's own line. What is moved out of the folder
-    follows from what those lines print. Return the names moved out.
+    Every command is the page's own line, and what is moved follows from what
+    git prints. Return the paths git named.
     """
     section = read_skill("send-change").split("## A key that was pushed")[1]
     blocks = code_blocks(section)
-    [four] = [block for block in blocks if "merge --squash" in block]
+    [five] = [block for block in blocks if "merge --squash" in block]
     lines = [line for block in blocks for line in block.splitlines()]
-    finds = [line for line in lines if line.startswith("git ls-")]
-    restores = [line for line in lines if line.startswith("git restore")]
-    unquoted = re.findall(r"`(git -c core\.quotePath=\w+)`", flat(section))
+    moved = {}
+
+    def filled(line, name):
+        """Return a line of the page with its placeholders filled in."""
+        words = {
+            "NAME": name,
+            "FILE": moved[name],
+            "TOP": other.as_posix(),
+            "OUT": aside.as_posix(),
+        }
+        return re.sub("NAME|FILE|TOP|OUT", lambda word: words[word[0]], line)
+
+    def moves():
+        """Return the shell's lines that move a path out, and back."""
+        start = "mkdir " if program == "bash" else "New-Item "
+        away, back = [line for line in lines if line.startswith(start)]
+        return away, back
 
     def ran(line):
-        """Run one line, which has to succeed, and return what it prints."""
+        """Run a line that has to succeed."""
         done = in_shell(program, line, folder)
         assert done.returncode == 0, f"{line}\n{done.stderr}"
-        return done.stdout.splitlines()
 
-    def found(git):
-        """Return what the two lines print, each started as given."""
-        listing, tracked = (line.replace("git", git, 1) for line in finds)
-        ignored = ran(listing)
-        # The page leaves the second line out where the first prints nothing.
-        if not ignored:
-            return [], []
-        paths = " ".join(f"'{name}'" for name in ignored)
-        tracked = tracked.replace("PATHS", paths)
-        held = ran(tracked)
-        here = in_shell(program, tracked.replace("origin/", ""), folder)
-        if here.returncode:
-            assert "Not a valid object name" in here.stderr
-        return ignored, held + here.stdout.splitlines()
-
-    moved = set()
-    if finds:
-        assert section.index(finds[0]) < section.index(four)
-        ignored, held = found("git")
-        if unquoted and any(name[0] == '"' for name in ignored + held):
-            ignored, held = found(unquoted[0])
-        moved = {name for name in held if (other / name).is_file()}
-    for name in moved:
-        (aside / name).parent.mkdir(parents=True, exist_ok=True)
-        os.replace(other / name, aside / name)
-    for line in four.splitlines():
-        ran(line.replace("DEFAULT", "main"))
-    for name in moved:
-        [restore] = restores
-        ran(restore.replace("FILE", name))
-        os.replace(aside / name, other / name)
-    return moved
+    for line in five.splitlines():
+        for _ in range(3):
+            done = in_shell(program, line.replace("DEFAULT", "main"), folder)
+            if not done.returncode:
+                break
+            names = refused(done.stderr)
+            assert names, f"{line}\n{done.stderr}"
+            for name in names:
+                assert name not in moved
+                moved[name] = on_disk(other, name)
+                ran(filled(moves()[0], name))
+        assert done.returncode == 0, f"{line}\n{done.stderr}"
+    for name, file in moved.items():
+        now, theirs = other / file, aside / file
+        # The page leaves theirs outside where a folder and a file swapped.
+        if now.exists() and now.is_dir() != theirs.is_dir():
+            continue
+        [restore] = [x for x in lines if x.startswith("git restore")]
+        done = in_shell(program, filled(restore, name), folder)
+        if done.returncode:
+            assert "did not match" in done.stderr, done.stderr
+        ran(filled(moves()[1], name))
+    return set(moved)
 
 
-def test_the_four_lines_alone_write_over_a_file_the_folder_ignores(
+def texts(folder, names):
+    """Return what each named file of a folder holds, None where it is not."""
+    return {
+        name: (folder / name).read_text(encoding="utf-8")
+        if (folder / name).is_file()
+        else None
+        for name in names
+    }
+
+
+def test_without_the_flag_a_switch_writes_over_an_ignored_file(
     repository, tmp_path
 ):
     section = read_skill("send-change").split("## A key that was pushed")[1]
-    [block] = [b for b in code_blocks(section) if "merge --squash" in b]
+    [line] = [
+        line
+        for block in code_blocks(section)
+        for line in block.splitlines()
+        if re.fullmatch(r"git switch( --[a-z-]+)* a-short-name", line)
+    ]
     other = tmp_path / "other"
     a_keys_branch(repository, other, "on-github-alone")
-    for line in block.splitlines():
-        args = shlex.split(line.replace("DEFAULT", "main"))[1:]
-        repository.git(*args, folder=other)
-    for name in KEPT:
-        assert (other / name).read_bytes() == b"the branch's\n"
+    bare = line.replace(" --no-overwrite-ignore", "")
+    repository.git(*shlex.split(bare)[1:], folder=other)
+    assert texts(other, KEPT) == dict.fromkeys(KEPT, KEY)
 
 
 @pytest.mark.parametrize("below", ["", "sub"], ids=["top", "subfolder"])
@@ -687,45 +787,50 @@ def test_the_four_lines_alone_write_over_a_file_the_folder_ignores(
 def test_the_pages_lines_keep_a_persons_files_in_each_shell(
     repository, tmp_path, program, below
 ):
-    other = tmp_path / "other"
-    holds = a_keys_branch(repository, other, "computer-ahead")
-    moved = bring_over(program, other / below, other, tmp_path / "aside")
-    assert {name: (other / name).read_bytes() for name in holds} == holds
-    assert moved == set(KEPT)
-    names = repository.git("diff", "--cached", "--name-status", folder=other)
-    assert set(names.split("\n")) == {"A\twork.txt", "A\tlocal.txt"}
+    other, case = tmp_path / "other", STATES["ahead-true"]
+    a_keys_branch(repository, other, "ahead-true")
+    named = bring_over(program, other / below, other, tmp_path / "aside")
+    assert texts(other, case.holds) == case.holds
+    assert named == set(case.named)
+    diff = ("diff", "--cached", "--name-status")
+    staged = repository.git(*diff, folder=other)
+    assert set(staged.replace("\t", " ").split("\n")) == case.staged
+
+
+# On a file system that keeps letter case apart, git has nothing to refuse.
+CASE = pytest.mark.needs("a file system that takes Data/ and data/ for one")
 
 
 @pytest.mark.parametrize(
-    ("state", "staged"),
+    "state",
     [
-        ("on-github-alone", {"A work.txt"}),
-        ("computer-ahead", {"A work.txt", "A local.txt"}),
-        ("computer-behind", {"A work.txt"}),
-        ("never-pushed", {"A work.txt"}),
-        ("the-default-tracks-another", {"A work.txt"}),
-        ("checked-out", {"A work.txt", *(f"A {name}" for name in KEPT)}),
-        ("no-copy-here", {"A work.txt", *(f"A {name}" for name in KEPT)}),
-        ("both-changed", {"A work.txt", "M p.csv"}),
+        pytest.param(name, marks=CASE) if name.startswith("case-") else name
+        for name in STATES
     ],
 )
 def test_bringing_a_keys_branch_over_leaves_each_file_as_it_is_to_be(
-    repository, tmp_path, state, staged
+    repository, tmp_path, state
 ):
     """An ignored file of the person's own is kept, and the rest comes over.
 
     The lines are run in a subfolder, as a session may be.
     """
-    other = tmp_path / "other"
-    holds = a_keys_branch(repository, other, state)
-    moved = bring_over("bash", other / "sub", other, tmp_path / "aside")
-    assert {name: (other / name).read_bytes() for name in holds} == holds
-    # Only the person's own copies are moved, never a file main tracks.
-    own = state not in ("checked-out", "no-copy-here")
-    assert moved == (set(KEPT) if own else set())
+    other, aside = tmp_path / "other", tmp_path / "aside"
+    case = STATES[state]
+    a_keys_branch(repository, other, state)
+    named = bring_over("bash", other / "sub", other, aside)
+    assert texts(other, case.holds) == case.holds
+    assert texts(aside, case.outside) == case.outside
+    # A folder the switches emptied comes back as the branch spells it.
+    spelled = [on_disk(other, name).split("/")[-1] for name in case.holds]
+    assert spelled == [name.split("/")[-1] for name in case.holds]
+    assert named == set(case.named)
     diff = ("-c", "core.quotePath=false", "diff", "--cached", "--name-status")
-    names = repository.git(*diff, folder=other)
-    assert set(names.replace("\t", " ").split("\n")) == staged
+    staged = repository.git(*diff, folder=other)
+    assert set(staged.replace("\t", " ").split("\n")) == case.staged
+    # A file put back that the default branch tracks shows as changed.
+    changed = repository.git("diff", "--name-only", folder=other)
+    assert set(changed.splitlines()) == set(case.mine) & set(case.main)
 
 
 @pytest.mark.parametrize("ignorecase", ["true", "false"])
@@ -1090,13 +1195,16 @@ REVISIONS = {
     "a-file-the-keys-branch-tracks-and-the-folder-ignores": (
         SEND,
         (
-            "holds as an ignored file of the person's own",
-            "Where the first line prints nothing, leave the second out",
-            "to a place outside the repository",
-            "move the person's copy back",
+            "`--no-overwrite-ignore` has git refuse",
+            "A merge has no such refusal",
+            "into a new, empty folder outside the repository",
+            "run the same line again",
+            "Any other refusal is not about these files",
+            "run none of the lines below for it",
+            "leave it out of the commit and tell the person",
             "which files were moved out and put back",
         ),
-        (),
+        ("git ls-files", "git ls-tree", "core.quotePath"),
     ),
     "a-fork-without-claude": (
         "CONTRIBUTING.md",

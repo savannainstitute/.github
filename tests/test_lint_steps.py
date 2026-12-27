@@ -1,8 +1,10 @@
 """The steps that read files, each on a planted checkout."""
 
+import sys
+
 import pytest
 
-from standards import checkout, lint_steps
+from standards import check, checkout, lint_steps
 from standards.run import Run
 
 LFS = "*.png filter=lfs diff=lfs merge=lfs -text\n"
@@ -64,6 +66,179 @@ def test_a_secret_removed_in_a_later_commit_is_still_found(
     run = start({"a.txt": "nothing\n"})
     assert lint_steps.secrets(run).state == "failed"
     assert token not in capsys.readouterr().out
+
+
+# Random characters in the shape of a GitHub token, whole in no file here.
+FIRST_KEY = "ghp_" + "x7Kq2mZ9vLw4Rt8Yb3Nc6Hd1Js5Fg0PaUeXi"
+SECOND_KEY = "ghp_" + "Q3nB8tVz5Wc1Mk7Rj4Xs9Lf2Yh6Dp0GaEuTo"
+
+
+def listing(commit, path):
+    """Return the line that lists the key on a file's first line."""
+    return f"{commit}:{path}:github-pat:1"
+
+
+def test_a_key_in_the_history_is_printed_with_the_line_that_lists_it(
+    repository, start, capsys
+):
+    commit = repository.commit({"docs/a.txt": f"token = {FIRST_KEY}\n"})
+    run = start({"docs/a.txt": "nothing\n"})
+    assert lint_steps.secrets(run).state == "failed"
+    printed = capsys.readouterr().out
+    assert f"docs/a.txt:1: github-pat, in commit {commit}\n" in printed
+    assert printed.count("Revoke each key where it was issued") == 1
+    assert f"\n{listing(commit, 'docs/a.txt')}\n" in printed
+    assert run.notes == []
+
+
+def test_a_listed_key_passes_and_the_summary_says_one_is_listed(
+    repository, start
+):
+    commit = repository.commit({"a.txt": f"token = {FIRST_KEY}\n"})
+    listed = f"# Revoked.\n\n{listing(commit, 'a.txt')}\n"
+    run = start({"a.txt": "nothing\n", ".gitleaksignore": listed})
+    assert lint_steps.secrets(run).state == "passed"
+    said = "The secret scan skips the 1 finding that .gitleaksignore lists."
+    assert said in check.summary(run)
+
+
+def test_two_listed_keys_pass_and_the_summary_says_two_are_listed(
+    repository, start
+):
+    first = repository.commit({"a.txt": f"token = {FIRST_KEY}\n"})
+    second = repository.commit({"b.txt": f"token = {SECOND_KEY}\n"})
+    listed = f"{listing(first, 'a.txt')}\n{listing(second, 'b.txt')}\n"
+    run = start({".gitleaksignore": listed})
+    assert lint_steps.secrets(run).state == "passed"
+    said = "The secret scan skips the 2 findings that .gitleaksignore lists."
+    assert said in check.summary(run)
+
+
+def test_a_list_saved_with_a_byte_order_mark_clears_its_first_line(
+    repository, start
+):
+    """The mark is what some Windows editors put before a file's text."""
+    commit = repository.commit({"a.txt": f"token = {FIRST_KEY}\n"})
+    run = start({".gitleaksignore": f"\ufeff{listing(commit, 'a.txt')}\n"})
+    assert lint_steps.secrets(run).state == "passed"
+    said = "The secret scan skips the 1 finding that .gitleaksignore lists."
+    assert said in check.summary(run)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        pytest.param("a.txt:github-pat:1", id="no-commit"),
+        pytest.param("a.txt", id="a-file-alone"),
+        pytest.param("{commit:.7}:a.txt:github-pat:1", id="a-short-commit"),
+        pytest.param("{commit}:a.txt:github-pat", id="no-line-number"),
+        pytest.param("{commit}:a.txt:github-pat:1 # old", id="words-after"),
+    ],
+)
+def test_a_list_with_a_line_the_step_does_not_print_fails_before_the_scan(
+    repository, start, capsys, line
+):
+    """The key is listed as it should be, so nothing else fails the step."""
+    commit = repository.commit({"a.txt": f"token = {FIRST_KEY}\n"})
+    wrong = line.format(commit=commit)
+    listed = f"# Revoked.\n{listing(commit, 'a.txt')}\n\n{wrong}\n"
+    run = start({".gitleaksignore": listed})
+    outcome = lint_steps.secrets(run)
+    assert outcome.state == "failed"
+    assert outcome.note.startswith("Take line 4 out of .gitleaksignore.")
+    assert "one that the Secrets step printed for a finding" in outcome.note
+    assert capsys.readouterr().out == ""
+
+
+def test_two_keys_on_one_line_print_the_line_to_add_once(
+    repository, start, capsys
+):
+    commit = repository.commit({"a.txt": f"{FIRST_KEY} {SECOND_KEY}\n"})
+    run = start({"a.txt": "nothing\n"})
+    assert lint_steps.secrets(run).state == "failed"
+    printed = capsys.readouterr().out.splitlines()
+    assert printed.count(f"a.txt:1: github-pat, in commit {commit}") == 2
+    assert printed.count(listing(commit, "a.txt")) == 1
+
+
+def test_a_second_key_that_is_not_listed_is_the_only_one_printed(
+    repository, start, capsys
+):
+    first = repository.commit({"a.txt": f"token = {FIRST_KEY}\n"})
+    second = repository.commit({"b.txt": f"token = {SECOND_KEY}\n"})
+    run = start({".gitleaksignore": f"{listing(first, 'a.txt')}\n"})
+    assert lint_steps.secrets(run).state == "failed"
+    printed = capsys.readouterr().out
+    assert f"\n{listing(second, 'b.txt')}\n" in printed
+    assert first not in printed
+
+
+def test_a_comment_on_the_line_of_a_key_does_not_clear_it(
+    repository, start, capsys
+):
+    line = f"token = {FIRST_KEY}  # gitleaks:allow\n"
+    commit = repository.commit({"a.txt": line})
+    run = start({"a.txt": "nothing\n"})
+    assert lint_steps.secrets(run).state == "failed"
+    assert commit in capsys.readouterr().out
+
+
+def test_a_repositorys_own_gitleaks_settings_clear_no_key(
+    repository, start, capsys
+):
+    """The settings leave out every path."""
+    commit = repository.commit({"a.txt": f"token = {FIRST_KEY}\n"})
+    run = start({".gitleaks.toml": "[allowlist]\npaths = ['''.*''']\n"})
+    assert lint_steps.secrets(run).state == "failed"
+    assert f"\n{listing(commit, 'a.txt')}\n" in capsys.readouterr().out
+
+
+# It leaves the report it is given, or none, and ends with the code given.
+GITLEAKS = """
+import sys
+from pathlib import Path
+
+code, report = {code!r}, {report!r}
+[path] = [a for a in sys.argv if a.startswith("--report-path=")]
+if report is not None:
+    Path(path.partition("=")[2]).write_text(report)
+raise SystemExit(code)
+"""
+
+
+class RunWithStandIn(Run):
+    """A run whose first program is replaced by a planted Python script."""
+
+    script = None
+
+    def call(self, *command, env=None):
+        """Run the script with the program's arguments."""
+        return super().call(sys.executable, self.script, *command[1:], env=env)
+
+
+@pytest.mark.parametrize(
+    ("code", "report"),
+    [
+        pytest.param(1, None, id="an-error-of-its-own"),
+        pytest.param(126, None, id="an-unknown-flag"),
+        pytest.param(3, None, id="no-report"),
+        pytest.param(3, "", id="an-empty-report"),
+        pytest.param(3, '[{"File": ', id="a-broken-report"),
+        pytest.param(3, "{}", id="a-report-that-is-no-list"),
+        pytest.param(3, "[]", id="a-report-with-no-finding"),
+    ],
+)
+def test_a_secret_scan_that_did_not_finish_could_not_run(
+    repository, tmp_path, code, report
+):
+    repository.commit({"a.txt": "nothing\n"})
+    made = checkout.at(repository.folder, None)
+    run = RunWithStandIn(made, tmp_path / "run")
+    run.script = tmp_path / "gitleaks.py"
+    run.script.write_text(GITLEAKS.format(code=code, report=report))
+    outcome = check.answer(run, lint_steps.secrets)
+    assert outcome.state == "could not run"
+    assert "secret scan" in outcome.note
 
 
 def test_a_file_git_does_not_track_is_no_yaml_finding(start):

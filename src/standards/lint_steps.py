@@ -13,6 +13,19 @@ MARKDOWNLINT = (".markdownlint*", "*/.markdownlint*")
 PYTHON = ("*.py", "*.pyw", "*.ipynb")
 # Git LFS prints a dash after the id of a file that is still its pointer.
 POINTER = re.compile(r"^[0-9a-f]+ - (.+)$", re.M)
+# gitleaks 8.30.1 exits 1 on its own error and 126 on a flag it does not know.
+FOUND = 3
+# The name gitleaks reads at the top of the folder it scans.
+IGNORED = ".gitleaksignore"
+# What gitleaks prints for a finding in a commit: commit:file:rule:line.
+FINGERPRINT = re.compile(r"[0-9a-f]{40}:.+:[^:]+:[0-9]+")
+REVOKE = f"""\
+Revoke each key where it was issued.
+A key in a commit that cannot be taken out of the history, such as one on the \
+default branch, still fails this step after that.
+To let it pass, add the lines below to a file named {IGNORED} at the top of \
+the repository. Each line names a commit and a place in a file, and holds no \
+key."""
 
 
 def large_files(run):
@@ -32,24 +45,92 @@ def large_files(run):
     return ended(code)
 
 
+def listed(path):
+    """Return the findings an ignore file lists, and each other line's number.
+
+    A blank line and a comment are neither.
+    """
+    findings, others = [], []
+    lines = path.read_text("utf-8-sig", "replace").split("\n")
+    for number, line in enumerate(map(str.strip, lines), 1):
+        if FINGERPRINT.fullmatch(line):
+            findings.append(line)
+        elif line and not line.startswith("#"):
+            others.append(number)
+    return list(dict.fromkeys(findings)), others
+
+
+def reported(path):
+    """Return the findings in gitleaks' report, or raise CannotRunError."""
+    try:
+        found = json.loads(path.read_text("utf-8"))
+    except (OSError, ValueError):
+        found = None
+    if not isinstance(found, list) or not found:
+        raise machine.CannotRunError(
+            "The secret scan found a key and left no report that can be read."
+        )
+    return found
+
+
 def secrets(run):
-    """Look for a secret anywhere in the history."""
+    """Look for a secret anywhere in the history.
+
+    A finding the repository lists in its .gitleaksignore is left out, and
+    the summary says how many it lists. A line there that lists none fails
+    the step before the scan.
+    """
+    ignored = run.checkout.folder / IGNORED
+    skipped = []
+    if ignored.is_file():
+        findings, others = listed(ignored)
+        if others:
+            named = ", ".join(f"line {number}" for number in others)
+            return Outcome(
+                FAILED,
+                f"Take {named} out of {IGNORED}. Each line there has to be "
+                "one that the Secrets step printed for a finding, or a "
+                "comment that starts with #.",
+            )
+        count = len(findings)
+        run.notes.append(
+            f"The secret scan skips the {count} "
+            f"finding{'' if count == 1 else 's'} that {IGNORED} lists."
+        )
+        # gitleaks takes a byte order mark for a part of the first line.
+        copy = run.folder / "listed.txt"
+        copy.write_text("\n".join(findings), "utf-8", newline="\n")
+        skipped = [f"--gitleaks-ignore-path={copy}"]
     report = run.folder / "secrets.json"
     code, _ = run.call(
         machine.downloaded("gitleaks", run.folder),
         "git",
         "--config",
         tools.config_path("gitleaks.toml"),
+        "--ignore-gitleaks-allow",
+        "--exit-code",
+        FOUND,
+        *skipped,
         "--redact",
         "--no-banner",
         f"--report-path={report}",
         ".",
     )
+    if code == 0:
+        return ended(code)
+    if code != FOUND:
+        raise machine.CannotRunError(
+            f"The secret scan stopped with exit code {code}; see above."
+        )
+    found = reported(report)
     # gitleaks prints a place only beside the name and email of the author.
-    found = json.loads(report.read_text("utf-8")) if report.is_file() else []
     for one in found:
         place = f"{one['File']}:{one['StartLine']}"
         print(f"{place}: {one['RuleID']}, in commit {one['Commit']}")
+    print(REVOKE)
+    # Two keys on one line of one commit have one fingerprint.
+    for line in dict.fromkeys(one["Fingerprint"] for one in found):
+        print(line)
     return ended(code)
 
 

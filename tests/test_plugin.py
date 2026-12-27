@@ -1095,11 +1095,15 @@ REVISIONS = {
     "what-the-secret-scan-reads-in-a-repository": (
         "src/standards/overrides/README.md",
         (
-            "The secret scan also takes one from inside the repository",
-            "`gitleaks:allow`",
-            "`.gitleaksignore`",
+            "the secret scan takes its exceptions from the repository it reads, "
+            "in a file named .gitleaksignore at its top",
+            "First the key is revoked where it was issued",
+            "A `gitleaks:allow` comment clears no finding",
         ),
-        ("The checks read no settings from the repository they check",),
+        (
+            "The checks read no settings from the repository they check",
+            "leaves out a line that carries",
+        ),
     ),
 }
 

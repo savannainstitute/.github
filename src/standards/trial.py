@@ -5,6 +5,7 @@ no code of a cloned repository runs. What one prints and the other does not is
 printed, and written to the run's summary page where GitHub names one.
 """
 
+import difflib
 import re
 import shutil
 import subprocess
@@ -99,25 +100,37 @@ def alike(line):
     return line
 
 
-def beyond(lines, others):
-    """Return the lines that others holds fewer times, one for each missing."""
-    held = Counter(map(alike, others))
-    found = []
-    for line in lines:
-        key = alike(line)
-        if held[key]:
-            held[key] -= 1
-        else:
-            found.append(line)
-    return found
-
-
 def differences(before, after):
-    """Return what after drops (-) and adds (+), whatever the order."""
-    return [
-        *(f"- {line}" for line in beyond(before, after)),
-        *(f"+ {line}" for line in beyond(after, before)),
-    ]
+    """Return what after adds (+) and drops (-), with the lines around.
+
+    A line is marked only as often as one side holds it more than the other,
+    so one that only moved is not, and a hunk with no mark is left out.
+    """
+    old, new = [*map(alike, before)], [*map(alike, after)]
+    dropped = Counter(old) - Counter(new)
+    added = Counter(new) - Counter(old)
+    matcher = difflib.SequenceMatcher(None, old, new, autojunk=False)
+    lines = []
+    for group in matcher.get_grouped_opcodes():
+        hunk, marked = [], False
+        for tag, first, last, start, end in group:
+            if tag == "equal":
+                hunk += [f"  {line}" for line in after[start:end]]
+                continue
+            for place in range(first, last):
+                if dropped[old[place]]:
+                    dropped[old[place]] -= 1
+                    hunk.append(f"- {before[place]}")
+                    marked = True
+            for place in range(start, end):
+                mark = " "
+                if added[new[place]]:
+                    added[new[place]] -= 1
+                    mark, marked = "+", True
+                hunk.append(f"{mark} {after[place]}")
+        if marked:
+            lines += hunk
+    return lines
 
 
 def compared(before, after, clone):

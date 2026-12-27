@@ -227,7 +227,46 @@ def test_only_the_line_added_or_gone_is_shown_beside_a_moved_one(
     assert result.returncode == 0, result.stdout
     one = part(result.stdout, "one")
     diff = one.split("```diff\n")[1].split("```")[0].splitlines()
-    assert diff == ["== Rules", *changed], one
+    assert [line for line in diff if line[:2] in ("+ ", "- ")] == changed, one
+
+
+# yamllint names a file on its own line, above what it found there.
+FEWER = ["a.yml", "  1:5 spaces", "b.yml", "  1:5 spaces"]
+MORE = ["a.yml", "  1:1 start", "  1:5 spaces"]
+MORE += ["b.yml", "  1:1 start", "  1:5 spaces"]
+
+
+def under_each_file(mark):
+    """Return the report's lines where each file has one finding marked."""
+    lines = []
+    for name in ("a.yml", "b.yml"):
+        lines += [f"  {name}", f"{mark}   1:1 start", "    1:5 spaces"]
+    return lines
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "shown"),
+    [
+        (FEWER, MORE, under_each_file("+")),
+        (MORE, FEWER, under_each_file("-")),
+        (
+            ["x", "y", *"12345678"],
+            ["y", "x", *"12345678", "new"],
+            ["  6", "  7", "  8", "+ new"],
+        ),
+    ],
+    ids=["added", "gone", "a move far from the added line"],
+)
+def test_a_marked_line_is_shown_with_the_lines_around_it(
+    clones, tried, tmp_path, before, after, shown
+):
+    folder = clones({"one": {"a.txt": "a\n"}})
+    old = printing(tmp_path / "old", *before)
+    result = tried(old, printing(tmp_path / "new", *after), folder)
+    assert result.returncode == 0, result.stdout
+    one = part(result.stdout, "one")
+    diff = one.split("```diff\n")[1].split("```")[0].splitlines()
+    assert diff == ["== Rules", *shown], one
 
 
 @pytest.mark.parametrize(

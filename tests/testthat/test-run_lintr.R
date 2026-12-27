@@ -1,18 +1,20 @@
+# Write each file's lines under the folder.
+plant <- function(folder, given) {
+  for (name in names(given)) {
+    path <- file.path(folder, name)
+    dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+    writeLines(given[[name]], path)
+  }
+}
+
 run_lintr_on <- function(files, untracked = list()) {
   repo <- withr::local_tempdir(.local_envir = parent.frame())
-  plant <- function(given) {
-    for (name in names(given)) {
-      path <- file.path(repo, name)
-      dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
-      writeLines(given[[name]], path)
-    }
-  }
-  plant(files)
+  plant(repo, files)
   system2("git", c("-C", shQuote(repo), "init", "--quiet"))
   # Git's word on line endings is no part of a test's output.
   add <- c("-c", "core.safecrlf=false", "add", "--all")
   system2("git", c("-C", shQuote(repo), add))
-  plant(untracked)
+  plant(repo, untracked)
   script <- testthat::test_path(
     "..",
     "..",
@@ -250,4 +252,97 @@ test_that("with no name to declare, the script makes no list of its own", {
   expected <- c(".__global__", "1 lint(s)")
   expect_identical(reported(without_folder$output), expected)
   expect_identical(reported(without_name$output), expected)
+})
+
+# Names run_lintr.R works with, none of which a linted repository may borrow.
+script_names <- c(
+  "arguments",
+  "repo_dir",
+  "tools_library",
+  "file_argument",
+  "script_dir",
+  "central_linters",
+  "is_package",
+  "lint_repo",
+  "default_exclusions",
+  "renv_scripts",
+  "git_arguments",
+  "untracked"
+)
+
+# `lints` is the control: the script assigns it only after it has linted.
+reads <- function(name) paste0("c(", name, ", lints)")
+
+for (name in script_names) {
+  test_that(paste("with no package, an undefined", name, "is reported"), {
+    files <- list(define("read_names", reads(name)))
+    names(files) <- in_r("read_names.R")
+    result <- run_lintr_on(files)
+    expect_identical(result$status, 1L)
+    expect_identical(reported(result$output), c(name, "lints", "2 lint(s)"))
+  })
+}
+
+# The files of a package whose R folder holds the given files.
+as_package <- function(r_files) {
+  description <- "Package: standardsinstalled\nVersion: 0.1.0"
+  c(list(DESCRIPTION = description, NAMESPACE = ""), r_files)
+}
+
+# Install the package until envir ends; return an R_LIBS that holds it.
+local_installed <- function(files, envir = parent.frame()) {
+  source <- withr::local_tempdir(.local_envir = envir)
+  library <- withr::local_tempdir(.local_envir = envir)
+  plant(source, files)
+  utils::install.packages(
+    source,
+    lib = library,
+    repos = NULL,
+    type = "source",
+    quiet = TRUE
+  )
+  stopifnot(dir.exists(file.path(library, "standardsinstalled")))
+  paste(c(library, Sys.getenv("R_LIBS")), collapse = .Platform$path.sep)
+}
+
+provides <- list(define("provided", "values"))
+names(provides) <- in_r("provides.R")
+provider <- as_package(provides)
+with_provider <- local_installed(provider, testthat::teardown_env())
+
+for (name in script_names) {
+  test_that(paste("in an installed package,", name, "is reported"), {
+    withr::local_envvar(R_LIBS = with_provider)
+    # A lintr that did not find the package would report provided() too.
+    body <- paste0("provided(", reads(name), ")")
+    files <- provider
+    files[[in_r("read_names.R")]] <- define("read_names", body)
+    result <- run_lintr_on(files)
+    expect_identical(result$status, 1L)
+    expect_identical(reported(result$output), c(name, "lints", "2 lint(s)"))
+  })
+}
+
+assigns <- list(
+  "repo_dir <- \"plots\"",
+  define("read_name", "c(repo_dir, values)")
+)
+names(assigns) <- c(in_r("settings.R"), in_r("read_name.R"))
+
+test_that("with no package, a name another file of R assigns passes", {
+  expect_no_lint(run_lintr_on(assigns))
+})
+
+test_that("in an installed package, a name another file assigns passes", {
+  files <- as_package(assigns)
+  withr::local_envvar(R_LIBS = local_installed(files))
+  expect_no_lint(run_lintr_on(files))
+})
+
+test_that("the check's R scripts, planted where they sit, give no lint", {
+  folder <- testthat::test_path("..", "..", "src", "standards", "r")
+  paths <- list.files(folder, pattern = "[.]R$", full.names = TRUE)
+  files <- lapply(paths, readLines, encoding = "UTF-8")
+  names(files) <- file.path("src", "standards", "r", basename(paths))
+  expect_no_lint(run_lintr_on(files))
 })

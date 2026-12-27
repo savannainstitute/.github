@@ -484,17 +484,19 @@ class State(NamedTuple):
     outside: dict
 
 
-def a_state(keys=KEPT, mine=MINE, named=None, added=(), **more):
+def a_state(
+    keys=KEPT, mine=MINE, named=None, added=(), holds=(), main=(), outside=()
+):
     """Return a state where each file of the person's own stays as theirs."""
-    outside = more.get("outside", {})
-    holds = dict.fromkeys(mine, OWN) | more.get("holds", {})
+    outside = dict(outside)
+    held = dict.fromkeys(mine, OWN) | dict(holds)
     return State(
         keys,
         mine,
         keys if named is None else named,
-        {name: text for name, text in holds.items() if name not in outside},
+        {name: text for name, text in held.items() if name not in outside},
         {"A work.txt", *added},
-        more.get("main", {}),
+        dict(main),
         outside,
     )
 

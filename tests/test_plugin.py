@@ -671,8 +671,12 @@ REVISIONS = {
     ),
     "test-extra": (
         KIND + "python-package.md",
-        ("does not install the `test` extra",),
-        ("under `test` when only a test does", "that the file leaves out"),
+        (
+            "A package that only a test imports is listed under `test`",
+            "the check installs the project with its `test` extra",
+            "`[dependency-groups]`",
+        ),
+        ("does not install the `test` extra", "that the file leaves out"),
     ),
     "package-test-docstrings": (
         KIND + "python-package.md",

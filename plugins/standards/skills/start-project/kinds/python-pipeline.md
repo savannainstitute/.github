@@ -94,7 +94,8 @@ where = ["src"]
 ```
 
 A package that comes from pip goes under `dependencies` here. One that comes from conda goes in
-`environment.yml`, and is not listed twice.
+`environment.yml`, and is not listed twice. The check installs no extra by itself here, so keep the
+line `-e .[test]` in `environment.yml`, which brings the packages that only a test imports.
 
 ## The command
 

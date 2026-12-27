@@ -1,5 +1,6 @@
 """The Python tests run in an environment made from what declares it."""
 
+import json
 import re
 from itertools import count
 from pathlib import Path
@@ -7,7 +8,7 @@ from pathlib import Path
 import pytest
 from conftest import stand_in
 
-from standards import checkout, python_steps
+from standards import check, checkout, python_steps
 from standards.machine import StepFailedError
 from standards.run import Run
 
@@ -129,6 +130,143 @@ def test_a_project_that_does_not_install_fails_the_step(start):
 def test_a_manifest_that_cannot_be_read_fails_by_name(start, text, named):
     with pytest.raises(StepFailedError, match=named):
         python_steps.environment(start({**PACKAGE, "pyproject.toml": text}))
+
+
+def with_extras(*lines):
+    """Return PACKAGE with these lines as its optional dependencies."""
+    table = "\n[project.optional-dependencies]\n" + "\n".join(lines) + "\n"
+    return {**PACKAGE, "pyproject.toml": PROJECT + table}
+
+
+@pytest.mark.parametrize(
+    "extras",
+    [
+        ('test = ["six"]',),
+        ('test = ["six"]', 'absent = ["six==99999"]'),
+    ],
+    ids=["alone", "beside-one-that-cannot-install"],
+)
+def test_a_package_the_test_extra_alone_lists_is_there(start, extras):
+    """The test imports six, which neither the project nor pytest needs."""
+    test = "import six\n" + PACKAGE["tests/test_sums.py"]
+    run = start({**with_extras(*extras), "tests/test_sums.py": test})
+    assert state_of(run) == "passed"
+    assert run.reports == [run.report("python.xml")]
+
+
+def test_a_test_extra_that_asks_for_an_older_pytest_fails_by_name(start):
+    run = start(with_extras('test = ["pytest<9"]'))
+    with pytest.raises(StepFailedError, match="did not install") as raised:
+        python_steps.environment(run)
+    assert "test extra" in str(raised.value)
+    assert python_steps.pins()[0] in str(raised.value)
+
+
+def test_optional_dependencies_that_are_no_table_fail_by_name(
+    start, monkeypatch
+):
+    """The word pytest holds the word test, and the summary is whole."""
+    text = PROJECT.replace(
+        'version = "0.1.0"',
+        'version = "0.1.0"\noptional-dependencies = "pytest"',
+    )
+    run = start({**PACKAGE, "pyproject.toml": text})
+    python = [step for step in check.STEPS if step[0].startswith("Python e")]
+    monkeypatch.setattr(check, "STEPS", python)
+    check.run_steps(run)
+    outcome = run.outcomes["Python environment"]
+    assert outcome.state == "failed"
+    assert "project.optional-dependencies is not a table" in outcome.note
+    assert any(outcome.note in line for line in check.summary(run))
+
+
+# It prints its arguments, and fails an install where the test asks for that.
+UV = """
+import json
+import sys
+
+print("uv", json.dumps(sys.argv[1:]))
+raise SystemExit({failing} and sys.argv[1] == "pip")
+"""
+# It makes the file the run looks for in a new environment.
+CONDA_MAKES = """
+import os
+import sys
+from pathlib import Path
+
+name = "python.exe" if os.name == "nt" else "bin/python"
+python = Path(sys.argv[sys.argv.index("--prefix") + 1]) / name
+python.parent.mkdir(parents=True, exist_ok=True)
+python.touch()
+"""
+
+
+def installs(printed):
+    """Return what each install asks uv for, after the interpreter."""
+    given = [
+        json.loads(line) for line in re.findall("^uv (.*)$", printed, re.M)
+    ]
+    asked = [arguments for arguments in given if arguments[0] == "pip"]
+    for arguments in asked:
+        assert arguments[:4] == ["pip", "install", "--quiet", "--python"]
+    return [arguments[5:] for arguments in asked]
+
+
+@pytest.fixture
+def stand_in_uv(tmp_path, monkeypatch):
+    """Return a function that puts a stand-in uv first on the PATH."""
+
+    def make(*, failing=False):
+        code = UV.format(failing=failing)
+        folder = tmp_path / "programs"
+        monkeypatch.setenv("PATH", stand_in(folder, "uv", code))
+
+    return make
+
+
+@pytest.mark.parametrize(
+    "manifest",
+    [PROJECT, "", "[tool.ruff]\nline-length = 79\n"],
+    ids=["no-extra", "empty", "ruff-alone"],
+)
+def test_a_project_with_no_test_extra_is_installed_by_itself(
+    start, stand_in_uv, capsys, manifest
+):
+    stand_in_uv()
+    run = start({**PACKAGE, "pyproject.toml": manifest})
+    python_steps.environment(run)
+    own = ["--editable", str(run.checkout.folder)]
+    asked = installs(capsys.readouterr().out)
+    assert asked == [[*own, *python_steps.pins()]]
+
+
+def test_an_empty_test_extra_is_asked_for(start, stand_in_uv, capsys):
+    stand_in_uv()
+    python_steps.environment(start(with_extras("test = []")))
+    asked = installs(capsys.readouterr().out)
+    assert asked == [["--editable", ".[test]", *python_steps.pins()]]
+
+
+def test_an_install_that_fails_names_no_extra_where_none_is(
+    start, stand_in_uv
+):
+    stand_in_uv(failing=True)
+    with pytest.raises(StepFailedError, match="did not install") as raised:
+        python_steps.environment(start(PACKAGE))
+    assert "extra" not in str(raised.value)
+    assert python_steps.pins()[0] in str(raised.value)
+
+
+def test_a_conda_project_is_not_installed_a_second_time(
+    start, stand_in_uv, tmp_path, capsys
+):
+    """Its environment.yml installs it, and the check adds the pins alone."""
+    stand_in_uv()
+    stand_in(tmp_path / "programs", "conda", CONDA_MAKES)
+    listed = CONDA + "  - pip:\n      - -e .[test]\n"
+    files = {**with_extras('test = ["six"]'), "environment.yml": listed}
+    assert python_steps.environment(start(files)).state == "passed"
+    assert installs(capsys.readouterr().out) == [python_steps.pins()]
 
 
 def test_the_check_itself_is_not_in_the_tests_environment(start):

@@ -876,7 +876,8 @@ REVISIONS = {
         ("silenced only as the rule `silenced-check` allows",),
         ("a check is not silenced to pass it",),
     ),
-    "silencing-in-python": (KIND + "python-package.md", (), ("`# noqa`",)),
+    # The space is an escape, so this line holds no marker of its own.
+    "silencing-in-python": (KIND + "python-package.md", (), ("`#\x20noqa`",)),
     "skip-in-r": (START_PAGES + "needs-marker.md", ("`silenced-check`",), ()),
     "credit": (
         SEND,
@@ -1090,6 +1091,15 @@ REVISIONS = {
             "sensitive location that the person has not said may go out",
         ),
         ("anything else that should not go out",),
+    ),
+    "what-the-secret-scan-reads-in-a-repository": (
+        "src/standards/overrides/README.md",
+        (
+            "The secret scan also takes one from inside the repository",
+            "`gitleaks:allow`",
+            "`.gitleaksignore`",
+        ),
+        ("The checks read no settings from the repository they check",),
     ),
 }
 

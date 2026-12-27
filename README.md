@@ -49,16 +49,16 @@ Python, R and web projects.
 1. Change the rule's words in `src/standards/rules.py` and what reads for it in
    `src/standards/rules_check.py`. Plant a case in `tests/fixtures/planted_a.json` and list it in
    `tests/fixtures/expected_a.json`: the self-test fails for a rule with no planted case. The id of
-   a new rule, or of one that changes between blocking and warning, also goes in one of the two
-   sets of ids at the top of `tests/test_rules_check.py`.
+   a new rule, or of one that changes between blocking and warning, also goes in one of the two sets
+   of ids at the top of `tests/test_rules_check.py`.
 2. In the environment below, run `python -m standards render-rules`. It writes `docs/RULES.md` and
    the plugin's `plugins/standards/rules.md` from the rule list.
 3. Run `python -m pytest tests`, commit, and open a pull request.
 4. `.github/workflows/try.yml` runs on that pull request and writes to the run's summary what the
    change adds and removes in each public repository of the organization that is not archived. It
    runs the steps that need neither R, Node nor a repository's own packages: the secret scan, the
-   rules, the Python, YAML and Dockerfile lint, and the Python, Markdown and R format steps. It reads
-   each repository whole, with no pull request, so the rule `test-removed` and what the rule
+   rules, the Python, YAML and Dockerfile lint, and the Python, Markdown and R format steps. It
+   reads each repository whole, with no pull request, so the rule `test-removed` and what the rule
    `attribution` reads in a pull request's text have nothing to read there. A change to either of
    those, or to any other step, is shown by the tests here. It shows nothing of a private
    repository, which meets the change at its next pull request.

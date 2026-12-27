@@ -291,7 +291,9 @@ def test_a_help_page_block_cannot_read_a_name_of_the_check_script(
     """Were repo_dir bound, the committed help page would match the source."""
     repository.commit(HELP_PAGE_PACKAGE)
     result = standards(repository, "check", "--whole")
-    assert "passed         R and its packages\n" in result.stdout, result.stdout
+    assert "passed         R and its packages\n" in result.stdout, (
+        result.stdout
+    )
     assert "object 'repo_dir' not found" in result.stdout, result.stdout
     assert "failed         R help pages" in result.stdout
 

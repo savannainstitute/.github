@@ -683,9 +683,7 @@ def check_tree(report, repo_dir, allowlist):
         if path:
             message = f"Add {test}, testing what this file defines."
         else:
-            message = (
-                "The repository has code and no tests; add a tests folder."
-            )
+            message = "The repository has code and no test file was found."
         report.add("untested-code", path or "tests/", 0, message)
     check_data_listed(report, repo_dir, paths)
     for path in paths:

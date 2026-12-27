@@ -54,48 +54,44 @@ local({
 
   # With no package, lintr accepts names declared for the global environment.
   if (!is_package) {
-    local({
-      # The names one parsed expression assigns, each name of a chain included.
-      assigned <- function(code) {
-        # parse() writes `->` as `<-` and `->>` as `<<-`.
-        assigns <- is.call(code) &&
-          is.name(code[[1L]]) &&
-          as.character(code[[1L]]) %in% c("<-", "=", "<<-")
-        if (!assigns) {
-          return(character())
-        }
-        target <- code[[2L]]
-        name <- if (is.name(target) || is.character(target)) {
-          as.character(target)
-        }
-        c(name, assigned(code[[3L]]))
+    # The names one parsed expression assigns, each name of a chain included.
+    assigned <- function(code) {
+      # parse() writes `->` as `<-` and `->>` as `<<-`.
+      assigns <- is.call(code) &&
+        is.name(code[[1L]]) &&
+        as.character(code[[1L]]) %in% c("<-", "=", "<<-")
+      if (!assigns) {
+        return(character())
       }
-      # The names a file assigns at its top level, without running it.
-      file_names <- function(path) {
-        lines <- readLines(path, encoding = "UTF-8", warn = FALSE)
-        # A file not in UTF-8, or that does not parse, declares nothing here.
-        if (!all(validUTF8(lines))) {
-          return(character())
-        }
-        parsed <- tryCatch(
-          # The pattern is a byte order mark, which parse() refuses.
-          parse(text = sub("^\ufeff", "", lines)),
-          error = function(condition) expression()
-        )
-        unlist(lapply(parsed, assigned))
+      target <- code[[2L]]
+      name <- if (is.name(target) || is.character(target)) as.character(target)
+      c(name, assigned(code[[3L]]))
+    }
+    # The names a file assigns at its top level, without running it.
+    file_names <- function(path) {
+      lines <- readLines(path, encoding = "UTF-8", warn = FALSE)
+      # A file not in UTF-8, or one that does not parse, declares nothing here.
+      if (!all(validUTF8(lines))) {
+        return(character())
       }
-      files <- list.files(
-        file.path(repo_dir, "R"),
-        pattern = "[.][Rr]$",
-        full.names = TRUE
+      parsed <- tryCatch(
+        # The pattern is a byte order mark, which parse() refuses.
+        parse(text = sub("^\ufeff", "", lines)),
+        error = function(condition) expression()
       )
-      is_tracked <- !file.path("R", basename(files)) %in% untracked
-      files <- files[is_tracked & !dir.exists(files)]
-      declared <- unlist(lapply(files, file_names))
-      if (length(declared) > 0L) {
-        invisible(utils::globalVariables(declared, package = globalenv()))
-      }
-    })
+      unlist(lapply(parsed, assigned))
+    }
+    files <- list.files(
+      file.path(repo_dir, "R"),
+      pattern = "[.][Rr]$",
+      full.names = TRUE
+    )
+    is_tracked <- !file.path("R", basename(files)) %in% untracked
+    files <- files[is_tracked & !dir.exists(files)]
+    declared <- unlist(lapply(files, file_names))
+    if (length(declared) > 0L) {
+      invisible(utils::globalVariables(declared, package = globalenv()))
+    }
   }
 
   lints <- lint_repo(

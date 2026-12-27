@@ -21,8 +21,8 @@ IGNORED = ".gitleaksignore"
 FINGERPRINT = re.compile(r"[0-9a-f]{40}:.+:[^:]+:[0-9]+")
 REVOKE = f"""\
 Revoke each key where it was issued.
-A key in a commit that cannot be taken out of the history, such as one on the \
-default branch, still fails this step after that.
+A revoked key still fails this step when its commit cannot be taken out of the \
+history, such as a commit on the default branch.
 To let it pass, add the lines below to a file named {IGNORED} at the top of \
 the repository. Each line names a commit and a place in a file, and holds no \
 key."""
@@ -48,10 +48,11 @@ def large_files(run):
 def listed(path):
     """Return the findings an ignore file lists, and each other line's number.
 
-    A blank line and a comment are neither.
+    A blank line and a comment are neither. A file that is not UTF-8 raises
+    UnicodeDecodeError.
     """
     findings, others = [], []
-    lines = path.read_text("utf-8-sig", "replace").split("\n")
+    lines = path.read_text("utf-8-sig").split("\n")
     for number, line in enumerate(map(str.strip, lines), 1):
         if FINGERPRINT.fullmatch(line):
             findings.append(line)
@@ -77,13 +78,20 @@ def secrets(run):
     """Look for a secret anywhere in the history.
 
     A finding the repository lists in its .gitleaksignore is left out, and
-    the summary says how many it lists. A line there that lists none fails
-    the step before the scan.
+    the summary says how many it lists. A line there that lists none, or a
+    file that is not UTF-8, fails the step before the scan.
     """
     ignored = run.checkout.folder / IGNORED
     skipped = []
     if ignored.is_file():
-        findings, others = listed(ignored)
+        try:
+            findings, others = listed(ignored)
+        except UnicodeDecodeError:
+            return Outcome(
+                FAILED,
+                f"{IGNORED} is not saved as UTF-8, so the check cannot read "
+                "it. Save the file again with the encoding UTF-8.",
+            )
         if others:
             named = ", ".join(f"line {number}" for number in others)
             return Outcome(
@@ -92,15 +100,16 @@ def secrets(run):
                 "one that the Secrets step printed for a finding, or a "
                 "comment that starts with #.",
             )
-        count = len(findings)
-        run.notes.append(
-            f"The secret scan skips the {count} "
-            f"finding{'' if count == 1 else 's'} that {IGNORED} lists."
-        )
-        # gitleaks takes a byte order mark for a part of the first line.
-        copy = run.folder / "listed.txt"
-        copy.write_text("\n".join(findings), "utf-8", newline="\n")
-        skipped = [f"--gitleaks-ignore-path={copy}"]
+        if findings:
+            count = len(findings)
+            run.notes.append(
+                f"The secret scan skips the {count} "
+                f"finding{'' if count == 1 else 's'} that {IGNORED} lists."
+            )
+            # gitleaks takes a byte order mark for a part of the first line.
+            copy = run.folder / "listed.txt"
+            copy.write_text("\n".join(findings), "utf-8", newline="\n")
+            skipped = [f"--gitleaks-ignore-path={copy}"]
     report = run.folder / "secrets.json"
     code, _ = run.call(
         machine.downloaded("gitleaks", run.folder),

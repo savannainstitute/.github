@@ -1,5 +1,4 @@
-# gitleaks' default rule set. Per-repo allowances for published test fixtures live under
-# src/standards/overrides/<repo>/ in this repository, never here.
+# gitleaks' default rule set, no allowance added; a repository lists a finding in its .gitleaksignore.
 title = "Savanna Institute secret scan"
 
 [extend]

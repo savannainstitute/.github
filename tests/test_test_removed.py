@@ -35,6 +35,44 @@ def reported(repo, messages, base_message="Base", body="", after=FIRST):
     return ("test-removed", "tests/test_sums.py") in found
 
 
+def reported_among_merges(repo, before, within):
+    """Return whether removing test_b is reported.
+
+    `before` is the message of a merge commit the base holds, and `within`
+    of a merge commit the change holds.
+    """
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    write_tree(repo, {"tests/test_sums.py": FIRST + SECOND})
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "Base")
+    git(repo, "checkout", "-q", "-b", "old")
+    git(repo, "commit", "-q", "--allow-empty", "-m", "Old work")
+    git(repo, "checkout", "-q", "main")
+    git(repo, "merge", "-q", "--no-ff", "-m", before, "old")
+    base = git(repo, "rev-parse", "HEAD")
+    git(repo, "checkout", "-q", "-b", "change")
+    write_tree(repo, {"tests/test_sums.py": FIRST})
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "Drop a test")
+    git(repo, "checkout", "-q", "-b", "side")
+    git(repo, "commit", "-q", "--allow-empty", "-m", "Side work")
+    git(repo, "checkout", "-q", "change")
+    git(repo, "merge", "-q", "--no-ff", "-m", within, "side")
+    findings = rules_check.run(repo, base, "HEAD")
+    found = {(f.rule, f.path) for f in findings}
+    return ("test-removed", "tests/test_sums.py") in found
+
+
+def test_a_line_in_a_merge_commit_answers_from_within_the_change_alone(
+    tmp_path,
+):
+    outside = f"Merge old\n\n{LINE}"
+    assert reported_among_merges(tmp_path / "out", outside, "Merge side")
+    inside = f"Merge side\n\n{LINE}"
+    assert not reported_among_merges(tmp_path / "in", "Merge old", inside)
+
+
 def test_a_removal_with_no_line_is_reported(tmp_path):
     assert reported(tmp_path, ["Drop a test"])
 

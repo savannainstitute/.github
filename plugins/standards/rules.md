@@ -38,13 +38,13 @@ each rule looks for.
   from the environment or a file outside the repo. For a public test fixture, add the comment and
   the cited allowlist entry.
 - `test-removed`: A change that removes a test function must say why in a commit message of the
-  change, on a line that begins `Tests removed or skipped:`. A later commit of the same change may
-  carry the line. Write the removed tests and the reason after those words, on the same line, or
-  retain the test.
-- `attribution`: Commit messages and pull request descriptions must omit coding-tool attribution,
-  including model-vendor co-author trailers, generated-with statements, and vendor noreply
-  addresses. Remove the attribution and turn off the coding tool's automatic credit in your own
-  settings.
+  change, a merge commit's included, on a line that begins `Tests removed or skipped:`. A later
+  commit of the same change may carry the line. Write the removed tests and the reason after those
+  words, on the same line, or retain the test.
+- `attribution`: Commit messages, those of merge commits included, and pull request descriptions
+  must omit coding-tool attribution, including model-vendor co-author trailers, generated-with
+  statements, and vendor noreply addresses. Remove the attribution and turn off the coding tool's
+  automatic credit in your own settings.
 - `installer-committed`: Third-party software distributions, including wheels, executables, and
   installers, must not be committed. Remove the distribution and document installation in the README
   or environment specification.

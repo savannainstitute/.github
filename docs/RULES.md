@@ -178,17 +178,19 @@ repo. For a public test fixture, add the comment and the cited allowlist entry.
 
 Scope: the pull request's changes.
 
-A change that removes a test function must say why in a commit message of the change, on a line that
-begins `Tests removed or skipped:`. A later commit of the same change may carry the line. Write the
-removed tests and the reason after those words, on the same line, or retain the test.
+A change that removes a test function must say why in a commit message of the change, a merge
+commit's included, on a line that begins `Tests removed or skipped:`. A later commit of the same
+change may carry the line. Write the removed tests and the reason after those words, on the same
+line, or retain the test.
 
 ### attribution
 
 Scope: commit messages and the pull request text.
 
-Commit messages and pull request descriptions must omit coding-tool attribution, including
-model-vendor co-author trailers, generated-with statements, and vendor noreply addresses. Remove the
-attribution and turn off the coding tool's automatic credit in your own settings.
+Commit messages, those of merge commits included, and pull request descriptions must omit
+coding-tool attribution, including model-vendor co-author trailers, generated-with statements, and
+vendor noreply addresses. Remove the attribution and turn off the coding tool's automatic credit in
+your own settings.
 
 ```text
 Co-authored-by: Claude <noreply@anthropic.com>

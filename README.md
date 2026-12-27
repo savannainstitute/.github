@@ -32,8 +32,8 @@ A second organization ruleset, `default-branch`, asks for a pull request with no
 allows no force push and no deletion, on the default branch of every repository, those that
 `standards-check` leaves out included.
 
-This prints the rules on one repository's default branch, and it lists `workflows` where the check
-is required:
+This prints the rules on one repository's `main`, and it lists `workflows` where the check is
+required. Where the default branch has another name, that name goes in place of `main`:
 
 ```text
 gh api repos/savannainstitute/REPOSITORY/rules/branches/main
@@ -48,14 +48,16 @@ Python, R and web projects.
 
 1. Change the rule's words in `src/standards/rules.py` and what reads for it in
    `src/standards/rules_check.py`. Plant a case in `tests/fixtures/planted_a.json` and list it in
-   `tests/fixtures/expected_a.json`: the self-test fails for a rule with no planted case.
+   `tests/fixtures/expected_a.json`: the self-test fails for a rule with no planted case. The id of
+   a new rule, or of one that changes between blocking and warning, also goes in one of the two
+   sets of ids at the top of `tests/test_rules_check.py`.
 2. In the environment below, run `python -m standards render-rules`. It writes `docs/RULES.md` and
    the plugin's `plugins/standards/rules.md` from the rule list.
 3. Run `python -m pytest tests`, commit, and open a pull request.
 4. `.github/workflows/try.yml` runs on that pull request and writes to the run's summary what the
    change adds and removes in each public repository of the organization that is not archived. It
    runs the steps that need neither R, Node nor a repository's own packages: the secret scan, the
-   rules, the Python lint, and the Python, Markdown, YAML, Dockerfile and R format steps. It reads
+   rules, the Python, YAML and Dockerfile lint, and the Python, Markdown and R format steps. It reads
    each repository whole, with no pull request, so the rule `test-removed` and what the rule
    `attribution` reads in a pull request's text have nothing to read there. A change to either of
    those, or to any other step, is shown by the tests here. It shows nothing of a private
@@ -79,8 +81,8 @@ python -m pytest tests
 ```
 
 It holds Python 3.13 and the package, installed from that checkout with the tools it pins. The tests
-also use git with Git LFS from your computer. Some need R, Node or conda as well and say so;
-`python -m pytest tests -m "not needs"` leaves those out.
+also use git with Git LFS from your computer, and the network. Some need more, such as R, Node,
+conda or PowerShell, and say so; `python -m pytest tests -m "not needs"` leaves those out.
 
 pytest does not run the R tests in `tests/testthat/`, those of the scripts in `src/standards/r/`
 among them. They run in the check's R tests step, so GitHub runs them on the pull request.

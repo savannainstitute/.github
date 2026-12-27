@@ -1,9 +1,10 @@
 # Per-repository exceptions
 
 When one repository needs an exception, it is recorded here, in a folder named after that
-repository, and reaches the check through a pull request to this repository. The secret scan also
-takes one from inside the repository it reads: it leaves out a line that carries a `gitleaks:allow`
-comment, and a finding that a `.gitleaksignore` file in the repository names.
+repository, and reaches the check through a pull request to this repository. One differs: the secret
+scan takes its exceptions from the repository it reads, in a file named .gitleaksignore at its top.
+First the key is revoked where it was issued. Then the file lists each finding by its commit, file,
+rule and line, one to a line, as the check prints it. A `gitleaks:allow` comment clears no finding.
 
 Repository policies and exceptions are reviewed through pull requests.
 

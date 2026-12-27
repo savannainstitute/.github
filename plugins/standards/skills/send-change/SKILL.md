@@ -230,8 +230,9 @@ A line in `summary.txt` that says `fix.patch may lack format changes`, or that b
 the other findings in the code. Then commit, look as step 3 says, `git push`, and wait as step 6
 says. Go on until the run passes.
 
-A key that the run's Secrets step found is handled as "A key that was pushed" says, since no commit
-clears it. Two other findings need more than a commit of the files:
+A key that the run's Secrets step found is handled as "A key that was pushed" says, since a commit
+that takes the key out of a file does not clear the finding. Two other findings need more than a
+commit of the files:
 
 - `test-removed`: a commit with no change to a file carries the line it asks for:
   `git commit --allow-empty -m "Say why a test goes" -m "Tests removed or skipped: WHICH AND WHY"`.

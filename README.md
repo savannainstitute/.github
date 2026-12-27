@@ -100,8 +100,8 @@ fork, since only this repository's owner pushes a branch here.
 An exception to the secret scan is recorded in the repository that has the finding, for a key in a
 commit that cannot be taken out of the history. First the key is revoked where it was issued. Then
 the finding is listed, by its commit, in a file named .gitleaksignore at the top of that repository.
-The check prints the line to add for each finding, and its summary says how many the file lists. A
-`gitleaks:allow` comment clears no finding.
+The check prints the line to add for each finding, and any other line but a comment fails the check.
+Its summary says how many findings the file lists. A `gitleaks:allow` comment clears no finding.
 
 What a rule itself accepts is written in the repository it concerns: a silenced finding with its
 reason, a test marked with what it needs, the `Tests removed or skipped:` line of a commit message,

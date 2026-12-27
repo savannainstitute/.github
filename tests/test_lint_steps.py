@@ -87,6 +87,7 @@ def test_a_key_in_the_history_is_printed_with_the_line_that_lists_it(
     printed = capsys.readouterr().out
     assert f"docs/a.txt:1: github-pat, in commit {commit}\n" in printed
     assert printed.count("Revoke each key where it was issued") == 1
+    assert "\nA revoked key still fails this step when its commit" in printed
     assert f"\n{listing(commit, 'docs/a.txt')}\n" in printed
     assert run.notes == []
 
@@ -123,6 +124,35 @@ def test_a_list_saved_with_a_byte_order_mark_clears_its_first_line(
     assert lint_steps.secrets(run).state == "passed"
     said = "The secret scan skips the 1 finding that .gitleaksignore lists."
     assert said in check.summary(run)
+
+
+def test_a_list_of_comments_alone_adds_no_line_to_the_summary(start):
+    run = start({".gitleaksignore": "# No key is listed.\n\n"})
+    assert lint_steps.secrets(run).state == "passed"
+    assert run.notes == []
+
+
+@pytest.mark.parametrize(
+    ("text", "encoding"),
+    [
+        pytest.param("{line}\n", "utf-16", id="utf-16-with-its-mark"),
+        pytest.param("# Révoqué.\n{line}\n", "cp1252", id="windows-1252"),
+    ],
+)
+def test_a_list_that_is_not_saved_as_utf_8_is_told_to_be(
+    repository, start, capsys, text, encoding
+):
+    """Windows PowerShell 5.1 writes UTF-16 with a mark for its `>`."""
+    commit = repository.commit({"a.txt": f"token = {FIRST_KEY}\n"})
+    written = text.format(line=listing(commit, "a.txt")).encode(encoding)
+    (repository.folder / ".gitleaksignore").write_bytes(written)
+    outcome = lint_steps.secrets(start({}))
+    assert outcome.state == "failed"
+    assert outcome.note == (
+        ".gitleaksignore is not saved as UTF-8, so the check cannot read it. "
+        "Save the file again with the encoding UTF-8."
+    )
+    assert capsys.readouterr().out == ""
 
 
 @pytest.mark.parametrize(

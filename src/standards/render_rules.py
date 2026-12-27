@@ -82,15 +82,19 @@ SETTINGS_FAIL = [
     "`--ignore` or `--ignore-glob` in pytest's settings.",
     "A setting that ends pytest before the tests run, such as `--help` or "
     "`--fixtures`.",
-    "A setting that has pytest-xdist distribute the tests, since the check "
-    "counts them in one process.",
+    "A setting that spreads the tests over several processes with "
+    "pytest-xdist, such as `-n`. The check runs them one after another.",
     "An R test that skips with no `needs()`.",
 ]
 SETTINGS_UNSEEN = [
     "a Python test file or folder kept out by `python_files` or "
-    "`norecursedirs`, or by `collect_ignore` or `collect_ignore_glob` in a "
-    "conftest.py",
+    "`norecursedirs`, or by `collect_ignore`, `collect_ignore_glob` or a "
+    "`pytest_ignore_collect` hook in a conftest.py",
     "a Python test kept out by `python_classes` or `python_functions`",
+    "a test of a `unittest.TestCase` class where `addopts` holds "
+    "`-p no:unittest`",
+    "a test that its file imports from another, where the settings hold "
+    "`collect_imported_tests = false`",
     "a Python test file that `--last-failed` passes over, on a computer that "
     "holds pytest's cache of an earlier run",
     "a test kept out by any vitest setting, such as `include` or `exclude`",

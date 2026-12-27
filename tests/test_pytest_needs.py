@@ -58,7 +58,7 @@ def test_missing_reason_is_an_error(pytester):
 
 
 CHECK = ("-p", "standards.pytest_needs", "--no-needs", "--strict-markers")
-LEFT_OUT = (
+DROPPED = (
     "Left out by the project's settings or a plugin; "
     'mark the test with needs("a reason") or take the setting out:'
 )
@@ -109,12 +109,12 @@ def set_options(pytester, options):
     )
 
 
-def left_out(result):
+def dropped(result):
     """Return the tests the run names as left out by a setting, or None."""
     lines = result.outlines
-    if LEFT_OUT not in lines:
+    if DROPPED not in lines:
         return None
-    named = lines[lines.index(LEFT_OUT) + 1 :]
+    named = lines[lines.index(DROPPED) + 1 :]
     return [line.strip() for line in named if line.startswith("  ")]
 
 
@@ -126,7 +126,7 @@ def test_a_setting_that_leaves_a_test_out_fails_and_names_it(
     set_options(pytester, options)
     result = pytester.runpytest(*CHECK)
     assert result.ret == pytest.ExitCode.TESTS_FAILED
-    assert left_out(result) == gone
+    assert dropped(result) == gone
 
 
 def test_a_setting_that_leaves_every_test_out_fails_and_names_them(pytester):
@@ -134,7 +134,7 @@ def test_a_setting_that_leaves_every_test_out_fails_and_names_them(pytester):
     set_options(pytester, "-k absent")
     result = pytester.runpytest(*CHECK)
     assert result.ret == pytest.ExitCode.TESTS_FAILED
-    assert left_out(result) == [ONE_ID, TWO_ID]
+    assert dropped(result) == [ONE_ID, TWO_ID]
 
 
 def test_a_conftest_that_deselects_a_test_fails_and_names_it(pytester):
@@ -143,7 +143,75 @@ def test_a_conftest_that_deselects_a_test_fails_and_names_it(pytester):
     set_options(pytester, "")
     result = pytester.runpytest(*CHECK)
     assert result.ret == pytest.ExitCode.TESTS_FAILED
-    assert left_out(result) == [TWO_ID]
+    assert dropped(result) == [TWO_ID]
+
+
+NAMED = """
+import pytest
+
+
+@pytest.mark.parametrize("name", ["caf\\u00e9", "tea"])
+def test_name(name):
+    assert name
+
+
+@pytest.mark.needs("a GPU")
+def test_gpu():
+    assert 2 * 2 == 5
+
+
+def test_two():
+    assert 2 * 2 == 4
+"""
+# Each gives a test another id than the one pytest collected it under.
+RENAMES = {
+    "accents": """
+def pytest_collection_modifyitems(items):
+    for item in items:
+        name = item.nodeid.encode("utf-8").decode("unicode_escape")
+        item._nodeid = name
+""",
+    "accents-in-the-report": """
+import pytest
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport():
+    report = yield
+    name = report.nodeid.encode("utf-8").decode("unicode_escape")
+    report.nodeid = name
+    return report
+""",
+    "one-name-for-all": """
+def pytest_collection_modifyitems(items):
+    for item in items:
+        item._nodeid = "a test"
+""",
+}
+
+
+@pytest.mark.parametrize("conftest", RENAMES.values(), ids=RENAMES)
+def test_a_conftest_that_renames_the_tests_passes_where_each_ran(
+    pytester, conftest
+):
+    pytester.makepyfile(test_suite=NAMED)
+    pytester.makeconftest(conftest)
+    result = pytester.runpytest(*CHECK)
+    result.assert_outcomes(passed=3, deselected=1)
+    assert result.ret == pytest.ExitCode.OK
+    assert dropped(result) is None
+
+
+@pytest.mark.parametrize("conftest", RENAMES.values(), ids=RENAMES)
+def test_a_test_left_out_is_named_where_a_conftest_renames_the_tests(
+    pytester, conftest
+):
+    pytester.makepyfile(test_suite=NAMED)
+    pytester.makeconftest(conftest)
+    set_options(pytester, "-k 'not two'")
+    result = pytester.runpytest(*CHECK)
+    assert result.ret == pytest.ExitCode.TESTS_FAILED
+    assert dropped(result) == [TWO_ID]
 
 
 def test_a_conftest_that_ends_the_run_as_passed_does_not_hide_a_test(pytester):
@@ -156,7 +224,7 @@ def test_a_conftest_that_ends_the_run_as_passed_does_not_hide_a_test(pytester):
     set_options(pytester, "-k absent")
     result = pytester.runpytest(*CHECK)
     assert result.ret == pytest.ExitCode.TESTS_FAILED
-    assert left_out(result) == [ONE_ID, TWO_ID]
+    assert dropped(result) == [ONE_ID, TWO_ID]
 
 
 @pytest.mark.parametrize("options", IGNORES)
@@ -224,7 +292,7 @@ def test_a_suite_whose_every_test_is_marked_ends_with_no_test(pytester):
     pytester.makepyfile(test_gpu=ONLY_NEEDS)
     result = pytester.runpytest(*CHECK)
     assert result.ret == pytest.ExitCode.NO_TESTS_COLLECTED
-    assert left_out(result) is None
+    assert dropped(result) is None
 
 
 def test_a_test_that_skips_or_is_not_run_as_expected_is_not_left_out(pytester):
@@ -249,7 +317,7 @@ def test_a_failing_test_fails_and_no_test_is_named_as_left_out(
     result = pytester.runpytest(*CHECK)
     result.assert_outcomes(failed=1, passed=0 if options else 1)
     assert result.ret == pytest.ExitCode.TESTS_FAILED
-    assert left_out(result) is None
+    assert dropped(result) is None
 
 
 @pytest.mark.parametrize(
@@ -264,7 +332,7 @@ def test_a_persons_own_run_takes_each_setting_as_pytest_has_it(
         "-p", "standards.pytest_needs", "--strict-markers"
     )
     assert result.ret == pytest.ExitCode.OK
-    assert left_out(result) is None
+    assert dropped(result) is None
 
 
 def test_a_run_that_xdist_distributes_is_stopped_by_name(pytester):
@@ -278,7 +346,9 @@ def test_a_run_that_xdist_distributes_is_stopped_by_name(pytester):
     set_options(pytester, "-p planted_xdist")
     result = pytester.runpytest(*CHECK)
     assert result.ret == pytest.ExitCode.USAGE_ERROR
-    assert "pytest-xdist" in result.stderr.str()
+    message = result.stderr.str()
+    assert "over several processes with pytest-xdist" in message
+    assert "Take -n and --dist out of the settings" in message
 
 
 def test_the_report_holds_the_counts_of_the_run(pytester):
@@ -290,7 +360,7 @@ def test_the_report_holds_the_counts_of_the_run(pytester):
         "collected": 3,
         "ran": 1,
         "needs": 1,
-        "left_out": 1,
+        "dropped": 1,
     }
 
 

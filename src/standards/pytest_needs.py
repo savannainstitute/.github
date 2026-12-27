@@ -14,7 +14,8 @@ from pathlib import Path
 
 import pytest
 
-LEFT_OUT = (
+# The line above the names of the tests a setting kept from running.
+DROPPED = (
     "Left out by the project's settings or a plugin; mark the test with "
     'needs("a reason") or take the setting out:'
 )
@@ -75,15 +76,17 @@ def reason_of(item):
 class Count:
     """The tests of one run: those collected, those that ran, those marked.
 
-    report is the file that takes the counts, or None.
+    report is the file that takes the counts, or None. A test is known by
+    id(item), since a conftest.py can change its nodeid, which pytest hashes.
     """
 
     def __init__(self, report):
         """Start with no test."""
         self.report = report
-        self.collected = {}
+        self.collected = []
         self.needs = {}
         self.ran = set()
+        self.running = None
 
     @pytest.hookimpl(tryfirst=True)
     def pytest_sessionstart(self, session):
@@ -91,14 +94,16 @@ class Count:
         # pytest-xdist registers this name where it distributes the tests.
         if session.config.pluginmanager.hasplugin("dsession"):
             raise pytest.UsageError(
-                "pytest-xdist distributes the tests, and the check counts "
-                "them in one process. Take -n and --dist out of the "
-                "project's settings."
+                "The project's settings spread the tests over several "
+                "processes with pytest-xdist, and the check runs them one "
+                "after another. Take -n and --dist out of the settings. You "
+                "can still type them when you run the tests yourself."
             )
 
+    @pytest.hookimpl(tryfirst=True)
     def pytest_itemcollected(self, item):
-        """Keep each test, before anything can deselect it."""
-        self.collected[item.nodeid] = item
+        """Keep each test and its name, before anything can change either."""
+        self.collected.append((item, item.nodeid))
 
     @pytest.hookimpl(wrapper=True, tryfirst=True)
     def pytest_collection_modifyitems(self, config, items):
@@ -108,14 +113,14 @@ class Count:
         counts, and so does one on a test that another hook deselected.
         """
         result = yield
-        for item in (*self.collected.values(), *items):
+        for item in (*(item for item, _ in self.collected), *items):
             reason = reason_of(item)
             if reason is not None:
-                self.needs[item.nodeid] = reason
-        deselected = [item for item in items if item.nodeid in self.needs]
+                self.needs[id(item)] = reason
+        deselected = [item for item in items if id(item) in self.needs]
         if deselected:
             config.hook.pytest_deselected(items=deselected)
-            items[:] = [i for i in items if i.nodeid not in self.needs]
+            items[:] = [i for i in items if id(i) not in self.needs]
         if self.needs:
             print(
                 f"\n{len(self.needs)} test(s) left out because they need: "
@@ -123,12 +128,18 @@ class Count:
             )
         return result
 
+    @pytest.hookimpl(wrapper=True, tryfirst=True)
+    def pytest_runtest_protocol(self, item):
+        """Keep the test whose reports come next."""
+        self.running = item
+        return (yield)
+
     def pytest_runtest_logreport(self, report):
         """Note a test that reached its call, or skipped in its setup."""
         if report.when == "call" or (
             report.when == "setup" and report.skipped
         ):
-            self.ran.add(report.nodeid)
+            self.ran.add(id(self.running))
 
     @pytest.hookimpl(wrapper=True, tryfirst=True)
     def pytest_sessionfinish(self, session, exitstatus):
@@ -138,24 +149,22 @@ class Count:
         no test collected there is no report.
         """
         result = yield
-        gone = []
+        dropped = []
         if exitstatus in (
             pytest.ExitCode.OK,
             pytest.ExitCode.NO_TESTS_COLLECTED,
         ):
             seen = self.ran | self.needs.keys()
-            gone = [test for test in self.collected if test not in seen]
-        if gone:
+            dropped = [n for item, n in self.collected if id(item) not in seen]
+        if dropped:
             session.exitstatus = pytest.ExitCode.TESTS_FAILED
-            print(
-                "\n".join([f"\n{LEFT_OUT}", *(f"  {test}" for test in gone)])
-            )
+            print("\n".join([f"\n{DROPPED}", *(f"  {n}" for n in dropped)]))
         if self.report and self.collected:
             counts = {
                 "collected": len(self.collected),
                 "ran": len(self.ran),
                 "needs": len(self.needs),
-                "left_out": len(gone),
+                "dropped": len(dropped),
             }
             Path(self.report).write_text(json.dumps(counts), encoding="utf-8")
         return result

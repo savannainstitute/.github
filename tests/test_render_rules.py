@@ -62,6 +62,8 @@ def test_the_page_says_which_settings_the_test_steps_read():
     for name in (
         *("python_files", "norecursedirs", "collect_ignore"),
         *("python_classes", "python_functions", "vitest"),
+        *("`-p no:unittest`", "`pytest_ignore_collect`"),
+        "`collect_imported_tests = false`",
     ):
         assert name in unseen, name
 

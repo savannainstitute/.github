@@ -132,6 +132,10 @@ def test_a_manifest_that_cannot_be_read_fails_by_name(start, text, named):
         python_steps.environment(start({**PACKAGE, "pyproject.toml": text}))
 
 
+# How a message names the two packages the check brings.
+OWN = " and ".join(python_steps.pins()).replace("==", " ")
+
+
 def with_extras(*lines):
     """Return PACKAGE with these lines as its optional dependencies."""
     table = "\n[project.optional-dependencies]\n" + "\n".join(lines) + "\n"
@@ -158,26 +162,25 @@ def test_a_test_extra_that_asks_for_an_older_pytest_fails_by_name(start):
     run = start(with_extras('test = ["pytest<9"]'))
     with pytest.raises(StepFailedError, match="did not install") as raised:
         python_steps.environment(run)
-    assert "test extra" in str(raised.value)
-    assert python_steps.pins()[0] in str(raised.value)
+    assert "under test" in str(raised.value)
+    assert f"the check's own {OWN}" in str(raised.value)
 
 
-def test_optional_dependencies_that_are_no_table_fail_by_name(
-    start, monkeypatch
-):
+def test_optional_dependencies_that_are_no_table_fail_by_name(start):
     """The word pytest holds the word test, and the summary is whole."""
     text = PROJECT.replace(
         'version = "0.1.0"',
         'version = "0.1.0"\noptional-dependencies = "pytest"',
     )
     run = start({**PACKAGE, "pyproject.toml": text})
-    python = [step for step in check.STEPS if step[0].startswith("Python e")]
-    monkeypatch.setattr(check, "STEPS", python)
-    check.run_steps(run)
-    outcome = run.outcomes["Python environment"]
+    outcome = check.answer(run, python_steps.environment)
     assert outcome.state == "failed"
-    assert "project.optional-dependencies is not a table" in outcome.note
-    assert any(outcome.note in line for line in check.summary(run))
+    assert "[project.optional-dependencies]" in outcome.note
+    assert 'test = ["a-package"]' in outcome.note
+    run.outcomes["Python environment"] = outcome
+    told, ending = check.summary(run)
+    assert told == f"  failed         Python environment: {outcome.note}"
+    assert ending.startswith("The check failed on commit ")
 
 
 # It prints its arguments, and fails an install where the test asks for that.
@@ -253,20 +256,36 @@ def test_an_install_that_fails_names_no_extra_where_none_is(
     stand_in_uv(failing=True)
     with pytest.raises(StepFailedError, match="did not install") as raised:
         python_steps.environment(start(PACKAGE))
-    assert "extra" not in str(raised.value)
-    assert python_steps.pins()[0] in str(raised.value)
+    assert "under test" not in str(raised.value)
+    assert f"the check's own {OWN}" in str(raised.value)
+
+
+@pytest.fixture
+def conda_project(start, tmp_path):
+    """Return a run on a project whose environment.yml installs its extra."""
+    stand_in(tmp_path / "programs", "conda", CONDA_MAKES)
+    listed = CONDA + "  - pip:\n      - -e .[test]\n"
+    return start({**with_extras('test = ["six"]'), "environment.yml": listed})
 
 
 def test_a_conda_project_is_not_installed_a_second_time(
-    start, stand_in_uv, tmp_path, capsys
+    conda_project, stand_in_uv, capsys
 ):
     """Its environment.yml installs it, and the check adds the pins alone."""
     stand_in_uv()
-    stand_in(tmp_path / "programs", "conda", CONDA_MAKES)
-    listed = CONDA + "  - pip:\n      - -e .[test]\n"
-    files = {**with_extras('test = ["six"]'), "environment.yml": listed}
-    assert python_steps.environment(start(files)).state == "passed"
+    assert python_steps.environment(conda_project).state == "passed"
     assert installs(capsys.readouterr().out) == [python_steps.pins()]
+
+
+def test_a_conda_project_is_told_that_the_checks_own_two_did_not_install(
+    conda_project, stand_in_uv
+):
+    stand_in_uv(failing=True)
+    with pytest.raises(StepFailedError, match="did not install") as raised:
+        python_steps.environment(conda_project)
+    assert str(raised.value).startswith(f"The check's own {OWN} did not")
+    assert "environment.yml" in str(raised.value)
+    assert "pyproject.toml" not in str(raised.value)
 
 
 def test_the_check_itself_is_not_in_the_tests_environment(start):
@@ -304,12 +323,39 @@ def configured(options, *, code):
 CODE = pytest.mark.parametrize("code", [False, True], ids=["no-code", "code"])
 
 
-def test_a_setting_that_deselects_a_test_fails_the_tests(start, capsys):
+@pytest.mark.parametrize(
+    ("options", "said"),
+    [
+        ("-k add", "1 test, named above, did not run: "),
+        ("-k absent", "2 tests, named above, did not run: "),
+    ],
+    ids=["one", "two"],
+)
+def test_a_setting_that_deselects_a_test_fails_the_tests(
+    start, capsys, options, said
+):
     more = "\n\ndef test_less():\n    assert sums.less(3, 1) == 2\n"
-    files = configured("-k add", code=True)
+    files = configured(options, code=True)
     files["tests/test_sums.py"] += more
-    assert state_of(start(files)) == "failed"
+    run = start(files)
+    python_steps.environment(run)
+    with pytest.raises(StepFailedError) as raised:
+        python_steps.tests(run)
+    assert str(raised.value).startswith(said)
+    assert "-k, -m, --deselect" in str(raised.value)
     assert "  tests/test_sums.py::test_less" in capsys.readouterr().out
+
+
+def test_a_failing_test_fails_the_tests_with_no_word_of_a_setting(start):
+    files = configured("-x", code=False)
+    files["tests/test_sum.py"] = (
+        "def test_a():\n    assert 1 + 1 == 3\n\n\n"
+        "def test_b():\n    assert 1 + 1 == 2\n"
+    )
+    run = start(files)
+    python_steps.environment(run)
+    outcome = python_steps.tests(run)
+    assert (outcome.state, outcome.note) == ("failed", "")
 
 
 @CODE
@@ -320,7 +366,7 @@ def test_a_setting_that_keeps_pytest_from_its_tests_fails_by_name(
     """The second is the name of the part of the plugin that counts."""
     run = start(configured(options, code=code))
     python_steps.environment(run)
-    with pytest.raises(StepFailedError, match="counted no test"):
+    with pytest.raises(StepFailedError, match=r"^No test ran\. .*--help"):
         python_steps.tests(run)
 
 
@@ -329,7 +375,7 @@ def test_a_setting_that_lists_the_fixtures_alone_fails_by_name(start, options):
     """For these pytest collects the tests, and ends as passed whatever."""
     run = start(configured(options, code=False))
     python_steps.environment(run)
-    with pytest.raises(StepFailedError, match=r"left out 1 test\(s\)"):
+    with pytest.raises(StepFailedError, match="^1 test, .*--fixtures"):
         python_steps.tests(run)
 
 

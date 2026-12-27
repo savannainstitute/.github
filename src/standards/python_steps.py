@@ -69,7 +69,9 @@ def check_manifest(folder):
         raise StepFailedError("In pyproject.toml, project is not a table.")
     if EXTRAS in project and not isinstance(project[EXTRAS], dict):
         raise StepFailedError(
-            f"In pyproject.toml, project.{EXTRAS} is not a table."
+            f"In pyproject.toml, {EXTRAS} has to hold named lists of "
+            f"packages. Write the line [project.{EXTRAS}], and below it a "
+            'line for each list, such as test = ["a-package"].'
         )
     return project
 
@@ -80,14 +82,23 @@ def install(run, uv, python, own=()):
         *(uv, "pip", "install", "--quiet", "--python", python),
         *(*own, *pins()),
     )
-    if code:
-        named = "project and its test extra name"
-        if WITH_TEST not in own:
-            named = "project names"
+    if not code:
+        return
+    brought = " and ".join(pins()).replace("==", " ")
+    if not own:
         raise StepFailedError(
-            f"The packages the {named} did not install beside "
-            f"{' and '.join(pins())}."
+            f"The check's own {brought} did not install in the project's "
+            "environment. The lines above say why. Where environment.yml "
+            "asks for an old Python, ask for a newer one; where a download "
+            "failed, run the check again."
         )
+    also = ", those under test included," if WITH_TEST in own else ""
+    raise StepFailedError(
+        f"The packages that pyproject.toml lists{also} did not install "
+        f"together with the check's own {brought}. The lines above say why. "
+        "Correct pyproject.toml, or run the check again where a download "
+        "failed."
+    )
 
 
 def virtual(run, own):
@@ -170,23 +181,31 @@ def environment(run):
     return ended(0)
 
 
-def check_counts(report):
-    """Raise StepFailedError where pytest passed and did not run its tests.
+def check_counts(report, code):
+    """Raise StepFailedError where the project kept a test from running.
 
-    report is the file the plugin writes its counts in.
+    report is the file the plugin writes its counts in, and code is pytest's
+    exit code. A run that failed by itself need not have written the file.
     """
     try:
-        left_out = json.loads(report.read_text("utf-8"))["left_out"]
+        dropped = json.loads(report.read_text("utf-8"))["dropped"]
     except (FileNotFoundError, ValueError) as error:
+        if code:
+            return
         raise StepFailedError(
-            "pytest ended as passed and counted no test. Take what ends it "
-            "before the tests run out of the project's pytest settings and "
-            "conftest.py."
+            "No test ran. A pytest setting or a conftest.py of the project "
+            "ends pytest before the tests, as --help and --markers do. Look "
+            "for it in the line addopts of the pytest settings and in "
+            "conftest.py, and take it out."
         ) from error
-    if left_out:
+    if dropped:
+        one = dropped == 1
+        tests, them = ("1 test", "it") if one else (f"{dropped} tests", "them")
         raise StepFailedError(
-            f"pytest ended as passed and left out {left_out} test(s), named "
-            "above. Take the setting out."
+            f"{tests}, named above, did not run: a pytest setting or a "
+            f"conftest.py of the project leaves {them} out, as -k, -m, "
+            "--deselect, --collect-only and --fixtures do. Take that out, or "
+            f'mark the {"test" if one else "tests"} with needs("a reason").'
         )
 
 
@@ -207,11 +226,9 @@ def tests(run):
         measure = ["coverage", "run", "--source=.", f"--omit={OMIT}", "-m"]
         pytest = [*measure, *pytest]
     code, _ = run.call(*run.python.start, "-m", *pytest, env=env)
-    if code:
+    check_counts(counts, code)
+    if code or not measured:
         return ended(code)
-    check_counts(counts)
-    if not measured:
-        return ended(0)
     coverage = [run.python.path, "-m", "coverage"]
     report = run.report("python.xml")
     run.reports.append(report)

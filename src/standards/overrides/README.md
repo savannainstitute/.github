@@ -1,8 +1,9 @@
 # Per-repository exceptions
 
-The checks read no settings from the repository they check. When one repository needs an exception,
-it is recorded here, in a folder named after that repository, and reaches the check through a pull
-request to this repository.
+When one repository needs an exception, it is recorded here, in a folder named after that
+repository, and reaches the check through a pull request to this repository. The secret scan also
+takes one from inside the repository it reads: it leaves out a line that carries a `gitleaks:allow`
+comment, and a finding that a `.gitleaksignore` file in the repository names.
 
 Repository policies and exceptions are reviewed through pull requests.
 

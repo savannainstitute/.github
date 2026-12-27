@@ -9,7 +9,7 @@ import difflib
 import re
 import shutil
 import subprocess
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from standards import check, checkout, machine, result
@@ -101,21 +101,35 @@ def alike(line):
 
 
 def differences(before, after):
-    """Return what after adds (+) and drops (-), with the lines around."""
-    matcher = difflib.SequenceMatcher(
-        None,
-        [alike(line) for line in before],
-        [alike(line) for line in after],
-        autojunk=False,
-    )
+    """Return what after adds (+) and drops (-), with the lines around.
+
+    A line is marked only as often as one side holds it more than the other,
+    so one that only moved is not, and a hunk with no mark is left out.
+    """
+    old, new = [*map(alike, before)], [*map(alike, after)]
+    dropped = Counter(old) - Counter(new)
+    added = Counter(new) - Counter(old)
+    matcher = difflib.SequenceMatcher(None, old, new, autojunk=False)
     lines = []
     for group in matcher.get_grouped_opcodes():
+        hunk, marked = [], False
         for tag, first, last, start, end in group:
             if tag == "equal":
-                lines += [f"  {line}" for line in after[start:end]]
-            else:
-                lines += [f"- {line}" for line in before[first:last]]
-                lines += [f"+ {line}" for line in after[start:end]]
+                hunk += [f"  {line}" for line in after[start:end]]
+                continue
+            for place in range(first, last):
+                if dropped[old[place]]:
+                    dropped[old[place]] -= 1
+                    hunk.append(f"- {before[place]}")
+                    marked = True
+            for place in range(start, end):
+                mark = " "
+                if added[new[place]]:
+                    added[new[place]] -= 1
+                    mark, marked = "+", True
+                hunk.append(f"{mark} {after[place]}")
+        if marked:
+            lines += hunk
     return lines
 
 

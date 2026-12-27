@@ -231,6 +231,11 @@ def packages(run):
     env = rig_variables(run)
     if version is None:
         version = release(rig, env)
+        if kind == "renv":
+            run.notes.append(
+                "renv.lock records no version of R, so the check took "
+                f"R {version}, the release."
+            )
     listed = installed_versions(rig, env, version, run.install_r)
     path = rscript(version, listed)
     print(f"R {version}, for a repository of the kind {kind}")

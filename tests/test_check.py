@@ -8,6 +8,7 @@ import pytest
 from conftest import Repository, stand_in
 from test_python_steps import CONDA
 from test_python_steps import PACKAGE as PYTHON_PACKAGE
+from test_r_steps import RIG
 
 from standards import rules_check
 
@@ -520,6 +521,26 @@ def test_a_missing_r_fails_the_run_and_names_its_install(
     assert re.search(r"R and its packages: .*Run: .*rig", result.stdout)
     assert "failed" not in found.values(), result.stdout
     assert result.returncode == 2
+
+
+def test_a_lock_file_with_no_version_of_r_is_in_the_results_summary(
+    repository, standards, tmp_path
+):
+    repository.commit(
+        {
+            "README.md": README,
+            "R/a.R": FORMATTED["R"][1],
+            "renv.lock": '{"R": {"Version": null}, "Packages": {}}\n',
+        }
+    )
+    path = stand_in(tmp_path / "programs", "rig", RIG)
+    left = tmp_path / "result"
+    result = standards(
+        *(repository, "check", "--whole", "--result", str(left)), PATH=path
+    )
+    summary = (left / "summary.txt").read_text("utf-8")
+    said = "renv.lock records no version of R, so the check took R 4.6.2, "
+    assert f"\n{said}the release.\n" in summary, result.stdout
 
 
 @pytest.mark.parametrize(

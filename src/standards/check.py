@@ -175,12 +175,15 @@ def result_of(outcomes):
 
 
 def summary(run):
-    """Return each step's state, the tests left out, and how the run ended."""
+    """Return each step's state, the run's lines and how the run ended.
+
+    The lines are its notes, its stopped formatters and its tests left out.
+    """
     lines = []
     for name, outcome in run.outcomes.items():
         note = f": {outcome.note}" if outcome.note else ""
         lines.append(f"  {outcome.state:<14} {name}{note}")
-    lines += [*run.lacking, *run.left_out]
+    lines += [*run.notes, *run.lacking, *run.left_out]
     if run.files_only:
         lines.append("Only the steps that read files ran, for --files-only.")
     commit = run.checkout.commit

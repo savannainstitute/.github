@@ -87,6 +87,24 @@ def test_scripts_with_no_tests_at_all_are_named_once(tmp_path):
     assert findings(tmp_path, tree) == [("", "tests/")]
 
 
+@pytest.mark.parametrize(
+    "beside",
+    [{}, {"tests/conftest.py": PY_FUNCTION}],
+    ids=["no tests folder", "a tests folder"],
+)
+def test_code_with_no_test_file_is_told_that_none_was_found(
+    repository, beside
+):
+    repository.commit({"run.py": PY_SCRIPT, **beside})
+    found = [
+        (finding.path, finding.line, finding.message)
+        for finding in rules_check.run(repository.folder)
+        if finding.rule == "untested-code"
+    ]
+    message = "The repository has code and no test file was found."
+    assert found == [("tests/", 0, message)]
+
+
 def test_scripts_beside_a_test_file_are_not_named(tmp_path):
     tree = {"run.py": PY_SCRIPT, "tests/test_run.py": TEST_BODY}
     assert findings(tmp_path, tree) == []

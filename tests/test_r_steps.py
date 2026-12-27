@@ -146,6 +146,19 @@ def test_the_r_picked_is_installed_where_rig_lacks_it(check_with_rig, version):
     assert added == [f"add {version} --without-pak"], printed
     assert f"adding {version}" in printed
     assert f"R {version}, for a repository of the kind" in printed
+    assert "records no version of R" not in printed
+
+
+def test_a_lock_file_that_records_no_version_is_said_in_the_summary(
+    check_with_rig,
+):
+    """The line is there though the release it names is not installed."""
+    printed, added = check_with_rig(None)
+    assert added == []
+    assert "Run: rig add 4.6.2" in printed
+    summary = printed[printed.index("== Summary") :]
+    said = "renv.lock records no version of R, so the check took R 4.6.2, "
+    assert f"{said}the release.\n" in summary, printed
 
 
 def test_no_r_is_installed_without_the_flag(check_with_rig):

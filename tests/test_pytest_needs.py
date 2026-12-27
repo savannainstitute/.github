@@ -361,6 +361,7 @@ def test_the_report_holds_the_counts_of_the_run(pytester):
         "ran": 1,
         "needs": 1,
         "dropped": 1,
+        "pytest_cov": False,
     }
 
 

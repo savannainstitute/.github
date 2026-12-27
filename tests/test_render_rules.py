@@ -56,7 +56,7 @@ def test_the_page_says_which_settings_the_test_steps_read():
     fails, unseen = section.split("The check does not see")
     for name in (
         *("`--deselect`", "`--ignore`", "`--ignore-glob`", "`--help`"),
-        "pytest-xdist",
+        *("pytest-xdist", "`--cov`"),
     ):
         assert name in fails, name
     for name in (

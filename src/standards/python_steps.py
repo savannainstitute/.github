@@ -88,16 +88,16 @@ def install(run, uv, python, own=()):
     if not own:
         raise StepFailedError(
             f"The check's own {brought} did not install in the project's "
-            "environment. The lines above say why. Where environment.yml "
+            "environment. This step's lines say why. Where environment.yml "
             "asks for an old Python, ask for a newer one; where a download "
             "failed, run the check again."
         )
     also = ", those under test included," if WITH_TEST in own else ""
     raise StepFailedError(
         f"The packages that pyproject.toml lists{also} did not install "
-        f"together with the check's own {brought}. The lines above say why. "
-        "Correct pyproject.toml, or run the check again where a download "
-        "failed."
+        f"together with the check's own {brought}. This step's lines say "
+        "why. Correct pyproject.toml, or run the check again where a "
+        "download failed."
     )
 
 
@@ -182,31 +182,35 @@ def environment(run):
 
 
 def check_counts(report, code):
-    """Raise StepFailedError where the project kept a test from running.
+    """Return the plugin's counts, and raise where a test was kept from running.
 
     report is the file the plugin writes its counts in, and code is pytest's
-    exit code. A run that failed by itself need not have written the file.
+    exit code. A run that failed by itself need not have written the file,
+    which gives None. What it raises is StepFailedError.
     """
     try:
-        dropped = json.loads(report.read_text("utf-8"))["dropped"]
+        counts = json.loads(report.read_text("utf-8"))
     except (FileNotFoundError, ValueError) as error:
         if code:
-            return
+            return None
         raise StepFailedError(
             "No test ran. A pytest setting or a conftest.py of the project "
             "ends pytest before the tests, as --help and --markers do. Look "
             "for it in the line addopts of the pytest settings and in "
             "conftest.py, and take it out."
         ) from error
+    dropped = counts["dropped"]
     if dropped:
         one = dropped == 1
         tests, them = ("1 test", "it") if one else (f"{dropped} tests", "them")
         raise StepFailedError(
-            f"{tests}, named above, did not run: a pytest setting or a "
-            f"conftest.py of the project leaves {them} out, as -k, -m, "
-            "--deselect, --collect-only and --fixtures do. Take that out, or "
-            f'mark the {"test" if one else "tests"} with needs("a reason").'
+            f"{tests}, named in this step's lines, did not run: a pytest "
+            f"setting or a conftest.py of the project leaves {them} out, as "
+            "-k, -m, --deselect, --collect-only and --fixtures do. Take that "
+            f"out, or mark the {'test' if one else 'tests'} with "
+            'needs("a reason").'
         )
+    return counts
 
 
 def tests(run):
@@ -218,15 +222,15 @@ def tests(run):
     source = tools.PACKAGE / "pytest_needs.py"
     shutil.copyfile(source, plugin / f"{PLUGIN}.py")
     env = run.python.env | {"PYTHONPATH": str(plugin)}
-    counts = run.folder / "needs.json"
+    needs = run.folder / "needs.json"
     pytest = ["pytest", "-p", PLUGIN, "--no-needs", "--strict-markers"]
-    pytest += [f"--needs-report={counts}", "tests"]
+    pytest += [f"--needs-report={needs}", "tests"]
     measured = bool(code_files(run))
     if measured:
         measure = ["coverage", "run", "--source=.", f"--omit={OMIT}", "-m"]
         pytest = [*measure, *pytest]
     code, _ = run.call(*run.python.start, "-m", *pytest, env=env)
-    check_counts(counts, code)
+    counts = check_counts(needs, code)
     if code or not measured:
         return ended(code)
     coverage = [run.python.path, "-m", "coverage"]
@@ -234,6 +238,14 @@ def tests(run):
     run.reports.append(report)
     code, output = run.call(*coverage, "report", "--skip-empty", env=env)
     if "No data to report" in output:
+        if counts["pytest_cov"]:
+            return ended(
+                code,
+                "The project's settings turn on pytest-cov, which measures "
+                "coverage in the check's place, and the check has to measure "
+                "it itself. Take --cov out of the settings. You can still "
+                "type it when you run the tests yourself.",
+            )
         return ended(
             code, "The tests passed and ran none of the repository's code"
         )

@@ -331,6 +331,8 @@ Each of these fails the test step:
 - A setting that ends pytest before the tests run, such as `--help` or `--fixtures`.
 - A setting that spreads the tests over several processes with pytest-xdist, such as `-n`. The check
   runs them one after another.
+- `--cov` in pytest's settings, in a repository with Python code outside its tests. It turns on
+  pytest-cov, which measures coverage in the check's place.
 - An R test that skips with no `needs()`.
 
 The check does not see a test that is never collected, so each of these can leave one out and pass:

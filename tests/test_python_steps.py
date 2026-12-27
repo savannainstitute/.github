@@ -134,6 +134,8 @@ def test_a_manifest_that_cannot_be_read_fails_by_name(start, text, named):
 
 # How a message names the two packages the check brings.
 OWN = " and ".join(python_steps.pins()).replace("==", " ")
+# The summary prints a message above the step's lines and again below them.
+LINES = "This step's lines say why."
 
 
 def with_extras(*lines):
@@ -257,7 +259,7 @@ def test_an_install_that_fails_names_no_extra_where_none_is(
     with pytest.raises(StepFailedError, match="did not install") as raised:
         python_steps.environment(start(PACKAGE))
     assert "under test" not in str(raised.value)
-    assert f"the check's own {OWN}" in str(raised.value)
+    assert f"the check's own {OWN}. {LINES}" in str(raised.value)
 
 
 @pytest.fixture
@@ -284,7 +286,7 @@ def test_a_conda_project_is_told_that_the_checks_own_two_did_not_install(
     with pytest.raises(StepFailedError, match="did not install") as raised:
         python_steps.environment(conda_project)
     assert str(raised.value).startswith(f"The check's own {OWN} did not")
-    assert "environment.yml" in str(raised.value)
+    assert f"{LINES} Where environment.yml" in str(raised.value)
     assert "pyproject.toml" not in str(raised.value)
 
 
@@ -311,6 +313,44 @@ def test_tests_that_run_no_code_of_the_repository_fail_by_name(start):
     assert "none of the repository's code" in outcome.note
 
 
+def with_pytest_cov(options):
+    """Return a project that lists pytest-cov, with these options in addopts."""
+    settings = {"pytest.ini": f"[pytest]\naddopts = {options}\n"}
+    return {**with_extras('test = ["pytest-cov"]'), **settings}
+
+
+def test_a_setting_that_turns_on_pytest_cov_fails_by_name(start):
+    """With pytest-cov measuring, the check's own coverage gets no data."""
+    run = start(with_pytest_cov("--cov=planted"))
+    python_steps.environment(run)
+    outcome = python_steps.tests(run)
+    assert outcome.state == "failed"
+    assert "turn on pytest-cov" in outcome.note
+    assert "Take --cov out of the settings" in outcome.note
+    assert "none of the repository's code" not in outcome.note
+
+
+@pytest.mark.parametrize("options", ["", "--cov=planted --no-cov"])
+def test_pytest_cov_that_measures_nothing_leaves_the_tests_passing(
+    start, options
+):
+    run = start(with_pytest_cov(options))
+    assert state_of(run) == "passed"
+    assert run.reports == [run.report("python.xml")]
+
+
+def test_pytest_cov_measures_in_a_project_with_no_code_as_it_did(start):
+    """The check measures nothing there, so the two do not meet."""
+    files = with_pytest_cov("--cov")
+    empty = files["pyproject.toml"].replace(
+        '[tool.setuptools.packages.find]\nwhere = ["src"]\n',
+        "[tool.setuptools]\npackages = []\n",
+    )
+    test = "def test_sum():\n    assert 1 + 1 == 2\n"
+    kept = {"pytest.ini": files["pytest.ini"], "tests/test_sum.py": test}
+    assert state_of(start({"pyproject.toml": empty, **kept})) == "passed"
+
+
 def configured(options, *, code):
     """Return a project's files with these options in pytest's addopts."""
     settings = {"pytest.ini": f"[pytest]\naddopts = {options}\n"}
@@ -326,8 +366,8 @@ CODE = pytest.mark.parametrize("code", [False, True], ids=["no-code", "code"])
 @pytest.mark.parametrize(
     ("options", "said"),
     [
-        ("-k add", "1 test, named above, did not run: "),
-        ("-k absent", "2 tests, named above, did not run: "),
+        ("-k add", "1 test, named in this step's lines, did not run: "),
+        ("-k absent", "2 tests, named in this step's lines, did not run: "),
     ],
     ids=["one", "two"],
 )

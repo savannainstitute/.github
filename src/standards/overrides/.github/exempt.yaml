@@ -1,0 +1,15 @@
+exempt:
+  - path: src/standards/rules.py
+    rules:
+      - chat-residue
+      - machine-path
+      - silent-default
+      - silent-row-drop
+      - silenced-check
+    reason: the rule examples in this file are the shapes those rules look for
+  - path: src/standards/rules_check.py
+    rules: [machine-path, silenced-check]
+    reason: the patterns those rules look for are defined on this file's lines
+  - path: src/standards/configs/vitest-needs-reporter.mjs
+    rules: [untested-code]
+    reason: this repository has no Node project to run a vitest test of its own reporter

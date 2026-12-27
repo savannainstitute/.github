@@ -1,10 +1,9 @@
-"""Render docs/RULES.md from the rule list, or check that it is current.
+"""Render the rule list for people and for the plugin, or check both files.
 
-Usage: render-rules [--check]
+docs/RULES.md is the reference a person reads. plugins/standards/rules.md is
+what the plugin gives Claude at the start of a session, one item a rule.
 """
 
-import argparse
-import sys
 from pathlib import Path
 
 from standards.markdown_wrap import fill
@@ -14,39 +13,48 @@ INTRO = [
     "These are the rules the check reads in Savanna Institute repositories. "
     "Active repositories meet them by March 5, 2027.",
     "The check becomes required in a repository once it has passed there. "
-    "Each repository is checked in full after its initial cleanup; rules "
-    "identified as change-specific inspect the pull request's changes. The "
-    "same requirements apply to all authors, including work produced with "
-    "coding agents.",
-    "Blocking findings fail the check and prevent merging. Advisory "
-    "findings are warnings for review and do not fail the check. Each "
-    "entry gives the rule ID reported in the log, its scope, the "
-    "requirement, and the corrective action. Examples illustrate detected "
-    "patterns; they are not an exhaustive specification.",
-    "The shared workflow also runs language-specific formatting, static "
-    "analysis, tests, coverage checks, and secret scanning. Those tools "
-    "can fail independently of the rules below. See "
-    "[CONTRIBUTING](https://github.com/savannainstitute/"
+    "Each run reads the whole repository; rules identified as "
+    "change-specific inspect the pull request's changes. The same "
+    "requirements apply to all authors, including work produced with coding "
+    "agents.",
+    "Blocking findings fail the check, and where the check is required a "
+    "failing change cannot merge. Advisory findings are warnings for review "
+    "and do not fail the check. Each entry gives the rule ID reported in the "
+    "output, its scope, the requirement, and the corrective action. Examples "
+    "illustrate detected patterns; they are not an exhaustive "
+    "specification.",
+    "GitHub runs the check on each pull request of a repository under the "
+    "organization's rule. Besides these rules it runs "
+    "language-specific formatting, static analysis, tests, coverage checks, "
+    "and secret scanning. Those can fail independently of the rules below. "
+    "See [CONTRIBUTING](https://github.com/savannainstitute/"
     ".github/blob/main/CONTRIBUTING.md) "
-    "for the pull request process and handling failed checks.",
+    "for how to send a change and what to do when the check fails.",
     "Coverage reports identify untested lines. Numeric coverage targets "
     "are optional and repository-specific, recorded with a rationale in "
-    "the selected standards release. Configured targets block on "
-    "insufficient coverage or missing measurements. Failed tests block "
-    "independently of coverage targets. See "
-    "[coverage policy configuration]"
-    "(../overrides/README.md#coverage-targets).",
-    "Scientific validation is a review responsibility described in "
-    "CONTRIBUTING. Automated tests and coverage cannot establish that a "
-    "method, reference result, or scientific interpretation is correct.",
+    "the standards repository. Configured targets block on insufficient "
+    "coverage or missing measurements. Failed tests block independently of "
+    "coverage targets. See [coverage policy configuration]"
+    "(../src/standards/overrides/README.md#coverage-targets).",
+    "Scientific validation is a review responsibility described in the "
+    "[policy](https://github.com/savannainstitute/"
+    ".github/blob/main/docs/POLICY.md#scientific-validation). Automated "
+    "tests and coverage cannot establish that a method, reference result, "
+    "or scientific interpretation is correct.",
     "American English applies to project-authored prose. Preserve external "
-    "identifiers, data values, quotations, and reference titles. The current "
-    "spelling check excludes inline backtick literals and Markdown block "
-    "quotations. Other false positives remain possible; findings are "
-    "advisory. Report incorrect findings rather than changing "
-    "required literals. A warning does not require a change to an external "
-    "interface or scientific meaning.",
+    "identifiers, data values, quotations, and reference titles. A warning "
+    "does not require a change to an external interface or scientific "
+    "meaning.",
 ]
+
+PLUGIN_INTRO = (
+    "GitHub runs the check on each pull request of a repository under the "
+    "organization's rule, against these rules. A rule that blocks fails the "
+    "check, and a rule that warns is shown in the run's summary and does not "
+    "block. The "
+    "[reference](https://github.com/savannainstitute/"
+    ".github/blob/main/docs/RULES.md) shows the shapes each rule looks for."
+)
 
 
 def wrap(paragraph):
@@ -89,7 +97,7 @@ def render():
     parts.append(
         wrap(
             "The rule descriptions are generated from "
-            "`src/standards/rules.py` using `render-rules`. "
+            "`src/standards/rules.py` using `standards render-rules`. "
             "Update that source and regenerate this file "
             "when revising a rule description."
         )
@@ -97,34 +105,40 @@ def render():
     return "".join(parts).rstrip("\n") + "\n"
 
 
-def target(root):
-    """Path of the rendered file inside the standards checkout at root."""
-    return Path(root) / "docs" / "RULES.md"
+def render_plugin():
+    """Return the rule list as the plugin gives it, one item a rule."""
+    parts = ["# The rules the check reads\n\n", wrap(PLUGIN_INTRO)]
+    for heading, blocks in (
+        ("Rules that block", True),
+        ("Rules that warn", False),
+    ):
+        parts.append(f"## {heading}\n\n")
+        parts.extend(
+            fill(f"`{rule.id}`: {rule.rule} {rule.fix}", "- ", "  ") + "\n"
+            for rule in RULES
+            if rule.blocks == blocks
+        )
+        parts.append("\n")
+    return "".join(parts).rstrip("\n") + "\n"
 
 
-def main(argv=None):
-    """Write the file, or with --check exit 1 if it is stale."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--check", action="store_true", help="exit 1 if docs/RULES.md is stale"
-    )
-    parser.add_argument(
-        "--root", default=".", help="the checkout of the .github repository"
-    )
-    args = parser.parse_args(argv)
-    path = target(args.root)
-    text = render()
-    if args.check:
-        current = path.read_text(encoding="utf-8") if path.is_file() else ""
-        if current != text:
-            print(f"{path} is stale; run render-rules")
-            return 1
-        return 0
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8", newline="\n")
-    print(f"wrote {path}")
-    return 0
+FILES = {
+    "docs/RULES.md": render,
+    "plugins/standards/rules.md": render_plugin,
+}
 
 
-if __name__ == "__main__":
-    sys.exit(main())
+def update(root, check):
+    """Write each file under root, or with check return 1 if one is stale."""
+    stale = 0
+    for name, rendered in FILES.items():
+        path = Path(root) / name
+        text = rendered()
+        if not check:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8", newline="\n")
+            print(f"wrote {path}")
+        elif not path.is_file() or path.read_text("utf-8") != text:
+            print(f"{path} is stale; run standards render-rules")
+            stale = 1
+    return stale

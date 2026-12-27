@@ -1,0 +1,5 @@
+{
+  "name": "standards",
+  "description": "Gives Claude the rules of the check, sets up the computer, lays out a new project and sends each change through the check.",
+  "author": { "name": "Savanna Institute" }
+}

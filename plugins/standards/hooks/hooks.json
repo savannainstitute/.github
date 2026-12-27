@@ -1,0 +1,15 @@
+{
+  "description": "Gives a session the rules the check reads and how a change is sent.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cat \"${CLAUDE_PLUGIN_ROOT}/rules.md\"; cat \"${CLAUDE_PLUGIN_ROOT}/instructions.md\""
+          }
+        ]
+      }
+    ]
+  }
+}

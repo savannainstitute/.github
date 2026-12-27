@@ -1,4 +1,4 @@
-"""The slop check reports exactly the planted findings, and nothing else."""
+"""The rule check reports exactly the planted findings, and nothing else."""
 
 import json
 import os
@@ -7,10 +7,38 @@ from pathlib import Path
 
 import pytest
 
-from standards import rules_check, shared_files
+from standards import lint_steps, rules_check
+from standards.checkout import Checkout
+from standards.run import Run
 
 FIXTURES = Path(__file__).parent / "fixtures"
 STANDARDS_ROOT = Path(__file__).parents[1]
+# Source: "The rule list" of the one-check-and-one-plugin spec.
+BLOCKING = {
+    "secret-literal",
+    "notebook-output",
+    "machine-file",
+    "machine-path",
+    "readme-path",
+    "chat-residue",
+    "copy-suffix",
+    "installer-committed",
+    "untested-code",
+    "always-true-test",
+    "silenced-check",
+    "test-removed",
+    "binary-outside-lfs",
+    "attribution",
+}
+WARNING = {
+    "silent-default",
+    "unsourced-constant",
+    "swallowed-error",
+    "unverified-citation",
+    "synthetic-fallback",
+    "silent-row-drop",
+    "data-unlisted",
+}
 
 
 def git(repo, *args):
@@ -44,10 +72,6 @@ def write_tree(repo, tree):
 def build(repo, scenario):
     """Build the scenario as a git repo; return (base sha, head sha, body)."""
     git(repo, "init", "-q", "-b", "main")
-    if scenario.get("with_standards_copies"):
-        shared_files.write_copies(
-            repo, git(STANDARDS_ROOT, "rev-parse", "HEAD")
-        )
     write_tree(repo, scenario["base"])
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", "Base")
@@ -91,9 +115,8 @@ def findings_for(tmp_path, scenario, standards_root):
     return {(f.rule, f.path, f.line) for f in findings}
 
 
-@pytest.mark.parametrize("name", ["a", "b"])
-def test_planted_findings(tmp_path, name):
-    scenario, expected = load(name)
+def test_planted_findings(tmp_path):
+    scenario, expected = load("a")
     actual = findings_for(tmp_path, scenario, STANDARDS_ROOT)
     assert actual == expected, (
         f"unexpected: {sorted(actual - expected)}\n"
@@ -101,13 +124,10 @@ def test_planted_findings(tmp_path, name):
     )
 
 
-def test_pre_commit_leaves_standards_copy_to_the_hosted_check(tmp_path):
-    """With no standards checkout, as in pre-commit, A loses only those."""
-    scenario, expected = load("a")
-    actual = findings_for(tmp_path, scenario, None)
-    without_copies = {row for row in expected if row[0] != "standards-copy"}
-    assert {row for row in actual if row[0] == "standards-copy"} == set()
-    assert without_copies <= actual
+def test_the_ids_are_the_lists_that_stay():
+    listed = rules_check.rules.RULES
+    assert sorted(r.id for r in listed if r.blocks) == sorted(BLOCKING)
+    assert sorted(r.id for r in listed if not r.blocks) == sorted(WARNING)
 
 
 def test_renv_script_is_left_out_and_nothing_beside_it(tmp_path):
@@ -125,11 +145,36 @@ def test_renv_script_is_left_out_and_nothing_beside_it(tmp_path):
     assert rules_check.tracked_files(tmp_path) == ["renv/mine.R"]
 
 
+def test_a_path_git_does_not_track_is_no_path_of_the_repository(tmp_path):
+    """Each README names a tracked path, and one names three that are not."""
+    named = "`scripts/kept.R`\n`scripts/mine.R`\n`results/`\n`out/a.md`\n"
+    write_tree(
+        tmp_path,
+        {
+            ".gitignore": "out/\n",
+            "README.md": named,
+            "scripts/kept.R": "x <- 1\n",
+            "scripts/README.md": "`kept.R` is in `../scripts/`\n",
+        },
+    )
+    git(tmp_path, "init", "-q")
+    git(tmp_path, "add", "-A")
+    write_tree(
+        tmp_path,
+        {
+            "scripts/mine.R": "x <- 1\n",
+            "results/a.csv": "a\n",
+            "out/a.md": "a\n",
+        },
+    )
+    findings = rules_check.run(tmp_path, repo_name="savannainstitute/planted")
+    absent = [(f.path, f.line) for f in findings if f.rule == "readme-path"]
+    assert absent == [("README.md", line) for line in (2, 3, 4)]
+
+
 def test_every_rule_is_planted():
-    """Every rule in the list appears in one of the two expected files."""
-    planted = set()
-    for name in ("a", "b"):
-        planted |= {row[0] for row in load(name)[1]}
+    """Every rule in the list appears in the expected file."""
+    planted = {row[0] for row in load("a")[1]}
     assert planted == set(rules_check.rules.BY_ID)
 
 
@@ -145,15 +190,12 @@ def test_exempt_entry_removes_only_its_rule_on_its_path(tmp_path):
         "    reason: the planted README names files on purpose\n",
         encoding="utf-8",
     )
-    git(tmp_path / "standards", "init", "-q")
-    git(tmp_path / "standards", "add", "-A")
-    git(tmp_path / "standards", "commit", "-qm", "Override fixture")
     actual = findings_for(tmp_path, scenario, tmp_path / "standards")
     assert actual == expected - {("readme-path", "README.md", 3)}
 
 
 def test_exempt_entry_without_reason_is_refused(tmp_path):
-    scenario, _ = load("b")
+    scenario, _ = load("a")
     override = tmp_path / "standards" / "overrides" / "planted"
     override.mkdir(parents=True)
     (override / "exempt.yaml").write_text(
@@ -164,23 +206,19 @@ def test_exempt_entry_without_reason_is_refused(tmp_path):
         findings_for(tmp_path, scenario, tmp_path / "standards")
 
 
-def test_blocking_exit_code(tmp_path):
-    scenario, _ = load("b")
+def test_a_blocking_finding_fails_the_step_and_is_counted(tmp_path, capsys):
+    scenario, expected = load("a")
     repo = tmp_path / "repo"
     repo.mkdir()
     base, head, body = build(repo, scenario)
-    code = rules_check.main(
-        [
-            "--repo-dir",
-            str(repo),
-            "--base",
-            base,
-            "--head",
-            head,
-            "--pr-body",
-            str(body),
-            "--repo",
-            "savannainstitute/planted",
-        ]
+    name = "savannainstitute/planted"
+    run = Run(
+        Checkout(repo, head, base, name),
+        tmp_path / "run",
+        body.read_text(encoding="utf-8"),
     )
-    assert code == 1
+    assert lint_steps.rules(run).state == "failed"
+    blocking = sum(rule in BLOCKING for rule, _, _ in expected)
+    warnings = len(expected) - blocking
+    count = f"{blocking} blocking finding(s), {warnings} warning(s)"
+    assert count in capsys.readouterr().out

@@ -3,18 +3,26 @@ run_planted <- function(test_lines) {
   tests <- file.path(repo, "tests", "testthat")
   dir.create(tests, recursive = TRUE)
   scripts <- testthat::test_path("..", "..", "src", "standards", "r")
+  helpers <- testthat::test_path(
+    "..",
+    "fixtures",
+    "r-analysis",
+    "tests",
+    "testthat"
+  )
   file.copy(
-    file.path(scripts, "helper-needs.R"),
+    file.path(helpers, "helper-needs.R"),
     file.path(tests, "helper-needs.R")
   )
   writeLines(test_lines, file.path(tests, "test-planted.R"))
   script <- file.path(scripts, "run_tests.R")
+  # The env argument of system2() does not reach the child on Windows.
+  withr::local_envvar(STANDARDS_NO_NEEDS = "true")
   output <- suppressWarnings(system2(
     file.path(R.home("bin"), "Rscript"),
     c(shQuote(normalizePath(script)), shQuote(repo)),
     stdout = TRUE,
-    stderr = TRUE,
-    env = "STANDARDS_NO_NEEDS=true"
+    stderr = TRUE
   ))
   status <- attr(output, "status")
   list(status = if (is.null(status)) 0L else status, output = output)

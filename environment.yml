@@ -1,0 +1,10 @@
+# The one environment for work on this repository.
+name: savannainstitute-standards
+channels:
+  - conda-forge
+dependencies:
+  - python=3.13
+  - uv
+  - pip
+  - pip:
+      - -e .

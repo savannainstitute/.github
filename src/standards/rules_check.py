@@ -1,30 +1,24 @@
 """Check a repository against the rule list in rules.py.
 
 Tree rules read every tracked file. Diff rules read the pull request's
-changes between a base and a head commit. Text rules read the commit
-messages in that range and the pull request text. Each finding names the
-rule, the file and the line; a blocking finding makes the exit code 1.
-
-Usage:
-    rules-check [--repo-dir DIR] [--base SHA] [--head SHA] [--pr-body FILE]
-               [--repo OWNER/NAME] [--standards-root DIR]
-
-Without --base only the tree rules run, which is how the pre-commit hook
-uses it.
+changes between a base and a head commit, and the commit messages in that
+range. The attribution rule reads those messages and the pull request text.
+Each finding names the rule, the file and the line, and says whether it
+blocks. Without a base only the tree rules run.
 """
 
-import argparse
 import json
 import os
+import posixpath
 import re
-import subprocess
-import sys
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 import yaml
 
-from standards import rules, shared_files
+from standards import rules
+from standards.checkout import git
+from standards.machine import CannotRunError
 
 CODE_SUFFIXES = {
     ".py",
@@ -42,16 +36,6 @@ CODE_SUFFIXES = {
     ".dockerfile",
 }
 MARKDOWN_SUFFIXES = {".md", ".rmd", ".qmd"}
-CONFIG_SUFFIXES = {
-    ".yaml",
-    ".yml",
-    ".toml",
-    ".json",
-    ".jsonc",
-    ".ini",
-    ".cfg",
-    ".txt",
-}
 SLASH_COMMENT_SUFFIXES = {
     ".js",
     ".ts",
@@ -62,42 +46,11 @@ SLASH_COMMENT_SUFFIXES = {
     ".kt",
     ".swift",
 }
-MANIFESTS = (
-    "pyproject.toml",
-    "environment.yml",
-    "DESCRIPTION",
-    "package.json",
-)
 # Larger files are data or generated; GitHub's diff view stops at this size.
 MAX_BYTES = 1_000_000
 # renv::init writes this script and renv rewrites it; nobody edits it.
 TOOL_WRITTEN = re.compile(r"(^|/)renv/activate\.R$")
 
-CONTRAST = [
-    re.compile(r"\bnot\b[^.;\n]{1,60},\s*but\b", re.I),
-    re.compile(r"\bisn'?t\b[^.;\n]{1,60},\s*it'?s\b", re.I),
-    re.compile(r"\b(it'?s|this is)\b[^.;\n]{1,60},\s*(never|not)\b", re.I),
-]
-NARRATION = re.compile(
-    r"\b(now we|updated to|as requested|per (the|your) (request|feedback)"
-    r"|changed (this|it) to|this (now|fix) )\b",
-    re.I,
-)
-PERSON = r"[A-Z][a-z]+\b"
-ISO_DATE = r"\d{4}-\d{2}-\d{2}"
-DECIDED = r"(?i:decided|approved|agreed|confirmed|requested|chose|chosen)"
-DECISION_ATTRIBUTION = re.compile(
-    rf"\(\s*{PERSON}(\s+{PERSON})?,\s*{ISO_DATE}\s*\)"
-    rf"|\b{DECIDED}\b(\s+\w+){{0,3}}?\s+(by\s+{PERSON}|on\s+{ISO_DATE})"
-    rf"|\b{PERSON}\s+(asked|wants|prefers|decided|approved)\b"
-    rf"|\bper\s+{PERSON}('s\b|\s+{ISO_DATE})"
-)
-DIVIDER = re.compile(r"^\s*(#|//)\s*[-=*_]{5,}")
-HISTORY = re.compile(
-    r"\b20\d\d-\d\d-\d\d\b|\boriginally\b|\bhistorically\b"
-    r"|\bbecause the previous\b",
-    re.I,
-)
 CHAT_CODE = [
     re.compile(r"^\s*```"),
     re.compile(r"\braise\s+NotImplementedError\b"),
@@ -109,66 +62,15 @@ CHAT_PROSE = [
     re.compile(r"\.\.\. ?(existing|rest)\b", re.I),
     re.compile(r"TODO: implement", re.I),
 ]
-EM_DASH = re.compile(chr(0x2014))
-EMOJI = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf\u2b50\u2b55]")
-BOLD = re.compile(r"(\*\*|__)[^*_\n]+\1")
-CAPS_TOKEN = re.compile(r"[A-Z][A-Z0-9]{2,}")
-EMPHASIS_WORDS = {
-    "NOT",
-    "NEVER",
-    "ALWAYS",
-    "MUST",
-    "SHOULD",
-    "DO",
-    "DONT",
-    "IMPORTANT",
-    "CRITICAL",
-    "WARNING",
-    "NOTE",
-    "REQUIRED",
-    "ONLY",
-    "ALL",
-    "ANY",
-    "EVERY",
-}
-GLUED_BEFORE = "._-\"'"
-GLUED_AFTER = "._-(\"'"
-SALES = re.compile(
-    r"\b(robust|comprehensive|seamless(ly)?|production-ready)\b", re.I
-)
-# British forms composed for and measured on the organization's repositories;
-# matched as whole words in prose only.
-BRITISH = re.compile(
-    r"\b(colour(s|ed|ing)?|behaviours?|centres?|metres?|litres?|fibres?"
-    r"|licences?|defence|offence|greys?|programmes?|catalogues?"
-    r"|analys(e|ed|ing)|optimis(e|ed|ing|ation)|organis(e|ed|ation|ations)"
-    r"|realis(e|ed)|recognis(e|ed)|summaris(e|ed)|normalis(e|ed|ation)"
-    r"|visualis(e|ed|ation|ations)|initialis(e|ed|ation)|utilis(e|ed)"
-    r"|minimis(e|ed)|maximis(e|ed)|standardis(e|ed)|categoris(e|ed)"
-    r"|modell(ing|ed)|labell(ing|ed)|cancell(ed|ing)|travell(ing|ed)"
-    r"|signalling|totalling|fulfil|enrol|judgement|ageing|artefacts?"
-    r"|aluminium|sulphur|mould|plough|tyres?|cheque|storey|favour(ite)?"
-    r"|honour|neighbour(s|ing)?|harbour|flavour|humour|practis(e|ed)"
-    r"|paralyse|manoeuvre|oestrogen|foetal|aeroplane|kilometres?"
-    r"|centimetres?|millimetres?|haemoglobin|anaemia|diarrhoea)\b",
-    re.I,
-)
-SCRATCH_NAME = re.compile(
-    r"^scratch(pad)?([_-].*)?\.(md|txt|py|r)$"
-    r"|^(plans?|summary|time_?log|sessions?|notes?|todo)([_-].*)?\.(md|txt)$"
-    r"|[_-](plan|notes|summary|time_?log|scratchpad)\.(md|txt)$",
-    re.I,
-)
 COPY_SUFFIX = re.compile(
     r"(_v\d+|_new|-new|_final|_backup|_old|_copy|\d{8}|\d{4}-\d{2}-\d{2})"
     r"\.[A-Za-z0-9]+$",
     re.I,
 )
 DATA_DIR = re.compile(r"(^|/)(data|raw_data)/")
-# Someone else's software, which an environment file names instead (B8).
+# Someone else's software: an environment file names it and none is committed.
 INSTALLER_SUFFIXES = {".whl", ".exe", ".msi", ".dmg", ".pkg", ".deb", ".rpm"}
-# The kinds B8 sends through LFS: images, rasters, point clouds, video, R
-# data, models, archives, PDFs, spreadsheets; configs/gitattributes lists them.
+# Kinds of file that go through Git LFS; the start-project skill lists them.
 BINARY_SUFFIXES = {
     ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".heic", ".tif",
     ".tiff", ".las", ".laz", ".ply", ".pcd", ".mp4", ".mov", ".avi",
@@ -289,7 +191,6 @@ PLACEHOLDER = re.compile(
     re.I,
 )
 TEST_PATH = re.compile(r"(^|/)tests?(/|_)|_test\.|\.test\.|test_")
-SOURCE_DIRS = ("src/", "R/", "packages/")
 DEFINITION = {
     ".py": re.compile(r"^(async\s+def|def|class)\s", re.M),
     ".r": re.compile(r"^[A-Za-z._][\w.]*\s*(<-|=)\s*function\s*\(", re.M),
@@ -311,18 +212,9 @@ UNTESTED_EXEMPT_DIR = re.compile(r"(^|/)(docs|data|raw_data|notebooks)/")
 CONFIG_NAME = re.compile(r"\.config\.[cm]?[jt]s$|\.d\.ts$")
 # Files a language reserves for package setup and test fixtures.
 CONVENTION_FILES = {"__init__.py", "__main__.py", "conftest.py"}
-# The license file the project layouts name.
-LICENSE_FILE = "LICENSE.md"
-# The root documents each project layout names besides README.md.
-ROOT_DOCUMENTS = {
-    "AGENTS.md",
-    "CLAUDE.md",
-    "CHANGELOG.md",
-    "NEWS.md",
-    LICENSE_FILE,
-    "HOSTING.md",
-}
 REMOVED_TEST = re.compile(r"^\s*(def test_|test_that\(|(it|test)\()")
+# A line with nothing after the colon explains nothing.
+REMOVAL_REASON = re.compile(r"^Tests removed or skipped:[ \t]*\S", re.I | re.M)
 ATTRIBUTION = re.compile(
     r"Co-authored-by:.*(claude|anthropic)|Generated (with|by) \[?Claude"
     r"|noreply@anthropic\.com",
@@ -344,6 +236,11 @@ class Finding:
         """Whether this finding fails the check."""
         return rules.BY_ID[self.rule].blocks
 
+    @property
+    def level(self):
+        """What the finding is called where it is printed."""
+        return "error" if self.blocks else "warning"
+
 
 class Report:
     """Collects findings, drops duplicates and honors the repo's exemptions."""
@@ -364,22 +261,24 @@ class Report:
         self.findings.append(Finding(rule, path, line, message))
 
 
-def git(repo_dir, *args):
-    """Run git in the repo and return its standard output."""
-    return subprocess.run(
-        ["git", "-C", str(repo_dir), *args],
-        check=True,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    ).stdout
-
-
 def tracked_files(repo_dir):
     """Return every path git tracks except tool-written ones, from the root."""
     out = git(repo_dir, "ls-files", "-z")
     return [p for p in out.split("\0") if p and not TOOL_WRITTEN.search(p)]
+
+
+def untracked(repo_dir):
+    """Return each file git does not track, and each folder of such files."""
+    out = git(repo_dir, "ls-files", "-z", "--others", "--directory")
+    return [path.rstrip("/") for path in out.split("\0") if path]
+
+
+def is_held(repo_dir, path, others):
+    """Whether a path is there, and is not one of the untracked others."""
+    if not (Path(repo_dir) / path).exists():
+        return False
+    named = f"{posixpath.normpath(path)}/"
+    return not any(named.startswith(f"{other}/") for other in others)
 
 
 def read_text(repo_dir, path):
@@ -464,67 +363,6 @@ def code_lines(text, suffix):
     return rows
 
 
-def is_full_comment(code, comment, line):
-    """Whether the line is a comment and nothing else, shebangs excepted."""
-    stripped = line.strip()
-    return (
-        bool(comment)
-        and not code.strip()
-        and not stripped.startswith(("#!", "#'", "# -*-"))
-    )
-
-
-def check_prose_line(report, path, n, text, in_code_comment, with_caps):
-    """Apply the prose rules to one line of comment, docstring or Markdown."""
-    for pattern in CONTRAST:
-        if pattern.search(text):
-            report.add("contrast", path, n)
-    if SALES.search(text):
-        report.add("sales-vocabulary", path, n)
-    # Quoted blocks preserve source wording; inline code preserves identifiers.
-    spelling_text = (
-        "" if text.lstrip().startswith(">") else BACKTICK.sub("", text)
-    )
-    british = BRITISH.search(spelling_text)
-    if british:
-        report.add(
-            "british-spelling",
-            path,
-            n,
-            f"{british.group(0)}: use the American spelling.",
-        )
-    if DECISION_ATTRIBUTION.search(text):
-        report.add("decision-attribution", path, n)
-    if in_code_comment and NARRATION.search(text):
-        report.add("narration", path, n)
-    if with_caps and caps_emphasis(text):
-        report.add(
-            "typography", path, n, "All-caps emphasis; use a plain word."
-        )
-
-
-def caps_emphasis(text):
-    """Whether the text carries an all-caps emphasis word."""
-    for match in CAPS_TOKEN.finditer(text):
-        if match.group(0) not in EMPHASIS_WORDS:
-            continue
-        start, end = match.span()
-        before = text[start - 1] if start else " "
-        after = text[end] if end < len(text) else " "
-        if before in GLUED_BEFORE or after in GLUED_AFTER:
-            continue
-        return True
-    return False
-
-
-def check_typography_line(report, path, n, line):
-    """Report an em dash or emoji on the line."""
-    if EM_DASH.search(line):
-        report.add("typography", path, n, "Em dash; use a comma or a period.")
-    if EMOJI.search(line):
-        report.add("typography", path, n, "Emoji; remove it.")
-
-
 def reason_after(line, match):
     """Whether a silencing marker is followed by two or more reason words."""
     rest = line[match.end() :]
@@ -551,9 +389,6 @@ def check_code_line(report, path, n, lines, code, comment, in_doc, allowlist):
     line = lines[n - 1]
     if comment or in_doc:
         prose = comment if comment else line
-        check_prose_line(report, path, n, prose, bool(comment), True)
-        if HISTORY.search(prose):
-            report.add("docstring-history", path, n)
         for pattern in CHAT_PROSE:
             if pattern.search(prose):
                 report.add("chat-residue", path, n)
@@ -597,59 +432,30 @@ def check_code_line(report, path, n, lines, code, comment, in_doc, allowlist):
 
 
 def check_code_file(report, path, text, suffix, allowlist):
-    """Apply the code rules, including the banner rule, to one code file."""
+    """Apply the code rules to one code file."""
     lines = text.splitlines()
-    block_start = None
-    block_len = 0
-    dividers = []
-
-    def close_block():
-        if block_len >= 3:
-            report.add("banner", path, block_start)
-        else:
-            for divider in dividers:
-                report.add("banner", path, divider)
-
     for n, code, comment, in_doc in code_lines(text, suffix):
-        line = lines[n - 1]
-        check_typography_line(report, path, n, line)
-        if is_full_comment(code, comment, line) and not in_doc:
-            block_start = block_start or n
-            block_len += 1
-            if DIVIDER.match(line):
-                dividers.append(n)
-        else:
-            close_block()
-            block_start, block_len, dividers = None, 0, []
         check_code_line(
             report, path, n, lines, code, comment, in_doc, allowlist
         )
-    close_block()
 
 
-def check_markdown_file(report, repo_dir, path, text):
-    """Apply the prose rules to a Markdown file, skipping fenced code.
+def check_markdown_file(report, repo_dir, path, text, others):
+    """Apply the rules to a Markdown file, skipping fenced code.
 
-    A LICENSE.md is not read for capitals.
+    others is what untracked() returned for the repository.
     """
     lines = text.splitlines()
-    with_caps = PurePosixPath(path).name != LICENSE_FILE
     in_fence = False
     for n, line in enumerate(lines, 1):
-        check_typography_line(report, path, n, line)
         if line.lstrip().startswith("```"):
             in_fence = not in_fence
             continue
         if in_fence:
             continue
-        check_prose_line(report, path, n, line, False, with_caps)
         for pattern in CHAT_PROSE:
             if pattern.search(line):
                 report.add("chat-residue", path, n)
-        if BOLD.search(BACKTICK.sub("", line)):
-            report.add(
-                "typography", path, n, "Bold in Markdown; use plain text."
-            )
         if MACHINE_PATH.search(line):
             report.add("machine-path", path, n)
         following = lines[n] if n < len(lines) else ""
@@ -657,7 +463,7 @@ def check_markdown_file(report, repo_dir, path, text):
             report.add("unverified-citation", path, n)
     name = PurePosixPath(path).name
     if name == "README.md" or path.startswith("docs/"):
-        check_readme_paths(report, repo_dir, path, lines)
+        check_readme_paths(report, repo_dir, path, lines, others)
 
 
 def looks_like_path(token):
@@ -674,9 +480,9 @@ def looks_like_path(token):
     return suffix in PATH_EXTENSIONS
 
 
-def check_readme_paths(report, repo_dir, path, lines):
-    """Report every backticked path in the file that does not exist."""
-    here = Path(repo_dir) / PurePosixPath(path).parent
+def check_readme_paths(report, repo_dir, path, lines, others):
+    """Report every backticked path in the file that the repo does not hold."""
+    here = PurePosixPath(path).parent
     for n, line in enumerate(lines, 1):
         for token in BACKTICK.findall(line):
             token = token.strip()
@@ -684,7 +490,10 @@ def check_readme_paths(report, repo_dir, path, lines):
                 token = token[2:]
             if not looks_like_path(token):
                 continue
-            if (Path(repo_dir) / token).exists() or (here / token).exists():
+            if any(
+                is_held(repo_dir, place, others)
+                for place in (token, str(here / token))
+            ):
                 continue
             report.add(
                 "readme-path",
@@ -692,14 +501,6 @@ def check_readme_paths(report, repo_dir, path, lines):
                 n,
                 f"`{token}` does not exist in the repo.",
             )
-
-
-def check_config_file(report, path, text):
-    """Apply the typography and attribution rules to a configuration file."""
-    for n, line in enumerate(text.splitlines(), 1):
-        check_typography_line(report, path, n, line)
-        if DECISION_ATTRIBUTION.search(line):
-            report.add("decision-attribution", path, n)
 
 
 def check_notebook(report, repo_dir, path):
@@ -722,8 +523,6 @@ def check_path(report, path):
     """Apply the three path rules to one tracked path."""
     parts = PurePosixPath(path).parts
     name = parts[-1]
-    if SCRATCH_NAME.search(name):
-        report.add("scratch-file", path, 0)
     if COPY_SUFFIX.search(name) and not DATA_DIR.search(path):
         report.add("copy-suffix", path, 0)
     if any(
@@ -747,7 +546,8 @@ def check_data_listed(report, repo_dir, paths):
     ]
     if not data_files:
         return
-    readme = read_text(repo_dir, DATA_README) or ""
+    listed = DATA_README in paths
+    readme = (read_text(repo_dir, DATA_README) or "") if listed else ""
     for path in data_files:
         relative = path[len("data/") :]
         if relative in readme or PurePosixPath(path).name in readme:
@@ -776,7 +576,7 @@ def binary_outside_lfs(repo_dir, head, path):
 
 
 def override_file(standards_root, repo_name, name):
-    """Path of one file under overrides/<repo>/ in the standards checkout."""
+    """Path of one file under overrides/<repo>/ of the standards package."""
     if not standards_root or not repo_name:
         return None
     short = repo_name.split("/")[-1]
@@ -878,6 +678,7 @@ def untested_code(repo_dir, paths):
 def check_tree(report, repo_dir, allowlist):
     """Apply the tree rules to every tracked file."""
     paths = tracked_files(repo_dir)
+    others = untracked(repo_dir)
     for path, test in untested_code(repo_dir, paths):
         if path:
             message = f"Add {test}, testing what this file defines."
@@ -893,17 +694,15 @@ def check_tree(report, repo_dir, allowlist):
         if suffix == ".ipynb":
             check_notebook(report, repo_dir, path)
             continue
-        if suffix not in CODE_SUFFIXES | MARKDOWN_SUFFIXES | CONFIG_SUFFIXES:
+        if suffix not in CODE_SUFFIXES | MARKDOWN_SUFFIXES:
             continue
         text = read_text(repo_dir, path)
         if text is None:
             continue
         if suffix in CODE_SUFFIXES:
             check_code_file(report, path, text, suffix, allowlist)
-        elif suffix in MARKDOWN_SUFFIXES:
-            check_markdown_file(report, repo_dir, path, text)
         else:
-            check_config_file(report, path, text)
+            check_markdown_file(report, repo_dir, path, text, others)
 
 
 def parse_diff(repo_dir, base, head):
@@ -942,217 +741,35 @@ def parse_diff(repo_dir, base, head):
     return changes
 
 
-HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
-SECTION_HEADINGS = ("Dependencies", "Docs added", "Tests removed or skipped")
-HEADING_LINE = re.compile(
-    r"^(#|\s*(" + "|".join(re.escape(h) for h in SECTION_HEADINGS) + r")\b)",
-    re.I,
-)
-
-
-def without_comments(body):
-    """Return the pull request body without the template's HTML comments."""
-    return HTML_COMMENT.sub("", body)
-
-
-def body_section(body, heading):
-    """Return what the author wrote under a heading, up to the next one.
-
-    The rest of the heading's own line counts, so "Dependencies: pandas"
-    on one line is a filled section. A heading with nothing under it is
-    an empty section, which is what the pull request template leaves.
-    """
-    lines = without_comments(body).splitlines()
-    pattern = re.compile(rf"^#*\s*{re.escape(heading)}\b:?(.*)$", re.I)
-    for n, line in enumerate(lines):
-        match = pattern.match(line)
-        if not match:
-            continue
-        section = [match.group(1)]
-        for following in lines[n + 1 :]:
-            if HEADING_LINE.match(following):
-                break
-            section.append(following)
-        return "\n".join(section)
-    return ""
-
-
-def names_package(section, name):
-    """Whether the section names the package as a whole word."""
-    edge = r"[a-z0-9_.@/-]"
-    return bool(
-        re.search(rf"(?<!{edge}){re.escape(name.lower())}(?!{edge})", section)
-    )
-
-
-DEPENDENCY_SHAPES = {
-    "pyproject.toml": re.compile(r'\s*"([A-Za-z0-9][A-Za-z0-9_.-]*)'),
-    "environment.yml": re.compile(r"\s*-\s*([A-Za-z0-9][A-Za-z0-9_.-]*)"),
-    "DESCRIPTION": re.compile(r"\s+([A-Za-z][A-Za-z0-9.]+)"),
-    "package.json": re.compile(r'\s*"(@?[A-Za-z0-9_./-]+)":\s*"[\^~]?\d'),
-    "requirements": re.compile(r"\s*([A-Za-z0-9][A-Za-z0-9_.-]*)"),
-}
-
-
-NPM_SECTIONS = (
-    "dependencies",
-    "devDependencies",
-    "peerDependencies",
-    "optionalDependencies",
-)
-DESCRIPTION_FIELD = re.compile(r"^([A-Za-z@/0-9.]+):")
-DESCRIPTION_SECTIONS = {"Depends", "Imports", "Suggests", "LinkingTo"}
-
-
-def is_manifest(path):
-    """Whether the path is a dependency manifest the check reads."""
-    name = PurePosixPath(path).name
-    return name in MANIFESTS or (
-        name.startswith("requirements") and name.endswith(".txt")
-    )
-
-
-def conda_dependencies(head_text):
-    """Package names under the dependencies key of a conda environment file."""
-    try:
-        data = yaml.safe_load(head_text) or {}
-    except yaml.YAMLError:
-        return set()
-    names = set()
-    for entry in data.get("dependencies") or []:
-        if isinstance(entry, str):
-            names.add(re.split(r"[=<>!\s]", entry, maxsplit=1)[0])
-    return names
-
-
-def npm_dependencies(head_text):
-    """Package names under the dependency sections of a package.json."""
-    try:
-        data = json.loads(head_text)
-    except json.JSONDecodeError:
-        return set()
-    names = set()
-    for section in NPM_SECTIONS:
-        names.update(data.get(section) or {})
-    return names
-
-
-def description_dependencies(head_text):
-    """Package names under the dependency fields of an R DESCRIPTION file."""
-    names = set()
-    in_dependency_field = False
-    for line in head_text.splitlines():
-        field = DESCRIPTION_FIELD.match(line)
-        if field:
-            in_dependency_field = field.group(1) in DESCRIPTION_SECTIONS
-            line = line[field.end() :]
-        if in_dependency_field:
-            names.update(re.findall(r"[A-Za-z][A-Za-z0-9.]+(?![^(]*\))", line))
-    return names
-
-
-DECLARED = {
-    "environment.yml": conda_dependencies,
-    "package.json": npm_dependencies,
-    "DESCRIPTION": description_dependencies,
-}
-
-
-def dependency_names(path, added, head_text):
-    """Return (line, package) for each added line declaring a dependency."""
-    name = PurePosixPath(path).name
-    key = "requirements" if name.startswith("requirements") else name
-    shape = DEPENDENCY_SHAPES[key]
-    declared = DECLARED[key](head_text) if key in DECLARED else None
-    found = []
-    for n, text in added:
-        if key == "requirements" and text.lstrip().startswith(("#", "-")):
-            continue
-        if key == "environment.yml" and text.rstrip().endswith(":"):
-            continue
-        match = shape.match(text)
-        if not match:
-            continue
-        if declared is not None and match.group(1) not in declared:
-            continue
-        found.append((n, match.group(1)))
-    return found
-
-
 def head_file(repo_dir, head, path):
     """Text of the file at the head commit, or '' when it is not there."""
     try:
         return git(repo_dir, "show", f"{head}:{path}")
-    except subprocess.CalledProcessError:
+    except CannotRunError:
         return ""
 
 
-def check_diff(report, repo_dir, base, head, body):
+def commit_messages(repo_dir, base, head):
+    """Return each non-merge commit message between base and head, in order."""
+    out = git(
+        repo_dir, "log", "--no-merges", "--format=%B%x1e", f"{base}..{head}"
+    )
+    messages = [m.strip("\n") for m in out.split("\x1e") if m.strip()]
+    return messages[::-1]
+
+
+def check_diff(report, repo_dir, base, head, messages):
     """Apply the pull request rules to the changes between base and head."""
-    changes = parse_diff(repo_dir, base, head)
-    docs_added = body_section(body, "Docs added").lower()
-    dependencies = body_section(body, "Dependencies").lower()
-    tests_removed = body_section(body, "Tests removed or skipped").strip()
-    answered = "no test because" in without_comments(body).lower()
-    source_changed = []
-    test_lines_added = False
-    for path, change in changes.items():
-        if (
-            change["status"] == "A"
-            and path.endswith(".md")
-            and PurePosixPath(path).name != "README.md"
-            and path not in ROOT_DOCUMENTS
-            and not path.startswith("docs/")
-            and path.lower() not in docs_added
-        ):
-            report.add("stray-markdown", path, 0)
+    explained = any(REMOVAL_REASON.search(message) for message in messages)
+    for path, change in parse_diff(repo_dir, base, head).items():
         added_binary = change["status"] == "A" and binary_outside_lfs(
             repo_dir, head, path
         )
         if added_binary:
             report.add("binary-outside-lfs", path, 0)
-        if is_manifest(path):
-            head_text = head_file(repo_dir, head, path)
-            for n, name in dependency_names(path, change["added"], head_text):
-                if not names_package(dependencies, name):
-                    report.add(
-                        "dependency-added",
-                        path,
-                        n,
-                        f"{name} is new; name it on a Dependencies: line.",
-                    )
         removed = any(REMOVED_TEST.match(t) for t in change["removed"])
-        if removed and not tests_removed:
+        if removed and not explained:
             report.add("test-removed", path, 0)
-        if path.startswith(SOURCE_DIRS):
-            source_changed.append(path)
-        if TEST_PATH.search(path) and change["added"]:
-            test_lines_added = True
-    if source_changed and not test_lines_added and not answered:
-        report.add("fix-without-test", source_changed[0], 0)
-
-
-def check_text(report, path, text, with_caps):
-    """Apply the text rules to a block of text such as the PR body."""
-    for n, line in enumerate(text.splitlines(), 1):
-        check_typography_line(report, path, n, line)
-        check_prose_line(report, path, n, line, True, with_caps)
-        if ATTRIBUTION.search(line):
-            report.add("attribution", path, n)
-
-
-def check_commits(report, repo_dir, base, head):
-    """Apply the text rules to every commit message between base and head."""
-    out = git(
-        repo_dir, "log", "--no-merges", "--format=%B%x1e", f"{base}..{head}"
-    )
-    messages = [m.strip("\n") for m in out.split("\x1e") if m.strip()]
-    for ordinal, message in enumerate(reversed(messages), 1):
-        for line in message.splitlines():
-            check_typography_line(report, "commits", ordinal, line)
-            check_prose_line(report, "commits", ordinal, line, True, False)
-            if ATTRIBUTION.search(line):
-                report.add("attribution", "commits", ordinal)
 
 
 def run(
@@ -1167,73 +784,32 @@ def run(
     report = Report(load_exempt(standards_root, repo_name))
     allowlist = load_allowlist(standards_root, repo_name)
     check_tree(report, repo_dir, allowlist)
-    # Only the hosted check passes a standards checkout; pre-commit may lag.
-    if standards_root:
-        revision = git(standards_root, "rev-parse", "HEAD").strip()
-        for path, message in shared_files.findings(repo_dir, revision):
-            report.add("standards-copy", path, 0, message)
     if base:
-        check_diff(report, repo_dir, base, head, pr_body or "")
-        check_commits(report, repo_dir, base, head)
-    if pr_body:
-        check_text(report, "pull-request-body", pr_body, False)
+        messages = commit_messages(repo_dir, base, head)
+        check_diff(report, repo_dir, base, head, messages)
+        for ordinal, message in enumerate(messages, 1):
+            if ATTRIBUTION.search(message):
+                report.add("attribution", "commits", ordinal)
+    for n, line in enumerate((pr_body or "").splitlines(), 1):
+        if ATTRIBUTION.search(line):
+            report.add("attribution", "pull-request-body", n)
     return sorted(report.findings, key=lambda f: (f.path, f.line, f.rule))
+
+
+def line_of(finding):
+    """Return the line that states a finding, its place and rule first."""
+    f = finding
+    rule = rules.BY_ID[f.rule]
+    return f"{f.path}:{f.line}: {f.level}: {f.rule}: {rule.rule} {f.message}"
 
 
 def print_findings(findings):
     """Print one line per finding, plus a GitHub annotation when in Actions."""
     annotate = os.environ.get("GITHUB_ACTIONS") == "true"
     for f in findings:
-        level = "error" if f.blocks else "warning"
-        rule = rules.BY_ID[f.rule]
-        print(f"{f.path}:{f.line}: {level}: {f.rule}: {rule.rule} {f.message}")
+        print(line_of(f))
         if annotate and f.path not in ("commits", "pull-request-body"):
             print(
-                f"::{level} file={f.path},line={max(f.line, 1)},"
+                f"::{f.level} file={f.path},line={max(f.line, 1)},"
                 f"title={f.rule}::{f.message}"
             )
-
-
-def main(argv=None):
-    """Command line entry point; returns 1 when any finding blocks."""
-    parser = argparse.ArgumentParser(
-        description=__doc__,
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )
-    parser.add_argument("--repo-dir", default=".")
-    parser.add_argument(
-        "--base",
-        help="base commit of the pull request; omit to run tree rules only",
-    )
-    parser.add_argument("--head", default="HEAD")
-    parser.add_argument("--pr-body", help="file holding the pull request text")
-    parser.add_argument(
-        "--repo",
-        default=os.environ.get("GITHUB_REPOSITORY"),
-        help="owner/name, used to find the repo's entry under overrides/",
-    )
-    parser.add_argument(
-        "--standards-root",
-        help="checkout of the .github repository, which holds overrides/",
-    )
-    args = parser.parse_args(argv)
-    body = ""
-    if args.pr_body:
-        body = Path(args.pr_body).read_text(encoding="utf-8")
-    findings = run(
-        args.repo_dir,
-        args.base,
-        args.head,
-        body,
-        args.repo,
-        args.standards_root,
-    )
-    print_findings(findings)
-    blocking = sum(f.blocks for f in findings)
-    warnings = len(findings) - blocking
-    print(f"{blocking} blocking finding(s), {warnings} warning(s)")
-    return 1 if blocking else 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

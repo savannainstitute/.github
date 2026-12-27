@@ -1,11 +1,11 @@
-"""Wrap generated Markdown the way Prettier wraps it, so the check passes it.
+"""Wrap generated Markdown the way rumdl wraps it, so the check passes it.
 
-Prettier's prose wrap fills each paragraph to the Markdown width and never
-breaks inside a code span; fill() does the same, so a file written by
-render-agent or render-rules is already formatted.
+rumdl fills each paragraph to the Markdown width and never breaks inside a
+code span; fill() does the same, so a file the package renders is already
+formatted.
 """
 
-# Markdown printWidth in configs/prettierrc.yaml, and MD013 in markdownlint.
+# The line-length of configs/rumdl.toml.
 WIDTH = 100
 
 

@@ -1,0 +1,63 @@
+# The rules are markdownlint 0.42.2's own list, with MD064, which reports a doubled space.
+[global]
+enable = [
+    "MD001", "MD003", "MD004", "MD005", "MD007", "MD009", "MD010", "MD011", "MD012", "MD013",
+    "MD014", "MD018", "MD019", "MD020", "MD021", "MD022", "MD023", "MD024", "MD025", "MD026",
+    "MD027", "MD028", "MD029", "MD030", "MD031", "MD032", "MD033", "MD034", "MD035", "MD036",
+    "MD037", "MD038", "MD039", "MD040", "MD041", "MD042", "MD043", "MD044", "MD045", "MD046",
+    "MD047", "MD048", "MD049", "MD050", "MD051", "MD052", "MD053", "MD054", "MD055", "MD056",
+    "MD058", "MD059", "MD060", "MD064",
+]
+# A fix of these changes what the reader sees, so each is reported and a person corrects it.
+unfixable = ["MD001", "MD011", "MD014", "MD018", "MD020", "MD025", "MD026"]
+line-length = 100
+
+# An instruction file such as one import line is formatted and never linted.
+[per-file-ignores]
+"**/CLAUDE.md" = [
+    "MD001", "MD003", "MD011", "MD014", "MD018", "MD020", "MD024", "MD025", "MD026", "MD028",
+    "MD033", "MD034", "MD036", "MD037", "MD038", "MD039", "MD040", "MD041", "MD042", "MD043",
+    "MD044", "MD045", "MD046", "MD051", "MD052", "MD053", "MD054", "MD056", "MD059",
+]
+
+[MD004]
+style = "dash"
+
+[MD010]
+code-blocks = true
+
+# 100 is the line length of yamllint.yaml; prose is filled to it, tables and code are left.
+[MD013]
+line-length = 100
+code-blocks = false
+tables = false
+reflow = true
+reflow-mode = "normalize"
+
+[MD024]
+siblings-only = false
+
+[MD026]
+punctuation = ".,;:!。，；：！"
+
+[MD027]
+list-items = true
+
+[MD035]
+style = "---"
+
+[MD048]
+style = "backtick"
+
+[MD049]
+style = "underscore"
+
+[MD050]
+style = "asterisk"
+
+[MD051]
+ignore-case = false
+
+[MD060]
+enabled = true
+style = "aligned"

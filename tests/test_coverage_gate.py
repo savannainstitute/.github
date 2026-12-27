@@ -125,48 +125,40 @@ def test_invalid_policy_fails_instead_of_disabling_targets(tmp_path, text):
 
 
 @pytest.mark.parametrize("enforce", [False, True])
-@pytest.mark.parametrize("report_kind", ["missing", "empty", "measured"])
-def test_cli_enforces_targets_and_requires_measurements(
-    tmp_path, enforce, report_kind
+@pytest.mark.parametrize("report_kind", ["none", "empty", "measured"])
+def test_the_gate_enforces_targets_and_requires_measurements(
+    repository, tmp_path, enforce, report_kind
 ):
+    """The planted report covers 4 of 6 lines, below the 70% target."""
     if enforce:
         write_policy(
             tmp_path, "floor_percent: 70\nrationale: Data integrity.\n"
         )
+    head = repository.commit({"README.md": "# A\n"})
     report = tmp_path / "coverage.xml"
     if report_kind == "empty":
         report.write_text("<coverage/>")
     elif report_kind == "measured":
         report.write_text(REPORT.format(root=tmp_path.as_posix()))
-    # The planted report covers 4/6 lines, below this project's 70% target.
-    result = coverage_gate.main(
-        [
-            "--report",
-            str(report),
-            "--repo-dir",
-            str(tmp_path),
-            "--standards-root",
-            str(tmp_path),
-            "--repo",
-            "org/example",
-        ]
+    reports = [] if report_kind == "none" else [report]
+    passes, _ = coverage_gate.gate(
+        repository.folder, reports, head, head, "org/example", tmp_path
     )
-    assert result == (1 if enforce else 0)
+    assert passes is not enforce
+
+
+def test_a_report_a_test_step_did_not_write_fails_without_targets(tmp_path):
+    passes, message = coverage_gate.gate(
+        tmp_path, [tmp_path / "r.xml"], "a", "b", "org/example", tmp_path
+    )
+    assert passes is False
+    assert "r.xml" in message
 
 
 def test_invalid_policy_is_checked_even_without_a_report(tmp_path):
     write_policy(tmp_path, "floor_percent: 70")
     with pytest.raises(SystemExit):
-        coverage_gate.main(
-            [
-                "--report",
-                str(tmp_path / "missing.xml"),
-                "--standards-root",
-                str(tmp_path),
-                "--repo",
-                "org/example",
-            ]
-        )
+        coverage_gate.gate(tmp_path, [], "a", "b", "org/example", tmp_path)
 
 
 def test_an_absolute_filename_resolves_inside_the_repository(tmp_path):
@@ -182,41 +174,25 @@ def test_an_absolute_filename_resolves_inside_the_repository(tmp_path):
     assert lines == {"R/a.R": {1: 1, 2: 0}}
 
 
-@pytest.mark.parametrize(("line", "expected"), [(2, 1), (3, 0)])
-def test_cli_uses_changed_line_measurements(
-    tmp_path, monkeypatch, line, expected
+@pytest.mark.parametrize(("line", "expected"), [(2, False), (3, True)])
+def test_the_gate_uses_changed_line_measurements(
+    repository, tmp_path, line, expected
 ):
+    """Line 2 has no hits and line 3 has two, so 0% and 100% are covered."""
     write_policy(
         tmp_path,
         "changed_lines_percent: 80\nrationale: Validate changed imports.\n",
     )
+    lines = [f"value_{n} = {n}\n" for n in range(1, 5)]
+    base = repository.commit({"src/pkg/a.py": "".join(lines)})
+    lines[line - 1] = "changed = 0\n"
+    head = repository.commit({"src/pkg/a.py": "".join(lines)})
     report = tmp_path / "coverage.xml"
-    report.write_text(REPORT.format(root=tmp_path.as_posix()))
-    # Line 2 has no hits; line 3 has two hits, giving 0% and 100% respectively.
-    monkeypatch.setattr(
-        coverage_gate.rules_check,
-        "parse_diff",
-        lambda *_args: {"src/pkg/a.py": {"added": [(line, "value = 1")]}},
+    report.write_text(REPORT.format(root=repository.folder.as_posix()))
+    passes, _ = coverage_gate.gate(
+        repository.folder, [report], base, head, "org/example", tmp_path
     )
-    assert (
-        coverage_gate.main(
-            [
-                "--report",
-                str(report),
-                "--repo-dir",
-                str(tmp_path),
-                "--standards-root",
-                str(tmp_path),
-                "--repo",
-                "org/example",
-                "--base",
-                "base",
-                "--head",
-                "head",
-            ]
-        )
-        == expected
-    )
+    assert passes is expected
 
 
 def test_null_legacy_baseline_is_rejected(tmp_path):

@@ -1,10 +1,11 @@
-"""pytest plugin: the needs marker for tests the hosted check cannot run.
+"""pytest plugin: the needs marker for tests the check leaves out.
 
 A test that needs a GPU, a licensed program, another operating system or an
-outside service carries needs("what it needs"). With --no-needs those tests
-are deselected, and the count and the reasons are printed so nobody mistakes
-a smaller run for a full one. Without the option, on the owner's machine or
-a self-hosted runner, every test runs.
+outside service carries needs("what it needs"). With --no-needs, which
+standards check passes on every computer, those tests are deselected, and the
+count and the reasons are printed so nobody mistakes a smaller run for a full
+one. Without the option every test runs. The check copies this file alone
+into the environment of the project it tests.
 """
 
 import pytest
@@ -24,8 +25,8 @@ def pytest_configure(config):
     """Declare the needs marker so --strict-markers accepts it."""
     config.addinivalue_line(
         "markers",
-        "needs(reason): the test cannot run on the hosted Linux check; "
-        "the reason says what it needs",
+        "needs(reason): standards check leaves the test out; the reason says "
+        "what it needs",
     )
 
 

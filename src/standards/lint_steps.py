@@ -13,6 +13,15 @@ MARKDOWNLINT = (".markdownlint*", "*/.markdownlint*")
 PYTHON = ("*.py", "*.pyw", "*.ipynb")
 # Git LFS prints a dash after the id of a file that is still its pointer.
 POINTER = re.compile(r"^[0-9a-f]+ - (.+)$", re.M)
+# gitleaks 8.30.1 exits 1 on its own error and 126 on a flag it does not know.
+FOUND = 3
+# The name gitleaks reads at the top of the folder it scans.
+IGNORED = ".gitleaksignore"
+REVOKE = f"""\
+Revoke each key where it was issued.
+If the commit cannot be taken out of the history, then list the key in a file \
+named {IGNORED} at the top of the repository, one line for each finding.
+The lines to add:"""
 
 
 def large_files(run):
@@ -32,24 +41,65 @@ def large_files(run):
     return ended(code)
 
 
+def listed(path):
+    """Return how many findings a file of gitleaks' ignore format lists."""
+    lines = map(str.strip, path.read_text("utf-8", "replace").splitlines())
+    return sum(bool(line) and not line.startswith("#") for line in lines)
+
+
+def reported(path):
+    """Return the findings in gitleaks' report, or raise CannotRunError."""
+    try:
+        found = json.loads(path.read_text("utf-8"))
+    except (OSError, ValueError):
+        found = None
+    if not isinstance(found, list) or not found:
+        raise machine.CannotRunError(
+            "The secret scan found a key and left no report that can be read."
+        )
+    return found
+
+
 def secrets(run):
-    """Look for a secret anywhere in the history."""
+    """Look for a secret anywhere in the history.
+
+    A finding the repository lists in its .gitleaksignore is left out, and
+    the summary says how many it lists.
+    """
+    ignored = run.checkout.folder / IGNORED
+    if ignored.is_file():
+        run.notes.append(
+            f"{IGNORED} lists {listed(ignored)} finding(s) for the secret "
+            "scan to skip."
+        )
     report = run.folder / "secrets.json"
     code, _ = run.call(
         machine.downloaded("gitleaks", run.folder),
         "git",
         "--config",
         tools.config_path("gitleaks.toml"),
+        "--ignore-gitleaks-allow",
+        "--exit-code",
+        FOUND,
         "--redact",
         "--no-banner",
         f"--report-path={report}",
         ".",
     )
+    if code == 0:
+        return ended(code)
+    if code != FOUND:
+        raise machine.CannotRunError(
+            f"The secret scan stopped with exit code {code}; see above."
+        )
+    found = reported(report)
     # gitleaks prints a place only beside the name and email of the author.
-    found = json.loads(report.read_text("utf-8")) if report.is_file() else []
     for one in found:
         place = f"{one['File']}:{one['StartLine']}"
         print(f"{place}: {one['RuleID']}, in commit {one['Commit']}")
+    print(REVOKE)
+    for one in found:
+        print(one["Fingerprint"])
     return ended(code)
 
 

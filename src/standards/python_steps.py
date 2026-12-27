@@ -2,10 +2,11 @@
 
 An environment.yml beside a tests folder gives a conda environment made from
 that file. Otherwise a pyproject.toml gives a uv virtual environment that
-holds the project, and tests with no code beside them one that holds pytest
-alone.
+holds the project and its test extra, and tests with no code beside them one
+that holds pytest alone.
 """
 
+import json
 import re
 import shutil
 import tomllib
@@ -25,6 +26,9 @@ PINNED = ("pytest", "coverage")
 NOT_CODE = re.compile(r"(^|/)(tests/|\.)")
 OMIT = "tests/*,*/tests/*,.*/*,./**/.*/*"
 PLUGIN = "standards_needs"
+EXTRAS = "optional-dependencies"
+# uv reads it from the checkout, where every call of a run starts.
+WITH_TEST = ".[test]"
 # From SEARCH_PATH in base/constants.py of conda 26.10, less .config's.
 CONDARC = (".condarc", ".conda/.condarc", ".conda/condarc", ".conda/condarc.d")
 
@@ -49,7 +53,10 @@ def pins():
 
 
 def check_manifest(folder):
-    """Raise StepFailedError where pyproject.toml cannot be read as one."""
+    """Return the project table of pyproject.toml, empty where it has none.
+
+    Raise StepFailedError where the file cannot be read as one.
+    """
     text = (folder / "pyproject.toml").read_bytes()
     try:
         declared = tomllib.loads(text.decode("utf-8"))
@@ -57,24 +64,45 @@ def check_manifest(folder):
         raise StepFailedError(
             f"pyproject.toml does not parse: {error}"
         ) from error
-    if "project" in declared and not isinstance(declared["project"], dict):
+    project = declared["project"] if "project" in declared else {}
+    if not isinstance(project, dict):
         raise StepFailedError("In pyproject.toml, project is not a table.")
+    if EXTRAS in project and not isinstance(project[EXTRAS], dict):
+        raise StepFailedError(
+            f"In pyproject.toml, {EXTRAS} has to hold named lists of "
+            f"packages. Write the line [project.{EXTRAS}], and below it a "
+            'line for each list, such as test = ["a-package"].'
+        )
+    return project
 
 
-def install(run, uv, python, *requirements):
-    """Install requirements with uv into the interpreter's environment."""
+def install(run, uv, python, own=()):
+    """Install the project, where own names it, and the check's two pins."""
     code, _ = run.call(
         *(uv, "pip", "install", "--quiet", "--python", python),
-        *requirements,
+        *(*own, *pins()),
     )
-    if code:
+    if not code:
+        return
+    brought = " and ".join(pins()).replace("==", " ")
+    if not own:
         raise StepFailedError(
-            "The packages the project names did not install."
+            f"The check's own {brought} did not install in the project's "
+            "environment. The lines above say why. Where environment.yml "
+            "asks for an old Python, ask for a newer one; where a download "
+            "failed, run the check again."
         )
+    also = ", those under test included," if WITH_TEST in own else ""
+    raise StepFailedError(
+        f"The packages that pyproject.toml lists{also} did not install "
+        f"together with the check's own {brought}. The lines above say why. "
+        "Correct pyproject.toml, or run the check again where a download "
+        "failed."
+    )
 
 
-def virtual(run, project):
-    """Return the uv environment, holding the project where it has one."""
+def virtual(run, own):
+    """Return the uv environment; own is what names the project to uv."""
     uv = machine.find("uv")
     scripts = "Scripts" if machine.WINDOWS else "bin"
     home = run.folder / "python"
@@ -85,8 +113,7 @@ def virtual(run, project):
     )
     if code:
         raise CannotRunError(f"uv could not make a Python {PYTHON}.")
-    own = ["--editable", str(run.checkout.folder)] if project else []
-    install(run, uv, python, *own, *pins())
+    install(run, uv, python, own)
     env = machine.with_program(python, run.env) | {"VIRTUAL_ENV": str(home)}
     return Python(str(python), [str(python)], env)
 
@@ -126,7 +153,7 @@ def conda_environment(run):
     )
     if code or not python.is_file():
         raise StepFailedError("environment.yml did not make an environment.")
-    install(run, uv, python, *pins())
+    install(run, uv, python)
     start = [conda, "run", "--prefix", str(prefix), "--no-capture-output"]
     return Python(str(python), [*start, "python"], run.env)
 
@@ -136,20 +163,50 @@ def environment(run):
     conda = run.has("environment.yml") and run.has("tests")
     if not conda and not run.has("tests/*.py"):
         return not_needed("no Python test is tracked under tests/")
-    project = run.has("pyproject.toml")
-    if project:
-        check_manifest(run.checkout.folder)
+    own = []
+    if run.has("pyproject.toml"):
+        declared = check_manifest(run.checkout.folder)
+        extra = EXTRAS in declared and "test" in declared[EXTRAS]
+        own = ["--editable", WITH_TEST if extra else str(run.checkout.folder)]
     if conda:
         run.python = conda_environment(run)
         return ended(0)
-    if not project and code_files(run):
+    if not own and code_files(run):
         raise StepFailedError(
             "This repository has Python code and tests, and nothing at its "
             "top says what the code imports. Add a pyproject.toml or an "
             "environment.yml that lists those packages."
         )
-    run.python = virtual(run, project)
+    run.python = virtual(run, own)
     return ended(0)
+
+
+def check_counts(report, code):
+    """Raise StepFailedError where the project kept a test from running.
+
+    report is the file the plugin writes its counts in, and code is pytest's
+    exit code. A run that failed by itself need not have written the file.
+    """
+    try:
+        dropped = json.loads(report.read_text("utf-8"))["dropped"]
+    except (FileNotFoundError, ValueError) as error:
+        if code:
+            return
+        raise StepFailedError(
+            "No test ran. A pytest setting or a conftest.py of the project "
+            "ends pytest before the tests, as --help and --markers do. Look "
+            "for it in the line addopts of the pytest settings and in "
+            "conftest.py, and take it out."
+        ) from error
+    if dropped:
+        one = dropped == 1
+        tests, them = ("1 test", "it") if one else (f"{dropped} tests", "them")
+        raise StepFailedError(
+            f"{tests}, named above, did not run: a pytest setting or a "
+            f"conftest.py of the project leaves {them} out, as -k, -m, "
+            "--deselect, --collect-only and --fixtures do. Take that out, or "
+            f'mark the {"test" if one else "tests"} with needs("a reason").'
+        )
 
 
 def tests(run):
@@ -161,18 +218,18 @@ def tests(run):
     source = tools.PACKAGE / "pytest_needs.py"
     shutil.copyfile(source, plugin / f"{PLUGIN}.py")
     env = run.python.env | {"PYTHONPATH": str(plugin)}
+    counts = run.folder / "needs.json"
     pytest = ["pytest", "-p", PLUGIN, "--no-needs", "--strict-markers"]
-    pytest.append("tests")
-    if not code_files(run):
-        return ended(run.call(*run.python.start, "-m", *pytest, env=env)[0])
-    coverage = [run.python.path, "-m", "coverage"]
-    code, _ = run.call(
-        *(*run.python.start, "-m", "coverage", "run", "--source=."),
-        *(f"--omit={OMIT}", "-m", *pytest),
-        env=env,
-    )
-    if code:
+    pytest += [f"--needs-report={counts}", "tests"]
+    measured = bool(code_files(run))
+    if measured:
+        measure = ["coverage", "run", "--source=.", f"--omit={OMIT}", "-m"]
+        pytest = [*measure, *pytest]
+    code, _ = run.call(*run.python.start, "-m", *pytest, env=env)
+    check_counts(counts, code)
+    if code or not measured:
         return ended(code)
+    coverage = [run.python.path, "-m", "coverage"]
     report = run.report("python.xml")
     run.reports.append(report)
     code, output = run.call(*coverage, "report", "--skip-empty", env=env)

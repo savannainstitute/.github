@@ -608,7 +608,7 @@ def bring_over(program, folder, other, aside):
     """Do what the page says to bring a key's branch over, from one folder.
 
     Every command is the page's own line. What is moved out of the folder
-    follows from what those lines print.
+    follows from what those lines print. Return the names moved out.
     """
     section = read_skill("send-change").split("## A key that was pushed")[1]
     blocks = code_blocks(section)
@@ -655,6 +655,7 @@ def bring_over(program, folder, other, aside):
         [restore] = restores
         ran(restore.replace("FILE", name))
         os.replace(aside / name, other / name)
+    return moved
 
 
 def test_the_four_lines_alone_write_over_a_file_the_folder_ignores(
@@ -688,8 +689,9 @@ def test_the_pages_lines_keep_a_persons_files_in_each_shell(
 ):
     other = tmp_path / "other"
     holds = a_keys_branch(repository, other, "computer-ahead")
-    bring_over(program, other / below, other, tmp_path / "aside")
+    moved = bring_over(program, other / below, other, tmp_path / "aside")
     assert {name: (other / name).read_bytes() for name in holds} == holds
+    assert moved == set(KEPT)
     names = repository.git("diff", "--cached", "--name-status", folder=other)
     assert set(names.split("\n")) == {"A\twork.txt", "A\tlocal.txt"}
 
@@ -716,8 +718,11 @@ def test_bringing_a_keys_branch_over_leaves_each_file_as_it_is_to_be(
     """
     other = tmp_path / "other"
     holds = a_keys_branch(repository, other, state)
-    bring_over("bash", other / "sub", other, tmp_path / "aside")
+    moved = bring_over("bash", other / "sub", other, tmp_path / "aside")
     assert {name: (other / name).read_bytes() for name in holds} == holds
+    # Only the person's own copies are moved, never a file main tracks.
+    own = state not in ("checked-out", "no-copy-here")
+    assert moved == (set(KEPT) if own else set())
     diff = ("-c", "core.quotePath=false", "diff", "--cached", "--name-status")
     names = repository.git(*diff, folder=other)
     assert set(names.replace("\t", " ").split("\n")) == staged

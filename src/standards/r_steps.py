@@ -95,7 +95,7 @@ def locked_version(folder):
         return lock["R"]["Version"]
     except (ValueError, KeyError, TypeError) as error:
         raise StepFailedError(
-            "renv.lock does not parse, or names no version of R. Run "
+            "renv.lock cannot be read, or names no version of R. Run "
             "renv::snapshot() and commit what it writes."
         ) from error
 

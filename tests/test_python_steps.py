@@ -2,6 +2,7 @@
 
 import json
 import re
+import tomllib
 from itertools import count
 from pathlib import Path
 
@@ -123,13 +124,34 @@ def test_a_project_that_does_not_install_fails_the_step(start):
         python_steps.environment(start({**PACKAGE, "pyproject.toml": needs}))
 
 
+def fault_in(text):
+    """Return what tomllib says is wrong with the text."""
+    with pytest.raises(tomllib.TOMLDecodeError) as error:
+        tomllib.loads(text)
+    return str(error.value)
+
+
 @pytest.mark.parametrize(
-    ("text", "named"),
-    [("[project\n", "does not parse"), ("project = 1\n", "is not a table")],
+    ("text", "said"),
+    [
+        (
+            "[project\n",
+            "pyproject.toml cannot be read. Correct the place this names: "
+            + fault_in("[project\n"),
+        ),
+        (
+            "project = 1\n",
+            "In pyproject.toml, project has to be a section of its own. Write "
+            "the line [project], and below it a line for each of its settings, "
+            'such as name = "a-package".',
+        ),
+    ],
+    ids=["a-header-cut-short", "a-project-that-is-a-number"],
 )
-def test_a_manifest_that_cannot_be_read_fails_by_name(start, text, named):
-    with pytest.raises(StepFailedError, match=named):
+def test_a_manifest_that_cannot_be_read_fails_by_name(start, text, said):
+    with pytest.raises(StepFailedError) as error:
         python_steps.environment(start({**PACKAGE, "pyproject.toml": text}))
+    assert str(error.value) == said
 
 
 # How a message names the two packages the check brings.

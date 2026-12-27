@@ -124,7 +124,7 @@ class Run:
             return f"With --result FOLDER the correction is in {PATCH}"
         if self.patch is not None:
             return f"{PATCH} in the result corrects the format"
-        return "Correct the format of what is named above"
+        return "Correct the format of what this step's lines name"
 
     def report(self, name):
         """Return where a test step writes its coverage report."""

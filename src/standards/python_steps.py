@@ -62,11 +62,16 @@ def check_manifest(folder):
         declared = tomllib.loads(text.decode("utf-8"))
     except ValueError as error:
         raise StepFailedError(
-            f"pyproject.toml does not parse: {error}"
+            "pyproject.toml cannot be read. Correct the place this names: "
+            f"{error}"
         ) from error
     project = declared["project"] if "project" in declared else {}
     if not isinstance(project, dict):
-        raise StepFailedError("In pyproject.toml, project is not a table.")
+        raise StepFailedError(
+            "In pyproject.toml, project has to be a section of its own. Write "
+            "the line [project], and below it a line for each of its "
+            'settings, such as name = "a-package".'
+        )
     if EXTRAS in project and not isinstance(project[EXTRAS], dict):
         raise StepFailedError(
             f"In pyproject.toml, {EXTRAS} has to hold named lists of "

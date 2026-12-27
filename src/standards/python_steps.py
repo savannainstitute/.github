@@ -255,5 +255,7 @@ def tests(run):
             code, "The tests passed and ran none of the repository's code"
         )
     if code:
-        return ended(code, "Coverage could not report; see its message")
+        return ended(
+            code, "Coverage could not report. This step's lines say why."
+        )
     return ended(run.call(*coverage, "xml", "-q", "-o", report, env=env)[0])

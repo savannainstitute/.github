@@ -2,6 +2,7 @@
 
 import json
 import re
+import shutil
 import tomllib
 from itertools import count
 from pathlib import Path
@@ -132,7 +133,7 @@ def fault_in(text):
 
 
 @pytest.mark.parametrize(
-    ("text", "said"),
+    ("text", "named"),
     [
         (
             "[project\n",
@@ -333,6 +334,34 @@ def test_tests_that_run_no_code_of_the_repository_fail_by_name(start):
     outcome = python_steps.tests(run)
     assert outcome.state == "failed"
     assert "none of the repository's code" in outcome.note
+
+
+# As pytest it writes counts with no test left out; a coverage report fails.
+NO_REPORT = """
+import sys
+from pathlib import Path
+
+for argument in sys.argv:
+    if argument.startswith("--needs-report="):
+        counts = Path(argument.partition("=")[2])
+        counts.write_text('{"dropped": 0, "pytest_cov": false}')
+raise SystemExit("report" in sys.argv)
+"""
+
+
+def test_a_coverage_report_that_fails_is_told_where_to_read_why(
+    start, tmp_path
+):
+    run = start({"a.py": "VALUE = 1\n"})
+    folder = tmp_path / "programs"
+    stand_in(folder, "python", NO_REPORT)
+    program = shutil.which("python", path=str(folder))
+    run.python = python_steps.Python(program, [program], run.env)
+    outcome = python_steps.tests(run)
+    assert outcome.state == "failed"
+    assert outcome.note == (
+        "Coverage could not report. This step's lines say why."
+    )
 
 
 def with_pytest_cov(options):

@@ -206,6 +206,61 @@ def test_exempt_entry_without_reason_is_refused(tmp_path):
         findings_for(tmp_path, scenario, tmp_path / "standards")
 
 
+CREDIT = "Co-authored-by: Claude <noreply@anthropic.com>"
+
+
+def empty_commit(repo, message):
+    """Commit no change under the message."""
+    git(repo, "commit", "-q", "--allow-empty", "-m", message)
+
+
+def merge(repo, branch, message):
+    """Merge the branch with a merge commit that carries the message."""
+    git(repo, "merge", "-q", "--no-ff", "-m", message, branch)
+
+
+def credits(repo, base):
+    """Return (place, ordinal) of each attribution finding since the base."""
+    findings = rules_check.run(repo, base, "HEAD")
+    return [(f.path, f.line) for f in findings if f.rule == "attribution"]
+
+
+def test_merge_commits_of_the_change_are_counted_and_none_before_it(tmp_path):
+    git(tmp_path, "init", "-q", "-b", "main")
+    empty_commit(tmp_path, "Start")
+    git(tmp_path, "checkout", "-q", "-b", "old")
+    empty_commit(tmp_path, "Old work")
+    git(tmp_path, "checkout", "-q", "main")
+    merge(tmp_path, "old", f"Merge old\n\n{CREDIT}")
+    git(tmp_path, "checkout", "-q", "-b", "change")
+    empty_commit(tmp_path, "First")
+    git(tmp_path, "checkout", "-q", "main")
+    empty_commit(tmp_path, "Beside")
+    git(tmp_path, "checkout", "-q", "change")
+    merge(tmp_path, "main", "Merge main")
+    empty_commit(tmp_path, f"Last\n\n{CREDIT}")
+    base = git(tmp_path, "merge-base", "main", "HEAD")
+    assert credits(tmp_path, base) == [("commits", 3)]
+
+
+def test_a_credit_in_a_merge_commit_of_a_side_branch_is_reported(tmp_path):
+    git(tmp_path, "init", "-q", "-b", "main")
+    empty_commit(tmp_path, "Start")
+    base = git(tmp_path, "rev-parse", "HEAD")
+    git(tmp_path, "checkout", "-q", "-b", "change")
+    empty_commit(tmp_path, "First")
+    git(tmp_path, "checkout", "-q", "-b", "side")
+    empty_commit(tmp_path, "Side")
+    git(tmp_path, "checkout", "-q", "-b", "helper")
+    empty_commit(tmp_path, "Helper")
+    git(tmp_path, "checkout", "-q", "side")
+    merge(tmp_path, "helper", f"Merge helper\n\n{CREDIT}")
+    git(tmp_path, "checkout", "-q", "change")
+    merge(tmp_path, "side", "Merge side")
+    empty_commit(tmp_path, "Last")
+    assert [place for place, _ in credits(tmp_path, base)] == ["commits"]
+
+
 def test_a_blocking_finding_fails_the_step_and_is_counted(tmp_path, capsys):
     scenario, expected = load("a")
     repo = tmp_path / "repo"

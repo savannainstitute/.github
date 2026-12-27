@@ -243,8 +243,9 @@ RULES = (
         True,
         DIFF,
         'A change that removes a test function must say why in a commit '
-        'message of the change, on a line that begins `Tests removed or '
-        'skipped:`. A later commit of the same change may carry the line.',
+        'message of the change, a merge commit\'s included, on a line that '
+        'begins `Tests removed or skipped:`. A later commit of the same '
+        'change may carry the line.',
         'Write the removed tests and the reason after those words, on the '
         'same line, or retain the test.',
     ),
@@ -252,10 +253,10 @@ RULES = (
         "attribution",
         True,
         TEXT,
-        'Commit messages and pull request descriptions must omit '
-        'coding-tool attribution, including model-vendor co-author '
-        'trailers, generated-with statements, and vendor noreply '
-        'addresses.',
+        'Commit messages, those of merge commits included, and pull request '
+        'descriptions must omit coding-tool attribution, including '
+        'model-vendor co-author trailers, generated-with statements, and '
+        'vendor noreply addresses.',
         'Remove the attribution and turn off the coding tool\'s automatic '
         'credit in your own settings.',
         (

@@ -748,10 +748,8 @@ def head_file(repo_dir, head, path):
 
 
 def commit_messages(repo_dir, base, head):
-    """Return each non-merge commit message between base and head, in order."""
-    out = git(
-        repo_dir, "log", "--no-merges", "--format=%B%x1e", f"{base}..{head}"
-    )
+    """Return each commit message from base to head, merges' too, in order."""
+    out = git(repo_dir, "log", "--format=%B%x1e", f"{base}..{head}")
     messages = [m.strip("\n") for m in out.split("\x1e") if m.strip()]
     return messages[::-1]
 

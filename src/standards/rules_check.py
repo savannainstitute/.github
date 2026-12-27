@@ -399,6 +399,8 @@ def check_code_line(report, path, n, lines, code, comment, in_doc, allowlist):
         report.add("machine-path", path, n)
     if not in_doc and SILENT_DEFAULT.search(code):
         report.add("silent-default", path, n)
+    if "standards-try-" + "marker" in line:
+        report.add("try-marker", path, n)
     silencer = SILENCERS.search(line)
     if silencer and not reason_after(line, silencer):
         report.add("silenced-check", path, n)

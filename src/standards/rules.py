@@ -109,6 +109,13 @@ RULES = (
         ),
     ),
     Rule(
+        "try-marker",
+        True,
+        CODE,
+        "A code line that holds the text standards-try-marker is rejected.",
+        "Take the marker out.",
+    ),
+    Rule(
         "machine-path",
         True,
         CODE + " and Markdown",

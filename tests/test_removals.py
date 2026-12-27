@@ -78,6 +78,11 @@ def tracked(root):
     return [path for path in listed.split("\0") if path]
 
 
+@pytest.mark.parametrize("gone", GONE)
+def test_no_tracked_file_names_it(gone):
+    assert named(ROOT, gone) == []
+
+
 def named(root, gone):
     """Return each place a file git tracks at root matches gone's pattern."""
     pattern = re.compile(GONE[gone], re.IGNORECASE)
@@ -95,11 +100,6 @@ def named(root, gone):
             for match in pattern.finditer(whole)
         ]
     return found
-
-
-@pytest.mark.parametrize("gone", GONE)
-def test_no_tracked_file_names_it(gone):
-    assert named(ROOT, gone) == []
 
 
 @pytest.mark.parametrize(

@@ -148,10 +148,10 @@ def fault_in(text):
     ],
     ids=["a-header-cut-short", "a-project-that-is-a-number"],
 )
-def test_a_manifest_that_cannot_be_read_fails_by_name(start, text, said):
+def test_a_manifest_that_cannot_be_read_fails_by_name(start, text, named):
     with pytest.raises(StepFailedError) as error:
         python_steps.environment(start({**PACKAGE, "pyproject.toml": text}))
-    assert str(error.value) == said
+    assert str(error.value) == named
 
 
 # How a message names the two packages the check brings.

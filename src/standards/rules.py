@@ -94,21 +94,6 @@ RULES = (
         'Clear the outputs before committing.',
     ),
     Rule(
-        "silent-default",
-        False,
-        CODE,
-        'Fallback values for required inputs are flagged for review.',
-        'Raise an error when required input is absent, or document why the '
-        'default is valid.',
-        (
-            '.get(key, None)',
-            '.get(key, "")',
-            "x %||% y",
-            "ifelse(is.na(x), 0, x)",
-            "x ?? null",
-        ),
-    ),
-    Rule(
         "machine-path",
         True,
         CODE + " and Markdown",

@@ -3,7 +3,6 @@ exempt:
     rules:
       - chat-residue
       - machine-path
-      - silent-default
       - silent-row-drop
       - silenced-check
     reason: the rule examples in this file are the shapes those rules look for

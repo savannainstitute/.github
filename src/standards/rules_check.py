@@ -93,10 +93,6 @@ MACHINE_COMPONENTS = {
     "build",
     ".vscode",
 }
-SILENT_DEFAULT = re.compile(
-    r"\.get\([^,()]+,\s*(None|\"\"|''|0|\[\]|\{\})\)|%\|\|%|ifelse\(is\.na"
-    r"|\?\?\s*(null|\"\"|''|0|\[\])"
-)
 MACHINE_PATH = re.compile(
     r"[A-Za-z]:[\\/]+Users[\\/]+|/Users/[A-Za-z0-9_.-]+/"
     r"|/home/[a-z][a-z0-9_-]*/|Dropbox[\\/]|[\\/]Dropbox\b"
@@ -397,8 +393,6 @@ def check_code_line(report, path, n, lines, code, comment, in_doc, allowlist):
             report.add("chat-residue", path, n)
     if MACHINE_PATH.search(line):
         report.add("machine-path", path, n)
-    if not in_doc and SILENT_DEFAULT.search(code):
-        report.add("silent-default", path, n)
     silencer = SILENCERS.search(line)
     if silencer and not reason_after(line, silencer):
         report.add("silenced-check", path, n)

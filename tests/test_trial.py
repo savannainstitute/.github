@@ -192,6 +192,44 @@ def test_a_version_that_does_not_finish_is_an_error(clones, tried, tmp_path):
     assert "With it: passed." in part(result.stdout, "two")
 
 
+def printing(folder, *lines):
+    """Return a program whose check prints these lines under Rules."""
+    text = "\n".join(["== Rules", *lines, "", "== Summary"])
+    stand_in(folder, "standards", f"print({text!r})\n")
+    return str(folder / "standards")
+
+
+def test_the_same_lines_in_another_order_are_no_difference(
+    clones, tried, tmp_path
+):
+    folder = clones({"one": {"a.txt": "a\n"}})
+    old = printing(tmp_path / "old", "a.md: one", "b.md: two in 5ms")
+    new = printing(tmp_path / "new", "b.md: two in 7ms", "a.md: one")
+    result = tried(old, new, folder)
+    assert result.returncode == 0, result.stdout
+    assert "No difference." in part(result.stdout, "one"), result.stdout
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "changed"),
+    [
+        (["a", "b"], ["b", "c", "a"], ["+ c"]),
+        (["a", "a", "b"], ["b", "a"], ["- a"]),
+    ],
+    ids=["one added beside a moved one", "one of two gone"],
+)
+def test_only_the_line_added_or_gone_is_shown_beside_a_moved_one(
+    clones, tried, tmp_path, before, after, changed
+):
+    folder = clones({"one": {"a.txt": "a\n"}})
+    old = printing(tmp_path / "old", *before)
+    result = tried(old, printing(tmp_path / "new", *after), folder)
+    assert result.returncode == 0, result.stdout
+    one = part(result.stdout, "one")
+    diff = one.split("```diff\n")[1].split("```")[0].splitlines()
+    assert diff == ["== Rules", *changed], one
+
+
 @pytest.mark.parametrize(
     ("files", "named"),
     [

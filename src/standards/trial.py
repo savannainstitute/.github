@@ -5,11 +5,10 @@ no code of a cloned repository runs. What one prints and the other does not is
 printed, and written to the run's summary page where GitHub names one.
 """
 
-import difflib
 import re
 import shutil
 import subprocess
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from standards import check, checkout, machine, result
@@ -100,23 +99,25 @@ def alike(line):
     return line
 
 
+def beyond(lines, others):
+    """Return the lines that others holds fewer times, one for each missing."""
+    held = Counter(map(alike, others))
+    found = []
+    for line in lines:
+        key = alike(line)
+        if held[key]:
+            held[key] -= 1
+        else:
+            found.append(line)
+    return found
+
+
 def differences(before, after):
-    """Return what after adds (+) and drops (-), with the lines around."""
-    matcher = difflib.SequenceMatcher(
-        None,
-        [alike(line) for line in before],
-        [alike(line) for line in after],
-        autojunk=False,
-    )
-    lines = []
-    for group in matcher.get_grouped_opcodes():
-        for tag, first, last, start, end in group:
-            if tag == "equal":
-                lines += [f"  {line}" for line in after[start:end]]
-            else:
-                lines += [f"- {line}" for line in before[first:last]]
-                lines += [f"+ {line}" for line in after[start:end]]
-    return lines
+    """Return what after drops (-) and adds (+), whatever the order."""
+    return [
+        *(f"- {line}" for line in beyond(before, after)),
+        *(f"+ {line}" for line in beyond(after, before)),
+    ]
 
 
 def compared(before, after, clone):

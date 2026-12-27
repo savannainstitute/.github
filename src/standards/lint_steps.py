@@ -129,7 +129,8 @@ def secrets(run):
         return ended(code)
     if code != FOUND:
         raise machine.CannotRunError(
-            f"The secret scan stopped with exit code {code}; see above."
+            f"The secret scan stopped with exit code {code}. This step's "
+            "lines say why."
         )
     found = reported(report)
     # gitleaks prints a place only beside the name and email of the author.
@@ -215,7 +216,9 @@ def markdown(run):
         return not_needed("no Markdown file is tracked")
     command = tools.rumdl("check")
     code = tools.each(command, paths, run.checkout.folder, run.env)
-    note = f"{run.correction()}; correct by hand what that leaves"
+    note = run.correction()
+    if run.patch is not None:
+        note += "; correct by hand what that leaves"
     return ended(code, note)
 
 

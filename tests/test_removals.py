@@ -13,8 +13,9 @@ GONE = {
     # A path, a quoted name, a folder by that name, or a kind's template.
     "a template folder": (
         r"(?<![\w-])templates/|[\"'`]templates[\"'`]"
-        r"|\btemplates?[\s`]+folders?\b"
-        r"|\bfolders?[\s`]+(from|in|under)[\s`]+(the[\s`]+)?templates\b"
+        r"|\btemplates?[\s`]+(folders?|director(y|ies))\b"
+        r"|\b(folders?|director(y|ies))[\s`]+(from|in|under)[\s`]+"
+        r"(the[\s`]+)?templates\b"
         r"|\b(project|package|pipeline|analysis|app|web|R)[\s`]+templates?\b"
     ),
     "the pin's command, module and rule": (
@@ -66,10 +67,10 @@ REMOVED = (
 )
 
 
-def tracked():
-    """Return the path of every file git tracks here."""
+def tracked(root):
+    """Return the path of every file git tracks at root."""
     listed = subprocess.run(
-        ["git", "-C", str(ROOT), "ls-files", "-z"],
+        ["git", "-C", str(root), "ls-files", "-z"],
         capture_output=True,
         check=True,
         encoding="utf-8",
@@ -79,12 +80,17 @@ def tracked():
 
 @pytest.mark.parametrize("gone", GONE)
 def test_no_tracked_file_names_it(gone):
+    assert named(ROOT, gone) == []
+
+
+def named(root, gone):
+    """Return each place a file git tracks at root matches gone's pattern."""
     pattern = re.compile(GONE[gone], re.IGNORECASE)
     found = []
-    for path in tracked():
+    for path in tracked(root):
         if path == SEARCHER:
             continue
-        text = (ROOT / path).read_text("utf-8", "replace")
+        text = (root / path).read_text("utf-8", "replace")
         if path in ON_PURPOSE:
             text = text.replace(ON_PURPOSE[path], "")
         # Line 0 stands for the path; a phrase may run over a line's end.
@@ -93,9 +99,21 @@ def test_no_tracked_file_names_it(gone):
             f"{path}:{whole.count(chr(10), 0, match.start())}: {match[0]}"
             for match in pattern.finditer(whole)
         ]
-    assert found == []
+    return found
+
+
+@pytest.mark.parametrize(
+    "said",
+    ["templates directory", "template directories", "directory in templates"],
+)
+def test_a_folder_of_templates_is_found_when_called_a_directory(
+    repository, said
+):
+    repository.commit({"a.md": f"See the {said}.\n"})
+    assert named(repository.folder, "a template folder") == [f"a.md:1: {said}"]
 
 
 @pytest.mark.parametrize("removed", REMOVED)
 def test_no_tracked_file_is_left_of_it(removed):
-    assert [path for path in tracked() if path.startswith(removed)] == []
+    left = [path for path in tracked(ROOT) if path.startswith(removed)]
+    assert left == []

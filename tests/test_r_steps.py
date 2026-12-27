@@ -10,6 +10,10 @@ from conftest import stand_in
 
 from standards import checkout, r_steps
 from standards.machine import CannotRunError, StepFailedError
+from standards.run import Run
+
+# The summary prints a message above the step's lines and again below them.
+LINES = "This step's lines say why."
 
 
 @pytest.mark.parametrize(
@@ -175,7 +179,8 @@ def test_an_r_rig_holds_is_not_installed_again(check_with_rig):
 def test_an_r_rig_cannot_install_leaves_the_step_not_run(check_with_rig):
     printed, added = check_with_rig("9.9.9", "--install-r")
     assert added == ["add 9.9.9 --without-pak"]
-    assert "could not run: rig could not install R 9.9.9" in printed
+    said = f"could not run: rig could not install R 9.9.9. {LINES}"
+    assert said in printed
 
 
 def test_rig_keeps_its_log_in_the_runs_folder(check_with_rig, tmp_path):
@@ -198,8 +203,22 @@ def test_rig_keeps_its_log_in_the_runs_folder(check_with_rig, tmp_path):
 def test_packages_that_do_not_install_fail_the_step(tmp_path):
     path = stand_in(tmp_path / "programs", "Rscript", "raise SystemExit(1)\n")
     program = shutil.which("Rscript", path=path)
-    with pytest.raises(StepFailedError, match="did not install"):
+    with pytest.raises(StepFailedError, match=f"did not install. {LINES}"):
         r_steps.install(tmp_path, program, dict(os.environ), "restore_lock.R")
+
+
+def test_a_package_that_does_not_install_itself_fails_the_step(
+    repository, tmp_path
+):
+    """The stand-in installs what the package lists, and not the package."""
+    code = 'import sys\n\nraise SystemExit("INSTALL" in sys.argv)\n'
+    path = stand_in(tmp_path / "programs", "Rscript", code)
+    program = shutil.which("Rscript", path=path)
+    text = "Package: planted\nRoxygenNote: 7.3.2\n"
+    repository.commit({"DESCRIPTION": text})
+    run = Run(checkout.at(repository.folder, None), tmp_path / "run")
+    with pytest.raises(StepFailedError, match=f"itself did not .*{LINES}"):
+        r_steps.package_library(run, program, tmp_path)
 
 
 @pytest.mark.parametrize(

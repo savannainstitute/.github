@@ -145,8 +145,9 @@ class Count:
     def pytest_sessionfinish(self, session, exitstatus):
         """Fail a run that left out a test with no marker, and write counts.
 
-        A run that a failure cut short is judged by that failure alone. With
-        no test collected there is no report.
+        A run that a failure cut short is judged by that failure alone. The
+        report says too whether pytest-cov measured the run. With no test
+        collected there is none.
         """
         result = yield
         dropped = []
@@ -160,11 +161,15 @@ class Count:
             session.exitstatus = pytest.ExitCode.TESTS_FAILED
             print("\n".join([f"\n{DROPPED}", *(f"  {n}" for n in dropped)]))
         if self.report and self.collected:
+            option = session.config.getoption
             counts = {
                 "collected": len(self.collected),
                 "ran": len(self.ran),
                 "needs": len(self.needs),
                 "dropped": len(dropped),
+                # Where pytest-cov keeps what --cov and --no-cov gave it.
+                "pytest_cov": bool(option("cov_source", default=None))
+                and not option("no_cov"),
             }
             Path(self.report).write_text(json.dumps(counts), encoding="utf-8")
         return result

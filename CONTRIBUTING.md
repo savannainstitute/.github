@@ -18,9 +18,10 @@ Then start Claude Code in your project's folder and say what you want. Claude do
 
 1. The first time, Claude sets up your computer. It installs what is still missing, asks you to sign
    in to GitHub, and may ask you to start it again.
-2. For a new project, say which kind: Python package, Python pipeline, R analysis, R package, Shiny
-   app, web or mobile app, or documentation and configuration. Claude asks whether there is a reason
-   to keep the repository private, and makes it public when there is none.
+2. For a new project, say what it is for. Claude picks the kind and tells you which: Python package,
+   Python pipeline, R analysis, R package, Shiny app, web or mobile app, or documentation and
+   configuration. Claude asks whether there is a reason to keep the repository private, and makes it
+   public when there is none.
 3. For a change, describe it. Claude makes it, opens the pull request, waits for the check, fixes
    what it finds and pushes again until the check passes.
 4. The repository's owner reviews the change and merges it, or tells Claude to.

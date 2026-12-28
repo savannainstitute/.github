@@ -1288,6 +1288,20 @@ REVISIONS = {
         (),
         ("block. Run by hand", "and runs otherwise"),
     ),
+    "claude-picks-the-kind": (
+        START,
+        (
+            "- Which kind it is. Pick it yourself from what the person said "
+            "and what is in the folder, and say which you picked. Ask only "
+            "when you cannot tell. Each has a page to read whole",
+        ),
+        (),
+    ),
+    "the-page-has-claude-pick-the-kind": (
+        "CONTRIBUTING.md",
+        ("say what it is for. Claude picks the kind and tells you which:",),
+        ("say which kind",),
+    ),
     "shiny-secrets": (
         KIND + "shiny-app.md",
         (),

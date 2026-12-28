@@ -8,11 +8,14 @@ with the same versions.
 """
 
 import json
+import os
 import platform
 import re
+import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from standards import machine, tools
 from standards.machine import CannotRunError, StepFailedError
@@ -26,6 +29,12 @@ TOOLS = ("lintr", "testthat", "covr", "pak", "renv")
 NONE = not_needed("no R file is tracked")
 ROXYGEN = re.compile(r"^(?:Config/roxygen2/version|RoxygenNote): *(\S+)", re.M)
 NO_COMPILER = re.compile(r"'make' not found|Rtools|tools necessary to compile")
+# The hosts of CRAN's own addresses, which serve Linux nothing ready-built.
+CRAN = re.compile(
+    r"(?:cloud|cran|cran\.[a-z]{2})\.r-project\.org|cran\.rstudio\.com"
+)
+# Debian Policy 5.6.1: what the name of a package may hold.
+DEBIAN_NAME = re.compile(r"[a-z0-9][a-z0-9+.-]+")
 
 
 @dataclass(frozen=True)
@@ -159,6 +168,9 @@ def variables(run, *libraries):
         "RENV_PATHS_LIBRARY": str(own / "project"),
         "STANDARDS_NO_NEEDS": "true",
     }
+    # pak installs system packages wherever it has root, unless told not to.
+    if not run.install_r:
+        given["PKG_SYSREQS"] = "false"
     if libraries:
         separator = ";" if machine.WINDOWS else ":"
         given["R_LIBS"] = separator.join(str(path) for path in libraries)
@@ -224,6 +236,119 @@ def package_library(run, path, shared):
     return library
 
 
+def restore_addresses(repositories, ready):
+    """Return the name and address of each repository, in turns, or nothing.
+
+    repositories is renv.lock's list, and ready is the address that serves
+    this computer. An address of CRAN's own is replaced by ready. Where none
+    is, or ready serves no ready-built packages, nothing is returned.
+    """
+    own = [
+        CRAN.fullmatch(urlsplit(entry["URL"]).hostname or "") is not None
+        for entry in repositories
+    ]
+    if "/__linux__/" not in ready or not any(own):
+        return []
+    return [
+        part
+        for entry, replaced in zip(repositories, own, strict=True)
+        for part in (entry["Name"], ready if replaced else entry["URL"])
+    ]
+
+
+def not_installed(names, why=""):
+    """Return the error of system packages that did not install."""
+    if why:
+        print(why)
+    return CannotRunError(
+        f"The system packages did not install: {', '.join(names)}. "
+        "This step's lines say why."
+    )
+
+
+def apt_install(apt, names, folder, env):
+    """Install with apt-get those of the names that dpkg does not hold."""
+    for name in names:
+        if not DEBIAN_NAME.fullmatch(name):
+            raise CannotRunError(
+                f"renv named {name!r}, which is no name of a Debian package, "
+                "so the check installed no system package. Tell whoever "
+                "keeps the check."
+            )
+    if not names:
+        return
+    query = shutil.which("dpkg-query", path=env["PATH"])
+    listed = subprocess.run(
+        [query, "-W", "-f", r"${db:Status-Status} ${Package}\n"],
+        env=env,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    if listed.returncode:
+        raise not_installed(names, listed.stderr.strip())
+    held = set(listed.stdout.splitlines())
+    missing = [name for name in names if f"installed {name}" not in held]
+    if not missing:
+        return
+    if os.geteuid() == 0:
+        before, env = [], env | {"DEBIAN_FRONTEND": "noninteractive"}
+    else:
+        sudo = shutil.which("sudo", path=env["PATH"])
+        if sudo is None:
+            raise not_installed(missing, "sudo is not on the PATH.")
+        # sudo drops the caller's variables, so env sets this one under it.
+        before = [sudo, "-n", "env", "DEBIAN_FRONTEND=noninteractive"]
+    install_words = ["install", "-y", "--no-install-recommends", *missing]
+    for words in (["update"], install_words):
+        code, _ = call([*before, apt, *words], folder, env)
+        if code:
+            raise not_installed(missing)
+
+
+def system_packages(run, path, shared):
+    """Install the system packages renv.lock's packages need, where allowed.
+
+    It takes --install-r, Linux and apt-get; otherwise renv is not asked.
+    """
+    apt = shutil.which("apt-get", path=run.env["PATH"])
+    if not (run.install_r and platform.system() == "Linux" and apt):
+        return
+    own = run.folder / "r" / "system"
+    own.mkdir()
+    found = own / "names.txt"
+    # Started outside the checkout, R reads no .Rprofile of the project.
+    code, _ = call(
+        [
+            path,
+            script("system_packages.R"),
+            shared,
+            run.checkout.folder,
+            found,
+        ],
+        own,
+        variables(run, shared),
+    )
+    if code:
+        raise CannotRunError(
+            "The check could not ask which system packages the R packages "
+            "need. This step's lines say why."
+        )
+    apt_install(apt, found.read_text("utf-8").splitlines(), own, run.env)
+
+
+def restore_library(run, path, shared, env):
+    """Restore renv.lock into the run's library, system packages first."""
+    system_packages(run, path, shared)
+    folder = run.checkout.folder
+    lock = json.loads((folder / "renv.lock").read_text("utf-8"))
+    addresses = restore_addresses(
+        lock["R"].get("Repositories") or [], server("latest")
+    )
+    install(folder, path, env, "restore_lock.R", shared, *addresses)
+
+
 def packages(run):
     """Find R, and install the packages the check and the repository use."""
     if not run.has(*SOURCES):
@@ -250,7 +375,7 @@ def packages(run):
         env = variables(run, library, shared)
     elif kind == "renv":
         env = variables(run) | own
-        install(folder, path, env, "restore_lock.R", shared)
+        restore_library(run, path, shared, env)
     else:
         env = variables(run, shared)
     run.r = R(path, kind, env | own)

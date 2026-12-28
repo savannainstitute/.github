@@ -339,3 +339,360 @@ def test_an_analysis_with_a_lock_file_is_linted_tested_and_measured(
         assert f"passed         {step}\n" in result.stdout, result.stdout
     assert "passed         R coverage\n" in result.stdout
     assert "Coverage is 100.0%" in result.stdout
+
+
+# It notes each script it is given, and writes the names renv would have.
+RSCRIPT = """
+import json, os, sys
+from pathlib import Path
+
+here = Path(__file__).parent
+script, *given = sys.argv[1:]
+name = Path(script).name
+asked = {"script": name, "given": given, "folder": os.getcwd()}
+asked["PKG_SYSREQS"] = os.environ.get("PKG_SYSREQS")
+with open(here / "r.jsonl", "a") as log:
+    print(json.dumps(asked), file=log)
+if name == "system_packages.R":
+    if (here / "no-answer").exists():
+        raise SystemExit(1)
+    Path(given[2]).write_bytes((here / "needed.txt").read_bytes())
+"""
+
+# dpkg-query, apt-get and sudo: each notes what it is given and runs nothing.
+SYSTEM = """
+import json, os, sys
+from pathlib import Path
+
+here = Path(__file__).parent
+name = Path(__file__).stem.removeprefix("planted_")
+ran = [name, sys.argv[1:], os.environ.get("DEBIAN_FRONTEND")]
+with open(here / "ran.jsonl", "a") as log:
+    print(json.dumps(ran), file=log)
+failing = here / "failing"
+if failing.exists() and failing.read_text() in [name, *sys.argv[1:]]:
+    raise SystemExit(100)
+if name == "dpkg-query":
+    print("installed make")
+    print("installed zlib1g-dev")
+    print("config-files libuv1-dev")
+"""
+
+NEEDED = "make\ncmake\nlibuv1-dev\n"
+# The package server's address on a Linux whose codename is noble.
+READY = "https://packagemanager.posit.co/cran/__linux__/noble/latest"
+ANALYSIS = {"a.R": "x <- 1\n"}
+PACKAGE = {**ANALYSIS, "DESCRIPTION": "Package: planted\nRoxygenNote: 7.3.2\n"}
+
+
+class Computer:
+    """A computer of the platform a test names, with stand-ins for programs."""
+
+    def __init__(self, repository, folder, monkeypatch):
+        self.repository = repository
+        self.folder = folder
+        self.programs = folder / "programs"
+        self.monkeypatch = monkeypatch
+        path = stand_in(self.programs, "rig", RIG)
+        stand_in(self.programs, "Rscript", RSCRIPT)
+        for name in ("dpkg-query", "apt-get", "sudo"):
+            stand_in(self.programs, name, SYSTEM)
+        monkeypatch.setenv("PATH", path)
+        monkeypatch.delenv("PKG_SYSREQS", raising=False)
+        # GitHub's machines set it, and it would stand in for the check's own.
+        monkeypatch.delenv("DEBIAN_FRONTEND", raising=False)
+        program = shutil.which("Rscript", path=str(self.programs))
+        monkeypatch.setattr(r_steps, "rscript", lambda *_: program)
+        self.plant("Linux", "noble", root=True)
+        self.needs(NEEDED)
+
+    def plant(self, system, codename=None, root=True):
+        """Have the check take this computer for that system and user."""
+        release = {"VERSION_CODENAME": codename} if codename else {}
+        self.monkeypatch.setattr(r_steps.platform, "system", lambda: system)
+        self.monkeypatch.setattr(
+            r_steps.platform, "freedesktop_os_release", lambda: release
+        )
+        user = 0 if root else 1000
+        self.monkeypatch.setattr(os, "geteuid", lambda: user, raising=False)
+
+    def needs(self, names):
+        """Set what the stand-in Rscript answers to the question of renv."""
+        (self.programs / "needed.txt").write_bytes(names.encode("utf-8"))
+
+    def fails(self, word):
+        """Make the stand-in of that name, or given that argument, fail."""
+        (self.programs / "failing").write_text(word)
+
+    def program(self, name):
+        """Return the path of a stand-in."""
+        return shutil.which(name, path=str(self.programs))
+
+    def check(self, install_r=True, repositories=(), files=None, path=None):
+        """Run the step on a repository, and return the run.
+
+        With no files it is one with a lock file that holds repositories, or
+        none where repositories is None.
+        """
+        if files is None:
+            held = {"Version": "4.6.1"}
+            if repositories is not None:
+                held["Repositories"] = [
+                    {"Name": name, "URL": url} for name, url in repositories
+                ]
+            lock = json.dumps({"R": held, "Packages": {}})
+            files = {**ANALYSIS, "renv.lock": f"{lock}\n"}
+        self.repository.commit(files)
+        made = checkout.at(self.repository.folder, None)
+        run = Run(made, self.folder / "run", install_r=install_r)
+        if path is not None:
+            run.env["PATH"] = path
+        r_steps.packages(run)
+        return run
+
+    def noted(self, log):
+        """Return what the stand-ins wrote in one log."""
+        file = self.programs / log
+        if not file.is_file():
+            return []
+        return [json.loads(line) for line in file.read_text().splitlines()]
+
+    def asked(self, script):
+        """Return what Rscript was given each time it ran the script."""
+        return [
+            one for one in self.noted("r.jsonl") if one["script"] == script
+        ]
+
+    def installs(self):
+        """Return what ran to install, less the question of what is there."""
+        return [
+            one for one in self.noted("ran.jsonl") if one[0] != "dpkg-query"
+        ]
+
+
+@pytest.fixture
+def computer(repository, tmp_path, monkeypatch):
+    """Return a Linux computer, with root, whose programs are stand-ins."""
+    return Computer(repository, tmp_path, monkeypatch)
+
+
+CLOUD = "https://cloud.r-project.org"
+SNAPSHOT = "https://packagemanager.posit.co/cran/2026-01-05"
+PRIVATE = "https://r.example.org/cran"
+
+
+@pytest.mark.parametrize(
+    ("repositories", "given"),
+    [
+        *(
+            pytest.param([("CRAN", url)], ["CRAN", READY], id=url)
+            for url in (
+                CLOUD,
+                f"{CLOUD}/",
+                "https://cran.r-project.org",
+                "http://cran.rstudio.com/",
+                "https://cran.de.r-project.org/mirror",
+            )
+        ),
+        pytest.param([("CRAN", SERVER)], [], id="package server"),
+        pytest.param([("CRAN", SNAPSHOT)], [], id="dated snapshot"),
+        pytest.param([("CRAN", PRIVATE)], [], id="private named CRAN"),
+        pytest.param(
+            [("CRAN", "https://cran.r-project.org.example.org")],
+            [],
+            id="a host that only starts like CRAN's",
+        ),
+        pytest.param(
+            [("Mirror", CLOUD)], ["Mirror", READY], id="CRAN by another name"
+        ),
+        pytest.param(
+            [("own", PRIVATE), ("CRAN", CLOUD), ("kept", SERVER)],
+            ["own", PRIVATE, "CRAN", READY, "kept", SERVER],
+            id="several, one of them CRAN's",
+        ),
+        pytest.param(None, [], id="no Repositories"),
+        pytest.param([], [], id="empty Repositories"),
+    ],
+)
+def test_the_restore_reads_crans_own_address_from_the_ready_built_one(
+    computer, repositories, given
+):
+    """An empty list of addresses is a restore with no repos of the check's."""
+    run = computer.check(repositories=repositories)
+    [restore] = computer.asked("restore_lock.R")
+    assert restore["given"] == [str(run.folder / "r" / "tools"), *given]
+
+
+@pytest.mark.parametrize(
+    ("system", "codename", "given"),
+    [
+        ("Linux", "noble", ["CRAN", READY]),
+        ("Linux", None, []),
+        ("Windows", None, []),
+        ("Darwin", None, []),
+    ],
+)
+def test_only_a_linux_with_a_codename_changes_the_restores_address(
+    computer, system, codename, given
+):
+    computer.plant(system, codename)
+    run = computer.check(repositories=[("CRAN", CLOUD)])
+    [restore] = computer.asked("restore_lock.R")
+    assert restore["given"] == [str(run.folder / "r" / "tools"), *given]
+
+
+@pytest.mark.parametrize("root", [True, False], ids=["root", "sudo"])
+def test_the_system_packages_not_yet_installed_are_installed(computer, root):
+    """The stand-in holds make, and libuv1-dev only as settings left over."""
+    computer.plant("Linux", "noble", root=root)
+    computer.check()
+    apt = computer.program("apt-get")
+    update = ["update"]
+    install = ["install", "-y", "--no-install-recommends"]
+    install += ["cmake", "libuv1-dev"]
+    if root:
+        expected = [
+            ["apt-get", update, "noninteractive"],
+            ["apt-get", install, "noninteractive"],
+        ]
+    else:
+        # sudo drops the caller's variables, so env sets this one under it.
+        before = ["-n", "env", "DEBIAN_FRONTEND=noninteractive", apt]
+        expected = [
+            ["sudo", [*before, *update], None],
+            ["sudo", [*before, *install], None],
+        ]
+    assert computer.installs() == expected
+
+
+def test_renv_is_asked_outside_the_checkout_for_the_lock_files_packages(
+    computer, repository
+):
+    run = computer.check()
+    [asked] = computer.asked("system_packages.R")
+    library, checked, _ = asked["given"]
+    assert library == str(run.folder / "r" / "tools")
+    assert Path(checked) == repository.folder.resolve()
+    assert Path(asked["folder"]).resolve().is_relative_to(run.folder)
+    scripts = [one["script"] for one in computer.noted("r.jsonl")]
+    assert scripts == [
+        *("install_tools.R", "system_packages.R", "restore_lock.R")
+    ]
+
+
+@pytest.mark.parametrize(
+    "names",
+    ["", "make\nzlib1g-dev\n"],
+    ids=["an empty list", "all installed"],
+)
+def test_nothing_is_installed_where_no_system_package_is_missing(
+    computer, names
+):
+    computer.needs(names)
+    computer.check()
+    assert len(computer.asked("system_packages.R")) == 1
+    assert computer.installs() == []
+    assert len(computer.asked("restore_lock.R")) == 1
+
+
+@pytest.mark.parametrize(
+    "name", ["cmake --purge", "-y", "Cmake", "x", "a;b", "pkg=1.0"]
+)
+def test_a_name_that_is_no_debian_package_name_is_refused(computer, name):
+    computer.needs(f"cmake\n{name}\n")
+    with pytest.raises(CannotRunError) as error:
+        computer.check()
+    assert str(error.value) == (
+        f"renv named {name!r}, which is no name of a Debian package, so the "
+        "check installed no system package. Tell whoever keeps the check."
+    )
+    assert computer.noted("ran.jsonl") == []
+
+
+@pytest.mark.parametrize(
+    ("word", "root"),
+    [
+        ("update", True),
+        ("install", True),
+        ("sudo", False),
+        ("dpkg-query", True),
+    ],
+)
+def test_system_packages_that_do_not_install_leave_the_step_not_run(
+    computer, word, root
+):
+    computer.plant("Linux", "noble", root=root)
+    computer.fails(word)
+    with pytest.raises(CannotRunError) as error:
+        computer.check()
+    named = "make, cmake, libuv1-dev" if word == "dpkg-query" else None
+    named = named or "cmake, libuv1-dev"
+    assert str(error.value) == (
+        f"The system packages did not install: {named}. {LINES}"
+    )
+    assert computer.asked("restore_lock.R") == []
+
+
+def test_without_a_way_to_root_the_system_packages_do_not_install(computer):
+    """The PATH holds the programs of the step but no sudo."""
+    computer.plant("Linux", "noble", root=False)
+    for file in computer.programs.glob("sudo*"):
+        file.unlink()
+    with pytest.raises(CannotRunError) as error:
+        computer.check(path=str(computer.programs))
+    assert str(error.value) == (
+        f"The system packages did not install: cmake, libuv1-dev. {LINES}"
+    )
+
+
+def test_a_question_renv_cannot_answer_leaves_the_step_not_run(computer):
+    (computer.programs / "no-answer").write_text("")
+    with pytest.raises(CannotRunError) as error:
+        computer.check()
+    assert str(error.value) == (
+        "The check could not ask which system packages the R packages need. "
+        f"{LINES}"
+    )
+    assert computer.noted("ran.jsonl") == []
+
+
+@pytest.mark.parametrize(
+    ("install_r", "system", "apt", "times"),
+    [
+        (True, "Linux", True, 1),
+        (False, "Linux", True, 0),
+        (True, "Linux", False, 0),
+        (True, "Darwin", True, 0),
+        (True, "Windows", True, 0),
+    ],
+    ids=["asked", "no flag", "no apt-get", "macOS", "Windows"],
+)
+def test_renv_is_asked_only_with_install_r_on_a_linux_with_apt_get(
+    computer, install_r, system, apt, times
+):
+    computer.plant(system, "noble" if system == "Linux" else None)
+    path = None
+    if not apt:
+        for file in computer.programs.glob("apt-get*"):
+            file.unlink()
+        path = str(computer.programs)
+    computer.check(install_r=install_r, path=path)
+    assert len(computer.asked("system_packages.R")) == times
+    assert len(computer.installs()) == 2 * times
+    assert len(computer.asked("restore_lock.R")) == 1
+
+
+@pytest.mark.parametrize("files", [PACKAGE, None], ids=["package", "renv"])
+@pytest.mark.parametrize(
+    ("install_r", "told"),
+    [(False, "false"), (True, None)],
+    ids=["no flag", "install-r"],
+)
+def test_pak_installs_system_packages_only_with_install_r(
+    computer, files, install_r, told
+):
+    """PKG_SYSREQS is the variable pak reads; unset, pak decides by itself."""
+    computer.check(install_r=install_r, files=files)
+    script = "install_package.R" if files else "restore_lock.R"
+    [installing] = computer.asked(script)
+    assert installing["PKG_SYSREQS"] == told

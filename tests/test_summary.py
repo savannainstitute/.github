@@ -154,7 +154,8 @@ def test_the_summary_says_a_formatter_stopped_where_there_is_no_patch(
     standards(repository, "check", *flags)
     assert [path.name for path in left.iterdir()] == ["summary.txt"]
     lines = (left / "summary.txt").read_text("utf-8").splitlines()
-    said = "No patch holds format changes to Python: its formatter stopped."
+    said = "No patch holds format changes to Python: "
+    said += "its formatter did not finish."
     assert said in lines
 
 
@@ -227,3 +228,19 @@ def test_each_failed_step_says_what_to_correct(
         assert hidden not in ran.stdout
     assert not re.search(r"^::", summary, re.M), summary
     assert summary in page.read_text("utf-8")
+
+
+def test_the_summary_says_no_more_of_a_formatter_that_never_started(
+    repository, standards, tmp_path
+):
+    """No oldest Python can be read, and the one Python file is formatted."""
+    bound = '[project]\nname = "planted"\nrequires-python = "<3.13"\n'
+    files = {"pyproject.toml": bound, "a.py": '"""A."""\n'}
+    repository.commit({"README.md": README, **files})
+    left = tmp_path / "result"
+    flags = ("--whole", "--files-only", "--result", str(left))
+    standards(repository, "check", *flags)
+    lines = (left / "summary.txt").read_text("utf-8").splitlines()
+    said = "No patch holds format changes to Python: "
+    said += "its formatter did not finish."
+    assert said in lines

@@ -15,7 +15,7 @@ and says in plain words what happened.
   sends and merges a change.
 - A change is made on a branch of its own.
 - Before every push, Claude looks at what is about to be sent, as `standards:send-change` says.
-- Where the organization's rule requires the check, GitHub runs it on the pull request.
+- Where the check's rule requires the check, GitHub runs it on the pull request.
   `standards:send-change` says how Claude reads what it found and when the change may merge.
 - A finding is fixed in the code. A test is not weakened to pass, and a check is silenced only as
   the rule `silenced-check` allows. A finding that looks wrong goes to the person, who may open an

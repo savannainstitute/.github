@@ -3,31 +3,77 @@
 fix() formats the person's own files: the ones git tracks and the new ones it
 does not ignore, so a file is formatted before its first commit. It makes
 ruff's own fixes too. patch() formats the tracked files, keeps the difference
-and puts the files back. Both format the Python code blocks of Markdown.
+and puts the files back. Both format the Python code blocks of Markdown, and
+neither formats a symbolic link.
 """
 
 import contextlib
 import hashlib
 import io
 import shutil
+from pathlib import PurePosixPath
 
-from standards import checkout, lint_steps, machine, node_steps, result, tools
-from standards.machine import CannotRunError
+from standards import (
+    checkout,
+    lint_steps,
+    machine,
+    node_steps,
+    python_steps,
+    result,
+    tools,
+)
+from standards.machine import CannotRunError, StepFailedError
 
 PYTHON = "Python"
 MARKDOWN = "Markdown"
 WEB = "JavaScript, TypeScript, CSS and HTML"
 
 
-def files(folder, *patterns):
-    """Return the tracked and the new paths that match, less the gone ones."""
+def links(folder):
+    """Return the paths git holds as links and has not seen replaced."""
+    # Git can check a link out as a text file that names the link's target.
+    staged = checkout.paths(checkout.git(folder, "ls-files", "-z", "-s"))
+    replaced = checkout.git(
+        folder,
+        *("diff-files", "-z", "--name-only", "--diff-filter=T"),
+        "--ignore-submodules=all",
+    )
+    held = {
+        entry.partition("\t")[2]
+        for entry in staged
+        if entry.startswith("120000 ")
+    }
+    return held - set(checkout.paths(replaced))
+
+
+def unlinked(folder, paths):
+    """Return the paths of files that no symbolic link names or leads to."""
+    linked = links(folder)
+    return [
+        path
+        for path in paths
+        if (folder / path).is_file()
+        and path not in linked
+        and not any(
+            (folder / part).is_symlink()
+            for part in (path, *PurePosixPath(path).parents[:-1])
+        )
+    ]
+
+
+def known(folder, *patterns):
+    """Return the matching tracked and new paths, links and gone ones too."""
     out = checkout.git(
         folder,
         *("ls-files", "-z", "--cached", "--others", "--exclude-standard"),
         *("--", *patterns),
     )
-    found = sorted(set(checkout.paths(out)))
-    return [path for path in found if (folder / path).is_file()]
+    return sorted(set(checkout.paths(out)))
+
+
+def files(folder, *patterns):
+    """Return the matching tracked and new paths, less gone ones and links."""
+    return unlinked(folder, known(folder, *patterns))
 
 
 def contents(folder, paths):
@@ -38,16 +84,17 @@ def contents(folder, paths):
     }
 
 
-def formatters(folder, listed, node, env):
+def formatters(folder, listed, node, env, target):
     """Yield (name, function) for each language the listed files hold.
 
     listed returns the paths that match some git patterns. node returns the
-    check's Node tools, and is called only where the folder needs them.
+    check's Node tools, and is called only where the folder needs them. target
+    is the Python version ruff reads the code as, or None for its settings'.
     """
     # ruff format reads the Python code blocks of Markdown.
     formatted = listed(*tools.PYTHON) + listed("*.md")
     if formatted:
-        layout = tools.ruff("format")
+        layout = tools.ruff("format", target=target)
         yield PYTHON, lambda: tools.each(layout, formatted, folder, env)
     markdown = listed("*.md")
     if markdown:
@@ -81,9 +128,24 @@ def fix(folder):
     with machine.run_folder() as own:
         env = machine.environment(**machine.contained(own))
         python = listed(*tools.PYTHON)
-        if python:
+        target, unread = None, None
+        if python or listed("*.md"):
+
+            def stated(*patterns):
+                """Return the paths that match, a linked pyproject.toml too."""
+                return known(folder, *patterns)
+
+            try:
+                target = python_steps.ruff_target(folder, stated)
+            except StepFailedError as error:
+                # The check asks an oldest Python only where there is Python.
+                unread = str(error) if python else None
+        if unread:
+            print(f"== {PYTHON}\n{unread}", flush=True)
+            failed.append(PYTHON)
+        elif python:
             print("== ruff's fixes", flush=True)
-            lint = tools.ruff("check", "--fix-only")
+            lint = tools.ruff("check", "--fix-only", target=target)
             if tools.each(lint, python, folder, env):
                 failed.append("ruff's fixes")
 
@@ -91,7 +153,9 @@ def fix(folder):
             """Install the check's Node tools."""
             return node_steps.installed(own, env)
 
-        for name, function in formatters(folder, listed, node, env):
+        for name, function in formatters(folder, listed, node, env, target):
+            if unread and name == PYTHON:
+                continue
             print(f"== {name}", flush=True)
             if function():
                 failed.append(name)
@@ -146,12 +210,7 @@ def patch(run):
 
     def listed(*patterns):
         """Return the tracked files that match, less the links."""
-        found = run.checkout.tracked(*patterns)
-        return [
-            name
-            for name in found
-            if (folder / name).is_file() and not (folder / name).is_symlink()
-        ]
+        return unlinked(folder, run.checkout.tracked(*patterns))
 
     def node():
         """Install the check's Node tools, which the Node steps use too."""
@@ -165,14 +224,21 @@ def patch(run):
     variables = staged(run)
     made = run.folder / result.PATCH
     failed = []
+    target, unread = None, False
+    if compared(run, PYTHON):
+        try:
+            target = python_steps.ruff_target(folder, run.checkout.tracked)
+        except (StepFailedError, OSError):
+            unread = True
     try:
-        for name, function in formatters(folder, listed, node, run.env):
+        found = formatters(folder, listed, node, run.env, target)
+        for name, function in found:
             if not compared(run, name):
                 continue
             # The step on each language prints what stops its formatter.
             with contextlib.redirect_stdout(io.StringIO()):
                 try:
-                    stopped = function()
+                    stopped = unread and name == PYTHON or function()
                 except (CannotRunError, OSError):
                     stopped = True
             if stopped:
@@ -193,7 +259,7 @@ def patch(run):
         line = f"{result.PATCH} may lack format changes to {name}."
         if content is None:
             line = f"No patch holds format changes to {name}: "
-            line += "its formatter stopped."
+            line += "its formatter did not finish."
         print(line)
         run.lacking.append(line)
     return content

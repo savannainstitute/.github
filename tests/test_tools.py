@@ -263,3 +263,36 @@ def test_this_repositorys_exceptions_are_read_from_the_package():
         ROOT, repo_name=name, standards_root=tools.PACKAGE
     )
     assert [f for f in findings if (f.path, f.rule) in exempt] == []
+
+
+# Only Python 3.12 and later read the first, and reuse the quote in the second.
+ALIAS = '"""A."""\n\ntype X = int\n'
+QUOTES = '"""A."""\n\nB = f"{"c"}"\n'
+
+
+@pytest.mark.parametrize(
+    ("command", "text"),
+    [(["check"], ALIAS), (["format", "--check"], QUOTES)],
+    ids=["check", "format"],
+)
+def test_a_python_version_given_to_ruff_wins_over_the_shipped_settings(
+    tmp_path, command, text
+):
+    (tmp_path / "a.py").write_text(text, encoding="utf-8", newline="\n")
+    codes = [
+        subprocess.run(
+            tools.ruff(*command, "a.py", target=target),
+            cwd=tmp_path,
+            capture_output=True,
+            check=False,
+        ).returncode
+        for target in (None, "py311", "py312")
+    ]
+    assert codes == [0, 1, 0]
+
+
+def test_ruff_is_given_a_python_version_only_where_there_is_one():
+    given = tools.ruff("check", "a.py", target="py311")
+    plain = tools.ruff("check", "a.py", target=None)
+    assert "--target-version" not in plain
+    assert given == [*plain[:-1], "--target-version", "py311", "a.py"]

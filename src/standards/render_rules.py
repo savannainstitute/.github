@@ -13,8 +13,8 @@ INTRO = [
     "These are the rules the check reads in Savanna Institute repositories. "
     "Active repositories meet them by March 5, 2027.",
     "The check is required in a new repository from its first pull request, "
-    "and in a repository that existed before the rule once its name is "
-    "taken off the list the rule leaves out. "
+    "and in a repository that existed before the check's rule once its name "
+    "is taken off the list that rule leaves out. "
     "Each run reads the whole repository; rules identified as "
     "change-specific inspect the pull request's changes. The same "
     "requirements apply to all authors, including work produced with coding "
@@ -26,7 +26,7 @@ INTRO = [
     "illustrate detected patterns; they are not an exhaustive "
     "specification.",
     "GitHub runs the check on each pull request of a repository under the "
-    "organization's rule. Besides these rules it runs "
+    "check's rule. Besides these rules it runs "
     "language-specific formatting, static analysis, tests, coverage checks, "
     "and secret scanning. Those can fail independently of the rules below. "
     "See [CONTRIBUTING](https://github.com/savannainstitute/"
@@ -51,12 +51,25 @@ INTRO = [
 
 PLUGIN_INTRO = (
     "GitHub runs the check on each pull request of a repository under the "
-    "organization's rule, against these rules. A rule that blocks fails the "
+    "check's rule, against these rules. A rule that blocks fails the "
     "check, and a rule that warns is shown in the run's summary and does not "
     "block. The "
     "[reference](https://github.com/savannainstitute/"
     ".github/blob/main/docs/RULES.md) shows the shapes each rule looks for."
 )
+
+PYTHON_READ = [
+    "The Python lint and Python format steps, and the patch a run makes, "
+    "read the code as the oldest Python that `requires-python` allows, in the "
+    "`pyproject.toml` at the top of the repository. They read no other "
+    "`pyproject.toml`. Syntax that this Python lacks is a finding, and the "
+    "format and the order of the imports are the ones for this Python.",
+    "A project that states no `requires-python` under `[project]` is read as "
+    "Python 3.13. The two steps fail where the line names no oldest Python, "
+    "such as `<3.13`, where it allows no Python from 3.7 to 3.15, and where "
+    "it is no range of versions in quotes. They fail too where "
+    "`pyproject.toml` cannot be read.",
+]
 
 SETTINGS_INTRO = (
     "The test steps start each language's own test program in the "
@@ -171,6 +184,8 @@ def render():
                 parts.append("```text\n")
                 parts.extend(f"{example}\n" for example in rule.examples)
                 parts.append("```\n\n")
+    parts.append("## The Python version the lint reads\n\n")
+    parts.extend(wrap(paragraph) for paragraph in PYTHON_READ)
     parts.append(settings())
     parts.append("## Maintaining this reference\n\n")
     parts.append(

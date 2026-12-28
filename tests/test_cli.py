@@ -96,3 +96,14 @@ def test_a_text_file_that_is_absent_ends_as_not_finished(
     assert result.returncode == 2
     assert "absent.txt" in result.stdout
     assert "Traceback" not in result.stdout
+
+
+def test_checks_help_says_what_install_r_lets_the_check_install(
+    repository, standards
+):
+    text = " ".join(standards(repository, "check", "--help").stdout.split())
+    said = (
+        "--install-r let the check install, on this computer, the R the "
+        "repository needs and the system packages its R packages need "
+    )
+    assert said in text

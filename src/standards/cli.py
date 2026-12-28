@@ -78,7 +78,8 @@ def parser():
     checking.add_argument(
         "--install-r",
         action="store_true",
-        help="let rig install the R the repository needs on this computer",
+        help="let the check install, on this computer, the R the repository "
+        "needs and the system packages its R packages need",
     )
     checking.add_argument(
         "--files-only",

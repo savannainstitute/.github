@@ -73,10 +73,12 @@ class Run:
     """The checkout under check, and what earlier steps left for later ones.
 
     folder is the run's own temporary folder, which takes all it installs or
-    downloads. install_r lets the R step install the R it needs. result is the
-    folder that takes the summary and the patch, or None. files_only leaves
-    out each step that is not in check.FILES_ONLY. printed holds what each
-    step printed. patch holds the patch's bytes, or None where none was made.
+    downloads, but for what install_r allows. install_r lets the R step
+    install, on this computer, the R it needs and the system packages its R
+    packages need. result is the folder that takes the summary and the patch,
+    or None. files_only leaves out each step that is not in check.FILES_ONLY.
+    printed holds what each step printed. patch holds the patch's bytes, or
+    None where none was made.
     lacking names each formatter that stopped, in a line for the summary.
     notes holds each line for the summary that no step's state carries.
     warnings holds the line of each finding of the rules that does not block.

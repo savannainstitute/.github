@@ -54,10 +54,10 @@ def test_an_install_holds_this_repositorys_own_exceptions(wheel):
 def test_a_clone_can_run_the_tests_in_parallel_and_no_setting_does():
     """The check fails a project whose pytest settings spread its tests."""
     declared = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))
-    extras = declared["project"].get("optional-dependencies", {})
+    extra = declared["project"]["optional-dependencies"]["test"]
     pins = [
         [(part.operator, part.version.endswith(".*")) for part in r.specifier]
-        for r in map(Requirement, extras.get("test", []))
+        for r in map(Requirement, extra)
         if r.name == "pytest-xdist"
     ]
     assert pins == [[("==", False)]]

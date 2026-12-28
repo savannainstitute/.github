@@ -64,7 +64,7 @@ CODE = '"""Hold one value."""\n\nimport os\n\nVALUE = 1\n'
 def test_an_added_and_a_removed_finding_are_reported(clones, tried, tmp_path):
     """The old version has no F401 and asks for a document start in YAML."""
     old = tmp_path / "old" / "standards"
-    shutil.copytree(SOURCE, old)
+    shutil.copytree(SOURCE, old, ignore=shutil.ignore_patterns("__pycache__"))
     for name, today, other in (
         ("ruff.toml", "[lint]\n", '[lint]\nignore = ["F401"]\n'),
         ("yamllint.yaml", "start: disable", "start: {level: error}"),

@@ -7,4 +7,4 @@ dependencies:
   - uv
   - pip
   - pip:
-      - -e .
+      - -e .[test]

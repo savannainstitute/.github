@@ -53,7 +53,7 @@ Python, R and web projects.
    of ids at the top of `tests/test_rules_check.py`.
 2. In the environment below, run `python -m standards render-rules`. It writes `docs/RULES.md` and
    the plugin's `plugins/standards/rules.md` from the rule list.
-3. Run `python -m pytest tests`, commit, and open a pull request.
+3. Run `python -m pytest tests -n 8`, commit, and open a pull request.
 4. `.github/workflows/try.yml` runs on that pull request and writes to the run's summary what the
    change adds and removes in each public repository of the organization that is not archived. It
    runs the steps that need neither R, Node nor a repository's own packages: the secret scan, the
@@ -77,12 +77,18 @@ checkout of this repository:
 ```text
 conda env create -f environment.yml
 conda activate savannainstitute-standards
-python -m pytest tests
+python -m pytest tests -n 8
 ```
 
 It holds Python 3.13 and the package, installed from that checkout with the tools it pins. The tests
 also use git with Git LFS from your computer, and the network. Some need more, such as R, Node,
 conda or PowerShell, and say so; `python -m pytest tests -m "not needs"` leaves those out.
+
+`-n 8` runs the tests in 8 processes. Without it they run one at a time, which took two to four
+times as long on the one computer it was measured on, a Windows laptop with 16 logical processors.
+The flag is given on the command line and is no setting, because the check fails a project whose
+pytest settings spread the tests over several processes
+([`docs/RULES.md`, "What the test steps read of a project"](docs/RULES.md#what-the-test-steps-read-of-a-project)).
 
 pytest does not run the R tests in `tests/testthat/`, those of the scripts in `src/standards/r/`
 among them. They run in the check's R tests step, so GitHub runs them on the pull request.

@@ -110,3 +110,16 @@ def test_a_link_git_checks_out_as_text_is_not_written(repository, standards):
     result = standards(repository, "fix")
     assert result.returncode == 0, result.stdout
     assert (repository.folder / "CLAUDE.md").read_bytes() == b"AGENTS.md"
+
+
+def test_fix_formats_beside_a_submodule_git_cannot_open(repository, standards):
+    """The submodule's .git file names a folder that is not there."""
+    held = repository.commit({"a.py": "A = [1, 2]\n"})
+    repository.git("update-index", "--add", "--cacheinfo", f"160000,{held},sm")
+    repository.git("commit", "-q", "-m", "Add a submodule")
+    repository.write(
+        {"sm/.git": "gitdir: ../nowhere\n", "a.py": "A = [1,2]\n"}
+    )
+    result = standards(repository, "fix")
+    assert result.returncode == 0, result.stdout
+    assert changed(result.stdout) == ["a.py"]

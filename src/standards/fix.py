@@ -26,7 +26,9 @@ def links(folder):
     # Git can check a link out as a text file that names the link's target.
     staged = checkout.paths(checkout.git(folder, "ls-files", "-z", "-s"))
     replaced = checkout.git(
-        folder, "diff-files", "-z", "--name-only", "--diff-filter=T"
+        folder,
+        *("diff-files", "-z", "--name-only", "--diff-filter=T"),
+        "--ignore-submodules=all",
     )
     held = {
         entry.partition("\t")[2]

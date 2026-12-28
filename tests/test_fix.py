@@ -213,3 +213,19 @@ def test_fix_formats_beside_a_submodule_git_cannot_open(repository, standards):
     result = standards(repository, "fix")
     assert result.returncode == 0, result.stdout
     assert changed(result.stdout) == ["a.py"]
+
+
+def test_fix_reads_the_oldest_python_through_a_linked_pyproject(
+    repository, standards
+):
+    repository.git("config", "core.symlinks", "true")
+    repository.write({"config/pyproject.toml": declaring(">=3.11")})
+    stated = repository.folder / "config" / "pyproject.toml"
+    os.symlink(stated, repository.folder / "pyproject.toml")
+    repository.commit({"a.py": QUOTES})
+    mode = repository.git("ls-files", "-s", "pyproject.toml").split()[0]
+    assert mode == "120000"
+    result = standards(repository, "fix")
+    assert result.returncode == 0, result.stdout
+    assert changed(result.stdout) == ["a.py"]
+    assert (repository.folder / "pyproject.toml").is_symlink()

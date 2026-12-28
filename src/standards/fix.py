@@ -61,14 +61,19 @@ def unlinked(folder, paths):
     ]
 
 
-def files(folder, *patterns):
-    """Return the matching tracked and new paths, less gone ones and links."""
+def known(folder, *patterns):
+    """Return the matching tracked and new paths, links and gone ones too."""
     out = checkout.git(
         folder,
         *("ls-files", "-z", "--cached", "--others", "--exclude-standard"),
         *("--", *patterns),
     )
-    return unlinked(folder, sorted(set(checkout.paths(out))))
+    return sorted(set(checkout.paths(out)))
+
+
+def files(folder, *patterns):
+    """Return the matching tracked and new paths, less gone ones and links."""
+    return unlinked(folder, known(folder, *patterns))
 
 
 def contents(folder, paths):
@@ -125,8 +130,13 @@ def fix(folder):
         python = listed(*tools.PYTHON)
         target, unread = None, None
         if python or listed("*.md"):
+
+            def stated(*patterns):
+                """Return the paths that match, a linked pyproject.toml too."""
+                return known(folder, *patterns)
+
             try:
-                target = python_steps.ruff_target(folder, listed)
+                target = python_steps.ruff_target(folder, stated)
             except StepFailedError as error:
                 # The check asks an oldest Python only where there is Python.
                 unread = str(error) if python else None

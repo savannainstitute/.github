@@ -11,7 +11,8 @@ planted_renv <- function(folder) {
     c(
       "activate <- function() invisible()",
       "restore <- function(repos = NULL, ...) {",
-      "  given <- if (is.null(repos)) \"no repos\" else paste(names(repos), repos)",
+      "  given <- paste(names(repos), repos)",
+      "  if (is.null(repos)) given <- \"no repos\"",
       "  cat(paste(\"given\", given), sep = \"\\n\")",
       "}"
     ),

@@ -91,11 +91,12 @@ def fix(folder):
         env = machine.environment(**machine.contained(own))
         python = listed(*tools.PYTHON)
         target, unread = None, None
-        if python:
+        if python or listed("*.md"):
             try:
                 target = python_steps.ruff_target(folder, listed)
             except StepFailedError as error:
-                unread = str(error)
+                # The check asks an oldest Python only where there is Python.
+                unread = str(error) if python else None
         if unread:
             print(f"== {PYTHON}\n{unread}", flush=True)
             failed.append(PYTHON)

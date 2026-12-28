@@ -131,3 +131,17 @@ def test_fix_asks_no_oldest_python_of_a_repository_with_no_python_file(
     assert result.returncode == 0, result.stdout
     assert "requires-python" not in result.stdout
     assert changed(result.stdout) == ["a.md"]
+
+
+def test_fix_formats_markdown_alone_as_the_oldest_python(
+    repository, standards
+):
+    """The second pyproject.toml is written and not committed."""
+    block = f"A block.\n\n```python\n{QUOTES}```\n"
+    repository.commit({"pyproject.toml": declaring(">=3.12"), "a.md": block})
+    newer = standards(repository, "fix")
+    assert (newer.returncode, changed(newer.stdout)) == (0, []), newer.stdout
+    repository.write({"pyproject.toml": declaring(">=3.11")})
+    older = standards(repository, "fix")
+    assert older.returncode == 0, older.stdout
+    assert changed(older.stdout) == ["a.md"]

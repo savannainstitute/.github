@@ -389,6 +389,7 @@ class Computer:
     """A computer of the platform a test names, with stand-ins for programs."""
 
     def __init__(self, repository, folder, monkeypatch):
+        """Plant the programs, and take this computer for a Linux with root."""
         self.repository = repository
         self.folder = folder
         self.programs = folder / "programs"
@@ -633,7 +634,9 @@ def test_system_packages_that_do_not_install_leave_the_step_not_run(
     assert computer.asked("restore_lock.R") == []
 
 
-def test_without_a_way_to_root_the_system_packages_do_not_install(computer):
+def test_without_a_way_to_root_the_system_packages_do_not_install(
+    computer, capsys
+):
     """The PATH holds the programs of the step but no sudo."""
     computer.plant("Linux", "noble", root=False)
     for file in computer.programs.glob("sudo*"):
@@ -643,6 +646,7 @@ def test_without_a_way_to_root_the_system_packages_do_not_install(computer):
     assert str(error.value) == (
         f"The system packages did not install: cmake, libuv1-dev. {LINES}"
     )
+    assert "\nsudo is not on the PATH.\n" in capsys.readouterr().out
 
 
 def test_a_question_renv_cannot_answer_leaves_the_step_not_run(computer):

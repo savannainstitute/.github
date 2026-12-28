@@ -61,7 +61,8 @@ asked <- function(lock_line) {
     stdout = TRUE,
     stderr = TRUE
   )
-  list(output = trimws(output), names = readLines(found))
+  said <- grep("^(packages|project) ", trimws(output), value = TRUE)
+  list(output = said, names = readLines(found))
 }
 
 test_that("renv is asked for the lock file's packages, and each name is kept", {

@@ -84,9 +84,9 @@ It holds Python 3.13 and the package, installed from that checkout with the tool
 also use git with Git LFS from your computer, and the network. Some need more, such as R, Node,
 conda or PowerShell, and say so; `python -m pytest tests -m "not needs"` leaves those out.
 
-`-n 8` runs the tests in 8 processes. Without it they run one at a time, which takes several times
-longer. The flag is given on the command line and is no setting, because the check fails a project
-whose pytest settings spread the tests over several processes
+`-n 8` runs the tests in 8 processes. Without it they run one at a time, which takes two to four
+times as long. The flag is given on the command line and is no setting, because the check fails a
+project whose pytest settings spread the tests over several processes
 ([`docs/RULES.md`, "What the test steps read of a project"](docs/RULES.md#what-the-test-steps-read-of-a-project)).
 
 pytest does not run the R tests in `tests/testthat/`, those of the scripts in `src/standards/r/`

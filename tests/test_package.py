@@ -1,11 +1,15 @@
-"""An install holds every file the command reads."""
+"""What the packaging files give an install and a clone of this repository."""
 
+import shlex
 import shutil
 import subprocess
+import tomllib
 import zipfile
 from pathlib import Path
 
 import pytest
+import yaml
+from packaging.requirements import Requirement
 
 from standards import check, machine
 
@@ -45,6 +49,28 @@ def test_an_install_holds_every_shipped_file(wheel, folder):
 
 def test_an_install_holds_this_repositorys_own_exceptions(wheel):
     assert "standards/overrides/.github/exempt.yaml" in wheel
+
+
+def test_a_clone_can_run_the_tests_in_parallel_and_no_setting_does():
+    """The check fails a project whose pytest settings spread its tests."""
+    declared = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))
+    extras = declared["project"].get("optional-dependencies", {})
+    pins = [
+        [(part.operator, part.version.endswith(".*")) for part in r.specifier]
+        for r in map(Requirement, extras.get("test", []))
+        if r.name == "pytest-xdist"
+    ]
+    assert pins == [[("==", False)]]
+
+    listed = yaml.safe_load((ROOT / "environment.yml").read_text("utf-8"))
+    pip = [e["pip"] for e in listed["dependencies"] if isinstance(e, dict)]
+    assert pip == [["-e .[test]"]]
+
+    options = declared["tool"]["pytest"]["ini_options"]["addopts"]
+    if isinstance(options, str):
+        options = shlex.split(options)
+    spreading = ("-n", "--numprocesses", "--dist")
+    assert [o for o in options if o.startswith(spreading)] == []
 
 
 def test_the_one_program_is_standards(wheel):

@@ -12,7 +12,9 @@ from standards.rules import RULES
 INTRO = [
     "These are the rules the check reads in Savanna Institute repositories. "
     "Active repositories meet them by March 5, 2027.",
-    "The check becomes required in a repository once it has passed there. "
+    "The check is required in a new repository from its first pull request, "
+    "and in a repository that existed before the rule once its name is "
+    "taken off the list the rule leaves out. "
     "Each run reads the whole repository; rules identified as "
     "change-specific inspect the pull request's changes. The same "
     "requirements apply to all authors, including work produced with coding "

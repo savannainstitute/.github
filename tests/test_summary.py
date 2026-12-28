@@ -24,6 +24,10 @@ DESCRIPTION = (
     "Description: A planted package.\nLicense: MIT\nEncoding: UTF-8\n"
     "RoxygenNote: 7.3.3\n"
 )
+RENV = (
+    "renv.lock cannot be read, or names no version of R. Run renv::snapshot() "
+    "and commit what it writes."
+)
 
 # Each case: the files, and what the part of each failed step has to match.
 CASES = [
@@ -86,7 +90,7 @@ CASES = [
     ),
     pytest.param(
         {"renv.lock": "{}\n", "a.R": "values <- c(1, 2)\n"},
-        {"R and its packages": r"renv\.lock does not parse, or names no"},
+        {"R and its packages": rf"(?m)^failed: {re.escape(RENV)}$"},
         id="R packages",
     ),
     pytest.param(

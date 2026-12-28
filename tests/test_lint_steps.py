@@ -271,6 +271,47 @@ def test_a_secret_scan_that_did_not_finish_could_not_run(
     assert "secret scan" in outcome.note
 
 
+def test_a_secret_scan_that_stopped_is_told_where_to_read_why(
+    repository, tmp_path
+):
+    repository.commit({"a.txt": "nothing\n"})
+    made = checkout.at(repository.folder, None)
+    run = RunWithStandIn(made, tmp_path / "run")
+    run.script = tmp_path / "gitleaks.py"
+    run.script.write_text(GITLEAKS.format(code=1, report=None))
+    outcome = check.answer(run, lint_steps.secrets)
+    assert outcome.note == (
+        "The secret scan stopped with exit code 1. This step's lines say why."
+    )
+
+
+def test_a_format_finding_with_no_patch_points_at_the_steps_lines(
+    start, tmp_path
+):
+    run = start({"a.py": "A = [1,2]\n"})
+    run.result = tmp_path / "result"
+    note = lint_steps.python_format(run).note
+    assert note == "Correct the format of what this step's lines name"
+
+
+def test_a_markdown_finding_asks_for_hand_work_only_beside_a_patch(
+    start, tmp_path
+):
+    """The notes are of no --result, of no patch made, and of a patch."""
+    run = start({"a.md": "# A\n\n* one\n"})
+    notes = [lint_steps.markdown(run).note]
+    run.result = tmp_path / "result"
+    notes.append(lint_steps.markdown(run).note)
+    run.patch = b"a patch"
+    notes.append(lint_steps.markdown(run).note)
+    assert notes == [
+        "With --result FOLDER the correction is in fix.patch",
+        "Correct the format of what this step's lines name",
+        "fix.patch in the result corrects the format; correct by hand what "
+        "that leaves",
+    ]
+
+
 def test_a_file_git_does_not_track_is_no_yaml_finding(start):
     """A restored renv library holds a YAML file nobody here wrote."""
     run = start({"a.yaml": "key: value\n"})

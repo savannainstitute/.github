@@ -2,6 +2,8 @@
 
 import json
 import re
+import shutil
+import tomllib
 from itertools import count
 from pathlib import Path
 
@@ -123,13 +125,34 @@ def test_a_project_that_does_not_install_fails_the_step(start):
         python_steps.environment(start({**PACKAGE, "pyproject.toml": needs}))
 
 
+def fault_in(text):
+    """Return what tomllib says is wrong with the text."""
+    with pytest.raises(tomllib.TOMLDecodeError) as error:
+        tomllib.loads(text)
+    return str(error.value)
+
+
 @pytest.mark.parametrize(
     ("text", "named"),
-    [("[project\n", "does not parse"), ("project = 1\n", "is not a table")],
+    [
+        (
+            "[project\n",
+            "pyproject.toml cannot be read. Correct the place this names: "
+            + fault_in("[project\n"),
+        ),
+        (
+            "project = 1\n",
+            "In pyproject.toml, project has to be a section of its own. Write "
+            "the line [project], and below it a line for each of its settings, "
+            'such as name = "a-package".',
+        ),
+    ],
+    ids=["a-header-cut-short", "a-project-that-is-a-number"],
 )
 def test_a_manifest_that_cannot_be_read_fails_by_name(start, text, named):
-    with pytest.raises(StepFailedError, match=named):
+    with pytest.raises(StepFailedError) as error:
         python_steps.environment(start({**PACKAGE, "pyproject.toml": text}))
+    assert str(error.value) == named
 
 
 # How a message names the two packages the check brings.
@@ -311,6 +334,34 @@ def test_tests_that_run_no_code_of_the_repository_fail_by_name(start):
     outcome = python_steps.tests(run)
     assert outcome.state == "failed"
     assert "none of the repository's code" in outcome.note
+
+
+# As pytest it writes counts with no test left out; a coverage report fails.
+NO_REPORT = """
+import sys
+from pathlib import Path
+
+for argument in sys.argv:
+    if argument.startswith("--needs-report="):
+        counts = Path(argument.partition("=")[2])
+        counts.write_text('{"dropped": 0, "pytest_cov": false}')
+raise SystemExit("report" in sys.argv)
+"""
+
+
+def test_a_coverage_report_that_fails_is_told_where_to_read_why(
+    start, tmp_path
+):
+    run = start({"a.py": "VALUE = 1\n"})
+    folder = tmp_path / "programs"
+    stand_in(folder, "python", NO_REPORT)
+    program = shutil.which("python", path=str(folder))
+    run.python = python_steps.Python(program, [program], run.env)
+    outcome = python_steps.tests(run)
+    assert outcome.state == "failed"
+    assert outcome.note == (
+        "Coverage could not report. This step's lines say why."
+    )
 
 
 def with_pytest_cov(options):

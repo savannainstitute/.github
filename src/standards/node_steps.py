@@ -99,7 +99,10 @@ def packages(run):
         run.node = installed(run.folder, run.env)
     code, _ = run.call(npm(run.node.path), "ci", env=run.node.env)
     if code:
-        raise StepFailedError("npm ci failed; see its message above.")
+        raise StepFailedError(
+            "The project's Node packages did not install: npm ci failed. This "
+            "step's lines say why."
+        )
     return ended(0)
 
 

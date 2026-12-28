@@ -12,14 +12,16 @@ Each repository has a designated owner responsible for its contributors, mainten
 Owners and designated contributors work on branches within the repository. Other contributors use
 forks where access and forking permissions allow. If private repository access or forking
 restrictions prevent a contribution, contact the owner to arrange access. If ownership is unclear,
-open an [issue](https://github.com/savannainstitute/.github/issues/new). Two-factor sign-in becomes
-required of members and outside collaborators by March 5, 2027.
+open an [issue](https://github.com/savannainstitute/.github/issues/new). Two-factor sign-in is
+required of members and outside collaborators.
 
-Changes to the default branch go through pull requests, including the owner's work. Only the owner
-merges. Owners may merge their own pull requests once required checks pass; a second GitHub approval
-is not generally required. Scientific review below is a separate responsibility. After its first
-commit, the default branch is never pushed to directly, and it is never force pushed or deleted.
-Each repository's protections are turned on with its owner, once the check has passed there.
+After a repository's first commit, changes to its default branch go through pull requests, including
+the owner's work. Only the owner merges. Owners may merge their own pull requests once required
+checks pass; a second GitHub approval is not generally required. Scientific review below is a
+separate responsibility. After its first commit, the default branch is never pushed to directly, and
+it is never force pushed or deleted. One rule of the organization keeps every repository's default
+branch. The check is required in a new repository from its first pull request, and in a repository
+that existed before the rule once its name is taken off the list the rule leaves out.
 
 A new repository is public by default unless its owner identifies a reason for privacy, such as
 personal data, unpublished results, sensitive locations, or partner restrictions. The owner of a
@@ -36,7 +38,8 @@ Tests should demonstrate the behavior affected by a change, including consequent
 data preservation, and relevant failure cases. Expected results need an independent basis, and tests
 must fail when the behavior is wrong. The owner and reviewer identify testing criteria based on
 intended use, consequences of errors, and the existing test suite. Record these criteria and the
-commands or procedures used to evaluate them in the repository.
+commands or procedures used to evaluate them in the repository. Update the documentation a change
+affects.
 
 Coverage reports identify untested lines. Numeric targets are set per repository when justified by
 its testing needs; coverage otherwise reports without a percentage gate. Failed tests still block

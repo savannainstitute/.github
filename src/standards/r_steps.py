@@ -46,6 +46,22 @@ class R:
     env: dict
 
 
+@dataclass(frozen=True)
+class Linux:
+    """A Linux computer: its release's codename, and whether this is root."""
+
+    codename: str | None
+    root: bool
+
+
+def this_linux():
+    """Return this computer as a Linux, or None where it is not one."""
+    if platform.system() != "Linux":
+        return None
+    codename = platform.freedesktop_os_release().get("VERSION_CODENAME")
+    return Linux(codename, os.geteuid() == 0)
+
+
 def rig_variables(run):
     """Return the variables that keep rig's log and cache in the run's folder.
 
@@ -137,12 +153,10 @@ def installed_versions(rig, env, version, install):
     return rig_answer(rig, env, "list")
 
 
-def server(day):
+def server(day, linux):
     """Return the address packages come from, with binaries on Linux."""
-    if platform.system() == "Linux":
-        release = platform.freedesktop_os_release().get("VERSION_CODENAME")
-        if release:
-            return f"{SERVER}/__linux__/{release}/{day}"
+    if linux and linux.codename:
+        return f"{SERVER}/__linux__/{linux.codename}/{day}"
     return f"{SERVER}/{day}"
 
 
@@ -201,7 +215,7 @@ def tools_library(run, path):
     # In the checkout a .Rprofile that starts renv would install into it.
     install(
         *(library, path, variables(run, library), "install_tools.R"),
-        *(".", server(SNAPSHOT), *TOOLS),
+        *(".", server(SNAPSHOT, this_linux()), *TOOLS),
     )
     return library
 
@@ -222,7 +236,7 @@ def package_library(run, path, shared):
     env = variables(run, library, shared)
     install(
         *(library, path, env, "install_package.R"),
-        *(folder, library, server("latest"), roxygen[1]),
+        *(folder, library, server("latest", this_linux()), roxygen[1]),
     )
     code, _ = run.call(
         *(path, "-e", "tools::Rcmd(commandArgs(TRUE))", "INSTALL"),
@@ -266,7 +280,7 @@ def not_installed(names, why=""):
     )
 
 
-def apt_install(apt, names, folder, env):
+def apt_install(apt, names, folder, env, root):
     """Install with apt-get those of the names that dpkg does not hold."""
     for name in names:
         if not DEBIAN_NAME.fullmatch(name):
@@ -292,7 +306,7 @@ def apt_install(apt, names, folder, env):
     missing = [name for name in names if f"installed {name}" not in held]
     if not missing:
         return
-    if os.geteuid() == 0:
+    if root:
         before, env = [], env | {"DEBIAN_FRONTEND": "noninteractive"}
     else:
         sudo = shutil.which("sudo", path=env["PATH"])
@@ -307,13 +321,13 @@ def apt_install(apt, names, folder, env):
             raise not_installed(missing)
 
 
-def system_packages(run, path, shared):
+def system_packages(run, path, shared, linux):
     """Install the system packages renv.lock's packages need, where allowed.
 
     It takes --install-r, Linux and apt-get; otherwise renv is not asked.
     """
     apt = shutil.which("apt-get", path=run.env["PATH"])
-    if not (run.install_r and platform.system() == "Linux" and apt):
+    if not (run.install_r and linux and apt):
         return
     own = run.folder / "r" / "system"
     own.mkdir()
@@ -335,16 +349,17 @@ def system_packages(run, path, shared):
             "The check could not ask which system packages the R packages "
             "need. This step's lines say why."
         )
-    apt_install(apt, found.read_text("utf-8").splitlines(), own, run.env)
+    names = found.read_text("utf-8").splitlines()
+    apt_install(apt, names, own, run.env, linux.root)
 
 
-def restore_library(run, path, shared, env):
+def restore_library(run, path, shared, env, linux):
     """Restore renv.lock into the run's library, system packages first."""
-    system_packages(run, path, shared)
+    system_packages(run, path, shared, linux)
     folder = run.checkout.folder
     lock = json.loads((folder / "renv.lock").read_text("utf-8"))
     addresses = restore_addresses(
-        lock["R"].get("Repositories") or [], server("latest")
+        lock["R"].get("Repositories") or [], server("latest", linux)
     )
     install(folder, path, env, "restore_lock.R", shared, *addresses)
 
@@ -375,7 +390,7 @@ def packages(run):
         env = variables(run, library, shared)
     elif kind == "renv":
         env = variables(run) | own
-        restore_library(run, path, shared, env)
+        restore_library(run, path, shared, env, this_linux())
     else:
         env = variables(run, shared)
     run.r = R(path, kind, env | own)

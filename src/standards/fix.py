@@ -91,7 +91,7 @@ def fix(folder):
         env = machine.environment(**machine.contained(own))
         python = listed(*tools.PYTHON)
         target, unread = None, None
-        if python or listed("*.md"):
+        if python:
             try:
                 target = python_steps.ruff_target(folder, listed)
             except StepFailedError as error:
@@ -220,7 +220,7 @@ def patch(run):
         line = f"{result.PATCH} may lack format changes to {name}."
         if content is None:
             line = f"No patch holds format changes to {name}: "
-            line += "its formatter stopped."
+            line += "its formatter did not finish."
         print(line)
         run.lacking.append(line)
     return content

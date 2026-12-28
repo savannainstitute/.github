@@ -139,7 +139,8 @@ def ruff_target(folder, listed):
     the version of the shipped settings, where the project states none.
     Raise StepFailedError where pyproject.toml gives no version to read.
     """
-    if not listed("pyproject.toml"):
+    there = (folder / "pyproject.toml").is_file()
+    if not there or not listed("pyproject.toml"):
         return None
     project = read_project(folder)
     if "requires-python" not in project:

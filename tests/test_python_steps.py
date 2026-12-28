@@ -633,6 +633,15 @@ def test_a_project_that_states_no_requires_python_keeps_the_settings_own(
     assert target_of(start, files) is None
 
 
+def test_a_pyproject_that_is_gone_from_the_folder_states_no_python(
+    repository, start
+):
+    run = start(stated('">=3.11"'))
+    (repository.folder / "pyproject.toml").unlink()
+    listed = run.checkout.tracked
+    assert python_steps.ruff_target(run.checkout.folder, listed) is None
+
+
 @pytest.mark.parametrize(
     ("line", "target"),
     [

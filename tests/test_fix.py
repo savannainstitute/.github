@@ -120,3 +120,14 @@ def test_fix_that_can_read_no_python_formats_every_other_language(
     assert "could not format a file: Python\n" in result.stdout
     assert changed(result.stdout) == ["a.md"]
     assert (repository.folder / "a.py").read_text() == miss
+
+
+def test_fix_asks_no_oldest_python_of_a_repository_with_no_python_file(
+    repository, standards
+):
+    files = {"pyproject.toml": declaring("<3.13"), "a.md": "* one\n"}
+    repository.commit(files)
+    result = standards(repository, "fix")
+    assert result.returncode == 0, result.stdout
+    assert "requires-python" not in result.stdout
+    assert changed(result.stdout) == ["a.md"]

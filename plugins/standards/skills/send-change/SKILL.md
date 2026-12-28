@@ -226,9 +226,9 @@ git apply FOLDER/fix.patch
 ```
 
 A line in `summary.txt` that says `fix.patch may lack format changes`, or that begins
-`No patch holds format changes`, means a formatter stopped, and that language's steps say why. Fix
-the other findings in the code. Then commit, look as step 3 says, `git push`, and wait as step 6
-says. Go on until the run passes.
+`No patch holds format changes`, means a formatter did not finish, and that language's steps say
+why. Fix the other findings in the code. Then commit, look as step 3 says, `git push`, and wait as
+step 6 says. Go on until the run passes.
 
 A key that the run's Secrets step found is handled as "A key that was pushed" says, since a commit
 that takes the key out of a file does not clear the finding. Two other findings need more than a

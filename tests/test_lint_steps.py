@@ -509,3 +509,18 @@ def test_a_repository_with_no_python_is_not_asked_for_an_oldest_python(start):
     run = start({"pyproject.toml": declaring("<3.13"), "a.md": "# A\n"})
     assert check.answer(run, lint_steps.python_lint).state == "not needed"
     assert check.answer(run, lint_steps.python_format).state == "not needed"
+
+
+@pytest.mark.parametrize(
+    ("step", "code"),
+    list(zip(PYTHON_STEPS, [ALIAS, QUOTES], strict=True)),
+    ids=["lint", "format"],
+)
+def test_a_python_step_reads_a_gone_pyproject_as_none(
+    repository, start, step, code
+):
+    """The committed line names 3.11, which fails on either code."""
+    run = start({"pyproject.toml": declaring(">=3.11"), "a.py": code})
+    (repository.folder / "pyproject.toml").unlink()
+    outcome = check.answer(run, step)
+    assert outcome.state == "passed", outcome.note

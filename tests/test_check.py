@@ -720,6 +720,8 @@ def test_a_pyproject_that_is_gone_from_the_folder_stops_no_patch(
     repository.commit(files | {"pyproject.toml": declaring(">=3.11")})
     (repository.folder / "pyproject.toml").unlink()
     ran, patch = read_with_a_patch(repository, standards, tmp_path / "left")
-    assert states(ran.stdout)["Python lint"] == "could not run", ran.stdout
+    found = states(ran.stdout)
+    assert found["Python lint"] == "passed", ran.stdout
+    assert found["Python format"] == "failed", ran.stdout
     assert "+- one" in patch
-    assert "a.py" not in patch
+    assert "+B = [1, 2]" in patch

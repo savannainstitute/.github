@@ -3,6 +3,7 @@
 import json
 import re
 import shutil
+import subprocess
 import tomllib
 from itertools import count
 from pathlib import Path
@@ -10,7 +11,7 @@ from pathlib import Path
 import pytest
 from conftest import stand_in
 
-from standards import check, checkout, python_steps
+from standards import check, checkout, python_steps, render_rules, tools
 from standards.machine import StepFailedError
 from standards.run import Run
 
@@ -591,3 +592,156 @@ def test_a_copy_pip_made_of_the_project_follows_the_commit(start):
     run = start(second)
     python_steps.environment(run)
     assert "1 passed" in run.call(*run.python.start, "-m", "pytest")[1]
+
+
+def target_of(start, files):
+    """Commit the files and return the Python ruff is to read them as."""
+    run = start(files)
+    return python_steps.ruff_target(run.checkout.folder, run.checkout.tracked)
+
+
+def stated(value):
+    """Return the files of a project whose requires-python is this TOML."""
+    text = f'[project]\nname = "planted"\nrequires-python = {value}\n'
+    return {"pyproject.toml": text}
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        {"a.py": ""},
+        {"pyproject.toml": "[tool.ruff]\nline-length = 79\n"},
+        {"pyproject.toml": '[project]\nname = "planted"\n'},
+        {"pyproject.toml": '[project]\ndynamic = ["requires-python"]\n'},
+        {"pyproject.toml": '[tool.poetry.dependencies]\npython = "^3.11"\n'},
+        {"setup.cfg": "[options]\npython_requires = >=3.11\n"},
+        {"sub/pyproject.toml": '[project]\nrequires-python = ">=3.11"\n'},
+    ],
+    ids=[
+        "no-pyproject",
+        "no-project",
+        "no-requires-python",
+        "dynamic",
+        "poetry",
+        "setup-cfg",
+        "a-subfolder-alone",
+    ],
+)
+def test_a_project_that_states_no_requires_python_keeps_the_settings_own(
+    start, files
+):
+    assert target_of(start, files) is None
+
+
+@pytest.mark.parametrize(
+    ("line", "target"),
+    [
+        (">=3.11", "py311"),
+        ("~=3.11", "py311"),
+        (">=3.13", "py313"),
+        (">=3.15", "py315"),
+        (">=2.7", "py37"),
+        (">=3", "py37"),
+        (">=3.11.4", "py311"),
+        (">3.11", "py311"),
+        ("~=3.11.4", "py311"),
+        ("==3.11.8", "py311"),
+        ("==3.11.*", "py311"),
+        (">=3.11,!=3.11.0", "py311"),
+        (">=3.11,!=3.11.0,!=3.11.1", "py311"),
+        (">=3.11,!=3.11.*", "py312"),
+        (">=3.11,<4", "py311"),
+    ],
+)
+def test_the_oldest_python_that_requires_python_allows_is_read(
+    start, line, target
+):
+    assert target_of(start, stated(f'"{line}"')) == target
+
+
+EXAMPLE = (
+    "Write the oldest Python the code runs on, such as requires-python = "
+    '">=3.11".'
+)
+
+
+@pytest.mark.parametrize(
+    "line", ["<3.13", "<=3.12,!=3.9.*", "!=3.10", "!=3.10.*,!=3.11.*", ""]
+)
+def test_a_requires_python_with_no_oldest_python_fails_by_name(start, line):
+    with pytest.raises(StepFailedError) as raised:
+        target_of(start, stated(f'"{line}"'))
+    assert str(raised.value) == (
+        "In pyproject.toml, requires-python names no oldest Python. " + EXAMPLE
+    )
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        ">=3.16",
+        ">=4",
+        ">=3.12,<3.12",
+        ">=2.7,<3",
+        "==3.13.0rc1",
+        "===3.11",
+        "===newest",
+    ],
+)
+def test_a_requires_python_that_allows_no_python_ruff_knows_fails_by_name(
+    start, line
+):
+    with pytest.raises(StepFailedError) as raised:
+        target_of(start, stated(f'"{line}"'))
+    assert str(raised.value) == (
+        f'In pyproject.toml, requires-python = "{line}" allows no Python from '
+        "3.7 to 3.15. " + EXAMPLE
+    )
+
+
+@pytest.mark.parametrize(
+    "value",
+    ['"^3.11"', '"3.11"', '">=3.11.*"', "3.11", '[">=3.11"]'],
+    ids=["a-caret", "no-operator", "a-star", "a-number", "a-list"],
+)
+def test_a_requires_python_that_is_no_range_in_quotes_fails_by_name(
+    start, value
+):
+    with pytest.raises(StepFailedError) as raised:
+        target_of(start, stated(value))
+    assert str(raised.value) == (
+        "In pyproject.toml, requires-python has to be a range of versions in "
+        "quotes. " + EXAMPLE
+    )
+
+
+def test_the_versions_ruff_accepts_are_the_ones_the_check_picks_from():
+    done = subprocess.run(
+        tools.ruff("check", "--help"),
+        capture_output=True,
+        encoding="utf-8",
+        check=True,
+    )
+    listed = re.search(
+        r"--target-version <TARGET_VERSION>.*?possible values: ([^\]]*)\]",
+        done.stdout,
+        re.S,
+    )[1]
+    known = [f"py3{minor}" for minor in python_steps.RUFF_MINORS]
+    assert listed.split(", ") == known
+
+
+def test_the_rule_page_says_which_python_the_lint_reads():
+    text = " ".join(render_rules.render().split())
+    section = text.split("## The Python version the lint reads ")[1]
+    section = section.split(" ## ")[0]
+    settings = tomllib.loads(
+        Path(tools.config_path("ruff.toml")).read_text("utf-8")
+    )
+    version = settings["target-version"].removeprefix("py3")
+    first, *_, last = python_steps.RUFF_MINORS
+    for words in (
+        *("`requires-python`", "`pyproject.toml` at the top"),
+        *(f"Python 3.{version}", f"from 3.{first} to 3.{last}"),
+    ):
+        assert words in section, words

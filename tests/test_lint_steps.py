@@ -1,5 +1,6 @@
 """The steps that read files, each on a planted checkout."""
 
+import json
 import sys
 
 import pytest
@@ -372,3 +373,139 @@ def test_a_tracked_python_file_git_ignores_is_linted(start, capsys):
     ignore.write_text(files[".gitignore"])
     assert lint_steps.python_lint(run).state == "failed"
     assert "F401" in capsys.readouterr().out
+
+
+# Only Python 3.12 and later read the first, and reuse the quote in the second.
+ALIAS = '"""A."""\n\ntype X = int\n'
+QUOTES = '"""A."""\n\nB = f"{"c"}"\n'
+
+
+def declaring(line):
+    """Return a pyproject.toml whose requires-python is this line."""
+    return f'[project]\nname = "planted"\nrequires-python = "{line}"\n'
+
+
+def declare(repository, line):
+    """Commit a requires-python and return a run on the commit."""
+    repository.commit({"pyproject.toml": declaring(line)})
+    made = checkout.at(repository.folder, None)
+    return Run(made, repository.folder.parent / "run")
+
+
+def test_syntax_newer_than_the_oldest_python_fails_python_lint_by_line(
+    repository, start, capsys
+):
+    run = start({"pyproject.toml": declaring(">=3.11"), "a.py": ALIAS})
+    assert lint_steps.python_lint(run).state == "failed"
+    printed = capsys.readouterr().out
+    assert "a.py:3:1" in printed
+    assert "on Python 3.11" in printed
+    assert lint_steps.python_lint(declare(repository, ">=3.12")).state == (
+        "passed"
+    )
+
+
+def test_python_format_reads_the_code_as_the_oldest_python(
+    repository, start, capsys
+):
+    """Python 3.11 cannot reuse the quote, so the format changes it."""
+    run = start({"pyproject.toml": declaring(">=3.11"), "a.py": QUOTES})
+    assert lint_steps.python_format(run).state == "failed"
+    assert "a.py" in capsys.readouterr().out
+    assert lint_steps.python_format(declare(repository, ">=3.12")).state == (
+        "passed"
+    )
+
+
+def test_a_notebook_and_a_markdown_block_are_read_at_the_same_python(
+    start, capsys
+):
+    cell = {"cell_type": "code", "metadata": {}, "source": ["type X = int"]}
+    cell |= {"execution_count": None, "outputs": []}
+    notebook = {"cells": [cell], "metadata": {}, "nbformat": 4}
+    run = start(
+        {
+            "pyproject.toml": declaring(">=3.11"),
+            "a.ipynb": json.dumps(notebook | {"nbformat_minor": 5}) + "\n",
+            "a.md": '# A\n\n```python\nB = f"{"c"}"\n```\n',
+        }
+    )
+    assert lint_steps.python_lint(run).state == "failed"
+    assert "a.ipynb" in capsys.readouterr().out
+    assert lint_steps.python_format(run).state == "failed"
+    assert "a.md" in capsys.readouterr().out
+
+
+def test_the_check_reads_the_pyproject_git_tracks_and_no_other(
+    repository, start
+):
+    run = start({"a.py": ALIAS})
+    repository.write({"pyproject.toml": declaring(">=3.11")})
+    assert lint_steps.python_lint(run).state == "passed"
+    repository.git("add", "pyproject.toml")
+    assert lint_steps.python_lint(run).state == "failed"
+
+
+PYTHON_STEPS = [lint_steps.python_lint, lint_steps.python_format]
+
+
+@pytest.mark.parametrize("step", PYTHON_STEPS, ids=["lint", "format"])
+@pytest.mark.parametrize(
+    ("manifest", "said"),
+    [
+        (
+            declaring("<3.13"),
+            "In pyproject.toml, requires-python names no oldest Python. Write "
+            "the oldest Python the code runs on, such as requires-python = "
+            '">=3.11".',
+        ),
+        (
+            declaring(">=3.16"),
+            'In pyproject.toml, requires-python = ">=3.16" allows no Python '
+            "from 3.7 to 3.15. Write the oldest Python the code runs on, such "
+            'as requires-python = ">=3.11".',
+        ),
+        (
+            declaring("3.11"),
+            "In pyproject.toml, requires-python has to be a range of versions "
+            "in quotes. Write the oldest Python the code runs on, such as "
+            'requires-python = ">=3.11".',
+        ),
+        (
+            "project = 1\n",
+            "In pyproject.toml, project has to be a section of its own. Write "
+            "the line [project], and below it a line for each of its settings, "
+            'such as name = "a-package".',
+        ),
+    ],
+    ids=[
+        "no-oldest",
+        "none-allowed",
+        "no-range",
+        "a-project-that-is-a-number",
+    ],
+)
+def test_a_python_step_fails_by_name_where_no_python_can_be_read(
+    start, step, manifest, said
+):
+    run = start({"pyproject.toml": manifest, "a.py": '"""A."""\n'})
+    outcome = check.answer(run, step)
+    assert (outcome.state, outcome.note) == ("failed", said)
+
+
+@pytest.mark.parametrize("step", PYTHON_STEPS, ids=["lint", "format"])
+def test_a_python_step_says_what_is_wrong_in_a_pyproject_it_cannot_read(
+    start, step
+):
+    run = start({"pyproject.toml": "[project\n", "a.py": '"""A."""\n'})
+    outcome = check.answer(run, step)
+    assert outcome.state == "failed"
+    assert outcome.note.startswith(
+        "pyproject.toml cannot be read. Correct the place this names: "
+    )
+
+
+def test_a_repository_with_no_python_is_not_asked_for_an_oldest_python(start):
+    run = start({"pyproject.toml": declaring("<3.13"), "a.md": "# A\n"})
+    assert check.answer(run, lint_steps.python_lint).state == "not needed"
+    assert check.answer(run, lint_steps.python_format).state == "not needed"

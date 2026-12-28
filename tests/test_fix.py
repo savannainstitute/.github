@@ -1,5 +1,7 @@
 """The files standards fix writes to, and what it says about them."""
 
+import pytest
+
 
 def changed(output):
     """Return the paths a run says it changed."""
@@ -55,3 +57,66 @@ def test_a_formatted_folder_is_left_as_it_is(repository, standards):
     result = standards(repository, "fix")
     assert result.returncode == 0
     assert "Every file was already formatted." in result.stdout
+
+
+# Python 3.11 cannot reuse the quote, so the format changes it there alone.
+QUOTES = 'B = f"{"c"}"\n'
+
+
+def declaring(line):
+    """Return a pyproject.toml whose requires-python is this line."""
+    return f'[project]\nname = "planted"\nrequires-python = "{line}"\n'
+
+
+def test_fix_formats_the_code_as_the_oldest_python(repository, standards):
+    """The second pyproject.toml is written and not committed."""
+    repository.commit({"pyproject.toml": declaring(">=3.12"), "a.py": QUOTES})
+    newer = standards(repository, "fix")
+    assert (newer.returncode, changed(newer.stdout)) == (0, []), newer.stdout
+    repository.write({"pyproject.toml": declaring(">=3.11")})
+    older = standards(repository, "fix")
+    assert older.returncode == 0, older.stdout
+    assert changed(older.stdout) == ["a.py"]
+
+
+def test_ruffs_fixes_take_the_oldest_python_from_a_file_git_can_add(
+    repository, standards
+):
+    """Python 3.10 has no tomllib, so its import belongs apart."""
+    together = '"""A."""\n\nimport sys\nimport tomllib\n\nA = (sys, tomllib)\n'
+    repository.commit({".gitignore": "pyproject.toml\n", "a.py": together})
+    repository.write({"pyproject.toml": declaring(">=3.10")})
+    ignored = standards(repository, "fix")
+    assert changed(ignored.stdout) == [], ignored.stdout
+    repository.write({".gitignore": ""})
+    listed = standards(repository, "fix")
+    assert listed.returncode == 0, listed.stdout
+    apart = together.replace("sys\nimport", "sys\n\nimport")
+    assert (repository.folder / "a.py").read_text() == apart
+
+
+@pytest.mark.parametrize(
+    ("manifest", "said"),
+    [
+        (
+            declaring("<3.13"),
+            "In pyproject.toml, requires-python names no oldest Python. Write "
+            "the oldest Python the code runs on, such as requires-python = "
+            '">=3.11".',
+        ),
+        ("[project\n", "pyproject.toml cannot be read. Correct the place"),
+    ],
+    ids=["no-oldest", "a-header-cut-short"],
+)
+def test_fix_that_can_read_no_python_formats_every_other_language(
+    repository, standards, manifest, said
+):
+    miss = "import os\nA = [1,2]\n"
+    files = {"pyproject.toml": manifest, "a.py": miss, "a.md": "* one\n"}
+    repository.commit(files)
+    result = standards(repository, "fix")
+    assert result.returncode == 1, result.stdout
+    assert result.stdout.count(said) == 1, result.stdout
+    assert "could not format a file: Python\n" in result.stdout
+    assert changed(result.stdout) == ["a.md"]
+    assert (repository.folder / "a.py").read_text() == miss

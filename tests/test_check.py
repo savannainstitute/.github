@@ -658,3 +658,68 @@ def test_an_r_analysis_is_restored_linted_and_tested(repository, standards):
     for step in ("R and its packages", "R format", "R lint", "R tests"):
         assert found[step] == "passed", result.stdout
     assert found["R coverage"] == found["Coverage"] == "passed"
+
+
+def declaring(line):
+    """Return a pyproject.toml whose requires-python is this line."""
+    return f'[project]\nname = "planted"\nrequires-python = "{line}"\n'
+
+
+def read_with_a_patch(repository, standards, left):
+    """Run the file steps with a result folder; return the run and the patch."""
+    ran = standards(
+        repository, "check", "--whole", "--files-only", "--result", str(left)
+    )
+    patch = left / "fix.patch"
+    return ran, patch.read_text("utf-8") if patch.exists() else ""
+
+
+def test_the_patch_formats_the_code_as_the_oldest_python(
+    repository, standards, tmp_path
+):
+    """Python 3.11 cannot reuse the quote, so the format changes it there."""
+    code = '"""A."""\n\nB = f"{"c"}"\n'
+    files = {"README.md": README, "a.py": code}
+    repository.commit(files | {"pyproject.toml": declaring(">=3.12")})
+    newer, patch = read_with_a_patch(repository, standards, tmp_path / "new")
+    assert states(newer.stdout)["Python format"] == "passed", newer.stdout
+    assert patch == ""
+    repository.commit({"pyproject.toml": declaring(">=3.11")})
+    older, patch = read_with_a_patch(repository, standards, tmp_path / "old")
+    assert states(older.stdout)["Python format"] == "failed", older.stdout
+    assert "+B = f\"{'c'}\"" in patch
+
+
+@pytest.mark.parametrize(
+    ("manifest", "said"),
+    [
+        (declaring("<3.13"), "requires-python names no oldest Python."),
+        ("[project\n", "pyproject.toml cannot be read."),
+    ],
+    ids=["no-oldest", "a-header-cut-short"],
+)
+def test_a_python_that_cannot_be_read_stops_neither_the_patch_nor_the_run(
+    repository, standards, tmp_path, manifest, said
+):
+    files = {"a.py": '"""A."""\n\nB = [1,2]\n', "docs/a.md": "# A\n\n* one\n"}
+    repository.commit(files | {"pyproject.toml": manifest})
+    ran, patch = read_with_a_patch(repository, standards, tmp_path / "left")
+    found = states(ran.stdout)
+    assert [found["Python lint"], found["Python format"]] == ["failed"] * 2
+    assert said in ran.stdout
+    assert "+- one" in patch
+    assert "a.py" not in patch
+    summary = (tmp_path / "left" / "summary.txt").read_text("utf-8")
+    assert "fix.patch may lack format changes to Python." in summary
+
+
+def test_a_pyproject_that_is_gone_from_the_folder_stops_no_patch(
+    repository, standards, tmp_path
+):
+    files = {"a.py": '"""A."""\n\nB = [1,2]\n', "docs/a.md": "# A\n\n* one\n"}
+    repository.commit(files | {"pyproject.toml": declaring(">=3.11")})
+    (repository.folder / "pyproject.toml").unlink()
+    ran, patch = read_with_a_patch(repository, standards, tmp_path / "left")
+    assert states(ran.stdout)["Python lint"] == "could not run", ran.stdout
+    assert "+- one" in patch
+    assert "a.py" not in patch

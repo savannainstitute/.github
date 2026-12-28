@@ -6,6 +6,7 @@ holds the project and its test extra, and tests with no code beside them one
 that holds pytest alone.
 """
 
+import contextlib
 import json
 import re
 import shutil
@@ -14,12 +15,24 @@ from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
 
+from packaging.specifiers import InvalidSpecifier, SpecifierSet
+from packaging.version import InvalidVersion, Version
+
 from standards import machine, tools
 from standards.machine import CannotRunError, StepFailedError
 from standards.run import ended, not_needed
 
 # The Python the install command in CONTRIBUTING.md names.
 PYTHON = "3.13"
+# The 3.x that ruff 0.17.0 lists for --target-version; a test holds the two.
+RUFF_MINORS = range(7, 16)
+# The operators that set an oldest version, as the design of #40 lists them.
+FLOORS = {">=", ">", "~=", "==", "==="}
+# The example line that the design of #40 gives.
+EXAMPLE = (
+    "Write the oldest Python the code runs on, such as requires-python = "
+    '">=3.11".'
+)
 # pyproject.toml pins both, so the installed version is the pinned one.
 PINNED = ("pytest", "coverage")
 # Tests, and files in a folder whose name starts with a dot, are not code.
@@ -52,7 +65,7 @@ def pins():
     return [f"{name}=={metadata.version(name)}" for name in PINNED]
 
 
-def check_manifest(folder):
+def read_project(folder):
     """Return the project table of pyproject.toml, empty where it has none.
 
     Raise StepFailedError where the file cannot be read as one.
@@ -72,6 +85,71 @@ def check_manifest(folder):
             "the line [project], and below it a line for each of its "
             'settings, such as name = "a-package".'
         )
+    return project
+
+
+def named_releases(specifiers):
+    """Yield the release of each version the specifiers name."""
+    for part in specifiers:
+        # === takes any text, so not every one names a version.
+        with contextlib.suppress(InvalidVersion):
+            yield Version(part.version.removesuffix(".*")).release
+
+
+def oldest_target(stated):
+    """Return ruff's name for the oldest Python a requires-python allows.
+
+    Raise StepFailedError where it is no range of versions, sets no oldest
+    one or allows none that ruff knows.
+    """
+    try:
+        allowed = SpecifierSet(stated) if isinstance(stated, str) else None
+    except InvalidSpecifier:
+        allowed = None
+    if allowed is None:
+        raise StepFailedError(
+            "In pyproject.toml, requires-python has to be a range of versions "
+            f"in quotes. {EXAMPLE}"
+        )
+    if not FLOORS & {part.operator for part in allowed}:
+        raise StepFailedError(
+            "In pyproject.toml, requires-python names no oldest Python. "
+            f"{EXAMPLE}"
+        )
+    named = list(named_releases(allowed))
+    for minor in RUFF_MINORS:
+        # A series begins to be allowed at its start or beside a named release.
+        patches = {0}
+        for release in named:
+            major, its_minor, patch = (*release, 0, 0)[:3]
+            if (major, its_minor) == (3, minor):
+                patches |= {patch, patch + 1}
+        if any(allowed.contains(f"3.{minor}.{patch}") for patch in patches):
+            return f"py3{minor}"
+    raise StepFailedError(
+        f'In pyproject.toml, requires-python = "{stated}" allows no Python '
+        f"from 3.{RUFF_MINORS[0]} to 3.{RUFF_MINORS[-1]}. {EXAMPLE}"
+    )
+
+
+def ruff_target(folder, listed):
+    """Return the Python version ruff is to read the project as, or None.
+
+    listed returns the paths that match a git pattern, and None stands for
+    the version of the shipped settings, where the project states none.
+    Raise StepFailedError where pyproject.toml gives no version to read.
+    """
+    if not listed("pyproject.toml"):
+        return None
+    project = read_project(folder)
+    if "requires-python" not in project:
+        return None
+    return oldest_target(project["requires-python"])
+
+
+def check_manifest(folder):
+    """Return the project table, and raise where its extras are no table."""
+    project = read_project(folder)
     if EXTRAS in project and not isinstance(project[EXTRAS], dict):
         raise StepFailedError(
             f"In pyproject.toml, {EXTRAS} has to hold named lists of "

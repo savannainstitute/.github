@@ -3,7 +3,7 @@
 import json
 import re
 
-from standards import machine, rules_check, tools
+from standards import machine, python_steps, rules_check, tools
 from standards.run import FAILED, Outcome, ended, not_needed
 
 DOCKERFILES = ("*Dockerfile*", "*Containerfile*")
@@ -159,18 +159,23 @@ def python_lint(run):
     """Lint the Python files and notebooks."""
     if not run.has(*PYTHON):
         return not_needed("no Python file or notebook is tracked")
-    paths = run.checkout.tracked(*tools.PYTHON)
-    command = tools.ruff("check", "--no-respect-gitignore")
-    return ended(tools.each(command, paths, run.checkout.folder, run.env))
+    checkout = run.checkout
+    target = python_steps.ruff_target(checkout.folder, checkout.tracked)
+    paths = checkout.tracked(*tools.PYTHON)
+    command = tools.ruff("check", "--no-respect-gitignore", target=target)
+    return ended(tools.each(command, paths, checkout.folder, run.env))
 
 
 def python_format(run):
     """Compare the Python code, Markdown's too, with its formatted form."""
     if not run.has(*PYTHON):
         return not_needed("no Python file or notebook is tracked")
-    paths = run.checkout.tracked(*tools.PYTHON, "*.md")
-    command = tools.ruff("format", "--check", "--no-respect-gitignore")
-    code = tools.each(command, paths, run.checkout.folder, run.env)
+    checkout = run.checkout
+    target = python_steps.ruff_target(checkout.folder, checkout.tracked)
+    paths = checkout.tracked(*tools.PYTHON, "*.md")
+    options = ("--check", "--no-respect-gitignore")
+    command = tools.ruff("format", *options, target=target)
+    code = tools.each(command, paths, checkout.folder, run.env)
     return ended(code, run.correction())
 
 

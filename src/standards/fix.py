@@ -11,8 +11,16 @@ import hashlib
 import io
 import shutil
 
-from standards import checkout, lint_steps, machine, node_steps, result, tools
-from standards.machine import CannotRunError
+from standards import (
+    checkout,
+    lint_steps,
+    machine,
+    node_steps,
+    python_steps,
+    result,
+    tools,
+)
+from standards.machine import CannotRunError, StepFailedError
 
 PYTHON = "Python"
 MARKDOWN = "Markdown"
@@ -38,16 +46,17 @@ def contents(folder, paths):
     }
 
 
-def formatters(folder, listed, node, env):
+def formatters(folder, listed, node, env, target):
     """Yield (name, function) for each language the listed files hold.
 
     listed returns the paths that match some git patterns. node returns the
-    check's Node tools, and is called only where the folder needs them.
+    check's Node tools, and is called only where the folder needs them. target
+    is the Python version ruff reads the code as, or None for its settings'.
     """
     # ruff format reads the Python code blocks of Markdown.
     formatted = listed(*tools.PYTHON) + listed("*.md")
     if formatted:
-        layout = tools.ruff("format")
+        layout = tools.ruff("format", target=target)
         yield PYTHON, lambda: tools.each(layout, formatted, folder, env)
     markdown = listed("*.md")
     if markdown:
@@ -81,9 +90,18 @@ def fix(folder):
     with machine.run_folder() as own:
         env = machine.environment(**machine.contained(own))
         python = listed(*tools.PYTHON)
-        if python:
+        target, unread = None, None
+        if python or listed("*.md"):
+            try:
+                target = python_steps.ruff_target(folder, listed)
+            except StepFailedError as error:
+                unread = str(error)
+        if unread:
+            print(f"== {PYTHON}\n{unread}", flush=True)
+            failed.append(PYTHON)
+        elif python:
             print("== ruff's fixes", flush=True)
-            lint = tools.ruff("check", "--fix-only")
+            lint = tools.ruff("check", "--fix-only", target=target)
             if tools.each(lint, python, folder, env):
                 failed.append("ruff's fixes")
 
@@ -91,7 +109,9 @@ def fix(folder):
             """Install the check's Node tools."""
             return node_steps.installed(own, env)
 
-        for name, function in formatters(folder, listed, node, env):
+        for name, function in formatters(folder, listed, node, env, target):
+            if unread and name == PYTHON:
+                continue
             print(f"== {name}", flush=True)
             if function():
                 failed.append(name)
@@ -165,14 +185,21 @@ def patch(run):
     variables = staged(run)
     made = run.folder / result.PATCH
     failed = []
+    target, unread = None, False
+    if compared(run, PYTHON):
+        try:
+            target = python_steps.ruff_target(folder, run.checkout.tracked)
+        except (StepFailedError, OSError):
+            unread = True
     try:
-        for name, function in formatters(folder, listed, node, run.env):
+        found = formatters(folder, listed, node, run.env, target)
+        for name, function in found:
             if not compared(run, name):
                 continue
             # The step on each language prints what stops its formatter.
             with contextlib.redirect_stdout(io.StringIO()):
                 try:
-                    stopped = function()
+                    stopped = unread and name == PYTHON or function()
                 except (CannotRunError, OSError):
                     stopped = True
             if stopped:

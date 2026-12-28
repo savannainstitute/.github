@@ -307,6 +307,17 @@ Scope: files under data/.
 Each file under data/ must be listed in data/README.md with its source, date, license, units, and
 input or output status. Add the missing entry or move a file that does not belong in data/.
 
+## The Python version the lint reads
+
+The Python lint and Python format steps, and the patch a run makes, read the code as the oldest
+Python that `requires-python` allows, in the `pyproject.toml` at the top of the repository. They
+read no other `pyproject.toml`. Syntax that this Python lacks is a finding, and the format and the
+order of the imports are the ones for this Python.
+
+A project that states no `requires-python` under `[project]` is read as Python 3.13. The two steps
+fail where the line names no oldest Python, such as `<3.13`, where it allows no Python from 3.7 to
+3.15, and where it is no range of versions in quotes.
+
 ## What the test steps read of a project
 
 The test steps start each language's own test program in the repository, and that program reads the

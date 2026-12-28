@@ -31,14 +31,20 @@ def config_path(name):
     return str(path)
 
 
-def ruff(subcommand, *arguments):
-    """Return the ruff command with the shipped settings."""
+def ruff(subcommand, *arguments, target=None):
+    """Return the ruff command with the shipped settings.
+
+    target is the Python version to read the code as, in place of the one the
+    settings name.
+    """
+    version = [] if target is None else ["--target-version", target]
     return [
         machine.own_program("ruff"),
         subcommand,
         "--no-cache",
         "--config",
         config_path("ruff.toml"),
+        *version,
         *arguments,
     ]
 

@@ -156,8 +156,8 @@ Run the tests as the kind's page says, then follow the skill `standards:send-cha
 needs uv or conda and it is missing, follow it without that run. Tell the person each of these that
 applies, since no run on GitHub tests that work:
 
-- a repository the organization's rule leaves out gets no run, which step 6 of
-  `standards:send-change` shows how to tell
+- a repository the check's rule leaves out gets no run, which step 6 of `standards:send-change`
+  shows how to tell
 - a test marked `needs` is left out on GitHub
 
 ## A folder that already holds work

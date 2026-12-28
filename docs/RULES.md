@@ -4,18 +4,18 @@ These are the rules the check reads in Savanna Institute repositories. Active re
 by March 5, 2027.
 
 The check is required in a new repository from its first pull request, and in a repository that
-existed before the rule once its name is taken off the list the rule leaves out. Each run reads the
-whole repository; rules identified as change-specific inspect the pull request's changes. The same
-requirements apply to all authors, including work produced with coding agents.
+existed before the check's rule once its name is taken off the list that rule leaves out. Each run
+reads the whole repository; rules identified as change-specific inspect the pull request's changes.
+The same requirements apply to all authors, including work produced with coding agents.
 
 Blocking findings fail the check, and where the check is required a failing change cannot merge.
 Advisory findings are warnings for review and do not fail the check. Each entry gives the rule ID
 reported in the output, its scope, the requirement, and the corrective action. Examples illustrate
 detected patterns; they are not an exhaustive specification.
 
-GitHub runs the check on each pull request of a repository under the organization's rule. Besides
-these rules it runs language-specific formatting, static analysis, tests, coverage checks, and
-secret scanning. Those can fail independently of the rules below. See
+GitHub runs the check on each pull request of a repository under the check's rule. Besides these
+rules it runs language-specific formatting, static analysis, tests, coverage checks, and secret
+scanning. Those can fail independently of the rules below. See
 [CONTRIBUTING](https://github.com/savannainstitute/.github/blob/main/CONTRIBUTING.md) for how to
 send a change and what to do when the check fails.
 
@@ -306,6 +306,18 @@ Scope: files under data/.
 
 Each file under data/ must be listed in data/README.md with its source, date, license, units, and
 input or output status. Add the missing entry or move a file that does not belong in data/.
+
+## The Python version the lint reads
+
+The Python lint and Python format steps, and the patch a run makes, read the code as the oldest
+Python that `requires-python` allows, in the `pyproject.toml` at the top of the repository. They
+read no other `pyproject.toml`. Syntax that this Python lacks is a finding, and the format and the
+order of the imports are the ones for this Python.
+
+A project that states no `requires-python` under `[project]` is read as Python 3.13. The two steps
+fail where the line names no oldest Python, such as `<3.13`, where it allows no Python from 3.7 to
+3.15, and where it is no range of versions in quotes. They fail too where `pyproject.toml` cannot be
+read.
 
 ## What the test steps read of a project
 

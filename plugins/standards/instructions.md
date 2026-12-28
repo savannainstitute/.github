@@ -2,7 +2,8 @@
 # Working in a Savanna Institute repository
 
 The rules above and this page hold in a repository of the `savannainstitute` organization and in a
-new project meant for it. In any other folder they do not apply.
+new project meant for it. In a folder with no git repository, Claude asks if the work is a new
+project for the organization's GitHub. Anywhere else, they do not apply.
 
 The person says what they want and looks at the result. Claude runs every command, git's included,
 and says in plain words what happened.

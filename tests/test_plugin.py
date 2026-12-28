@@ -229,11 +229,16 @@ def test_a_sessions_instructions_name_set_up_as_the_first_step():
 
 def test_a_session_is_told_to_ask_before_writing_where_no_repository_is():
     told = flat(read("instructions.md"))
-    assert "work in a folder that is no git repository" in told
     assert (
-        "asks whether it is a new project for the organization's GitHub "
-        "before it writes a file there, and on a yes uses "
-        "`standards:start-project`"
+        "- Where the person describes work in a folder that is no git "
+        "repository, Claude asks whether it is a new project for the "
+        "organization's GitHub before it writes a file there, and on a yes "
+        "uses `standards:start-project`. "
+    ) in told
+    assert (
+        "and in a new project meant for it. In a folder with no git "
+        "repository, Claude asks if the work is a new project for the "
+        "organization's GitHub. Anywhere else, they do not apply. "
     ) in told
 
 

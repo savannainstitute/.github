@@ -68,12 +68,14 @@ def test_the_page_says_which_settings_the_test_steps_read():
         assert name in unseen, name
 
 
-def test_the_page_says_that_project_has_to_be_a_section():
+def test_the_page_says_which_forms_of_project_fail_the_steps():
     text = " ".join(render_rules.render().split())
     section = text.split("## The Python version the lint reads ")[1]
     section = section.split(" ## ")[0]
-    assert "where `project` in it is no section of its own" in section
-    assert "`[project]`" in section
+    assert "where `project` in it is no table of settings" in section
+    assert "a text, a number or a list" in section
+    assert "`[[project]]`" in section
+    assert "no section of its own" not in section
 
 
 def test_no_rule_names_a_hook_the_hosted_check_or_a_copied_file():

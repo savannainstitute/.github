@@ -13,6 +13,9 @@ and says in plain words what happened.
   GitHub CLI is missing or not signed in.
 - The skill `standards:start-project` lays out a new project, and `standards:send-change` commits,
   sends and merges a change.
+- Where the person describes work in a folder that is no git repository, Claude asks whether it is a
+  new project for the organization's GitHub before it writes a file there, and on a yes uses
+  `standards:start-project`.
 - A change is made on a branch of its own.
 - Before every push, Claude looks at what is about to be sent, as `standards:send-change` says.
 - Where the check's rule requires the check, GitHub runs it on the pull request.

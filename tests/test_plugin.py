@@ -227,6 +227,16 @@ def test_a_sessions_instructions_name_set_up_as_the_first_step():
     assert "`standards:set-up` is the first step on a computer" in told
 
 
+def test_a_session_is_told_to_ask_before_writing_where_no_repository_is():
+    told = flat(read("instructions.md"))
+    assert "work in a folder that is no git repository" in told
+    assert (
+        "asks whether it is a new project for the organization's GitHub "
+        "before it writes a file there, and on a yes uses "
+        "`standards:start-project`"
+    ) in told
+
+
 @pytest.mark.parametrize("page", PAGES)
 def test_a_page_names_no_command_a_person_would_run(page):
     text = (ROOT / page).read_text(encoding="utf-8")

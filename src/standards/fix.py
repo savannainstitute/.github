@@ -3,13 +3,15 @@
 fix() formats the person's own files: the ones git tracks and the new ones it
 does not ignore, so a file is formatted before its first commit. It makes
 ruff's own fixes too. patch() formats the tracked files, keeps the difference
-and puts the files back. Both format the Python code blocks of Markdown.
+and puts the files back. Both format the Python code blocks of Markdown, and
+neither formats a symbolic link.
 """
 
 import contextlib
 import hashlib
 import io
 import shutil
+from pathlib import PurePosixPath
 
 from standards import checkout, lint_steps, machine, node_steps, result, tools
 from standards.machine import CannotRunError
@@ -19,15 +21,44 @@ MARKDOWN = "Markdown"
 WEB = "JavaScript, TypeScript, CSS and HTML"
 
 
+def links(folder):
+    """Return the paths git holds as links and has not seen replaced."""
+    # Git can check a link out as a text file that names the link's target.
+    staged = checkout.paths(checkout.git(folder, "ls-files", "-z", "-s"))
+    replaced = checkout.git(
+        folder, "diff-files", "-z", "--name-only", "--diff-filter=T"
+    )
+    held = {
+        entry.partition("\t")[2]
+        for entry in staged
+        if entry.startswith("120000 ")
+    }
+    return held - set(checkout.paths(replaced))
+
+
+def unlinked(folder, paths):
+    """Return the paths of files that no symbolic link names or leads to."""
+    linked = links(folder)
+    return [
+        path
+        for path in paths
+        if (folder / path).is_file()
+        and path not in linked
+        and not any(
+            (folder / part).is_symlink()
+            for part in (path, *PurePosixPath(path).parents[:-1])
+        )
+    ]
+
+
 def files(folder, *patterns):
-    """Return the tracked and the new paths that match, less the gone ones."""
+    """Return the matching tracked and new paths, less gone ones and links."""
     out = checkout.git(
         folder,
         *("ls-files", "-z", "--cached", "--others", "--exclude-standard"),
         *("--", *patterns),
     )
-    found = sorted(set(checkout.paths(out)))
-    return [path for path in found if (folder / path).is_file()]
+    return unlinked(folder, sorted(set(checkout.paths(out))))
 
 
 def contents(folder, paths):
@@ -146,12 +177,7 @@ def patch(run):
 
     def listed(*patterns):
         """Return the tracked files that match, less the links."""
-        found = run.checkout.tracked(*patterns)
-        return [
-            name
-            for name in found
-            if (folder / name).is_file() and not (folder / name).is_symlink()
-        ]
+        return unlinked(folder, run.checkout.tracked(*patterns))
 
     def node():
         """Install the check's Node tools, which the Node steps use too."""

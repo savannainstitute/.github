@@ -21,7 +21,7 @@ checks pass; a second GitHub approval is not generally required. Scientific revi
 separate responsibility. After its first commit, the default branch is never pushed to directly, and
 it is never force pushed or deleted. One rule of the organization keeps every repository's default
 branch. The check is required in a new repository from its first pull request, and in a repository
-that existed before the rule once its name is taken off the list the check's rule leaves out.
+that existed before the check's rule once its name is taken off the list that rule leaves out.
 
 A new repository is public by default unless its owner identifies a reason for privacy, such as
 personal data, unpublished results, sensitive locations, or partner restrictions. The owner of a

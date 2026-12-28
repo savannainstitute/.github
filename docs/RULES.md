@@ -4,7 +4,7 @@ These are the rules the check reads in Savanna Institute repositories. Active re
 by March 5, 2027.
 
 The check is required in a new repository from its first pull request, and in a repository that
-existed before the rule once its name is taken off the list the check's rule leaves out. Each run
+existed before the check's rule once its name is taken off the list that rule leaves out. Each run
 reads the whole repository; rules identified as change-specific inspect the pull request's changes.
 The same requirements apply to all authors, including work produced with coding agents.
 
@@ -316,7 +316,8 @@ order of the imports are the ones for this Python.
 
 A project that states no `requires-python` under `[project]` is read as Python 3.13. The two steps
 fail where the line names no oldest Python, such as `<3.13`, where it allows no Python from 3.7 to
-3.15, and where it is no range of versions in quotes.
+3.15, and where it is no range of versions in quotes. They fail too where `pyproject.toml` cannot be
+read.
 
 ## What the test steps read of a project
 

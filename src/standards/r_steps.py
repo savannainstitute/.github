@@ -298,7 +298,7 @@ def apt_install(apt, names, folder, env):
         sudo = shutil.which("sudo", path=env["PATH"])
         if sudo is None:
             raise not_installed(missing, "sudo is not on the PATH.")
-        # sudo drops the caller's variables, so env sets this one under it.
+        # sudo may not pass the caller's variables on, so env sets this one.
         before = [sudo, "-n", "env", "DEBIAN_FRONTEND=noninteractive"]
     install_words = ["install", "-y", "--no-install-recommends", *missing]
     for words in (["update"], install_words):

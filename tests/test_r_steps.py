@@ -400,7 +400,7 @@ class Computer:
             stand_in(self.programs, name, SYSTEM)
         monkeypatch.setenv("PATH", path)
         monkeypatch.delenv("PKG_SYSREQS", raising=False)
-        # GitHub's machines set it, and it would stand in for the check's own.
+        # A computer that sets it would stand in for the check's own.
         monkeypatch.delenv("DEBIAN_FRONTEND", raising=False)
         program = shutil.which("Rscript", path=str(self.programs))
         monkeypatch.setattr(r_steps, "rscript", lambda *_: program)
@@ -557,7 +557,7 @@ def test_the_system_packages_not_yet_installed_are_installed(computer, root):
             ["apt-get", install, "noninteractive"],
         ]
     else:
-        # sudo drops the caller's variables, so env sets this one under it.
+        # sudo may not pass the caller's variables on, so env sets this one.
         before = ["-n", "env", "DEBIAN_FRONTEND=noninteractive", apt]
         expected = [
             ["sudo", [*before, *update], None],

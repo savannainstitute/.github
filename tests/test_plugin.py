@@ -227,6 +227,21 @@ def test_a_sessions_instructions_name_set_up_as_the_first_step():
     assert "`standards:set-up` is the first step on a computer" in told
 
 
+def test_a_session_is_told_to_ask_before_writing_where_no_repository_is():
+    told = flat(read("instructions.md"))
+    assert (
+        "- Where the person describes work in a folder that is no git "
+        "repository, Claude asks whether it is a new project for the "
+        "organization's GitHub before it writes a file there, and on a yes "
+        "uses `standards:start-project`. "
+    ) in told
+    assert (
+        "and in a new project meant for it. In a folder with no git "
+        "repository, Claude asks if the work is a new project for the "
+        "organization's GitHub. Anywhere else, they do not apply. "
+    ) in told
+
+
 @pytest.mark.parametrize("page", PAGES)
 def test_a_page_names_no_command_a_person_would_run(page):
     text = (ROOT / page).read_text(encoding="utf-8")
@@ -1272,6 +1287,20 @@ REVISIONS = {
         START_PAGES + "needs-marker.md",
         (),
         ("block. Run by hand", "and runs otherwise"),
+    ),
+    "claude-picks-the-kind": (
+        START,
+        (
+            "- Which kind it is. Pick it yourself from what the person said "
+            "and what is in the folder, and say which you picked. Ask only "
+            "when you cannot tell. Each has a page to read whole",
+        ),
+        (),
+    ),
+    "the-page-has-claude-pick-the-kind": (
+        "CONTRIBUTING.md",
+        ("say what it is for. Claude picks the kind and tells you which:",),
+        ("say which kind",),
     ),
     "shiny-secrets": (
         KIND + "shiny-app.md",

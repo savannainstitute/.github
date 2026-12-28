@@ -12,7 +12,9 @@ its real name and purpose, and leave out what the project does not need yet.
 
 ## 1. Ask
 
-- Which kind it is. Each has a page to read whole before anything is written:
+- Which kind it is. Pick it yourself from what the person said and what is in the folder, and say
+  which you picked. Ask only when you cannot tell. Each has a page to read whole before anything is
+  written:
   - [Python package](kinds/python-package.md): code that other people install.
   - [Python pipeline](kinds/python-pipeline.md): stages that turn input files into output files.
   - [R analysis](kinds/r-analysis.md): scripts that answer one question with figures and tables.

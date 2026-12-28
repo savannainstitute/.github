@@ -1,10 +1,9 @@
 # The rules the check reads
 
-GitHub runs the check on each pull request of a repository under the organization's rule, against
-these rules. A rule that blocks fails the check, and a rule that warns is shown in the run's summary
-and does not block. The
-[reference](https://github.com/savannainstitute/.github/blob/main/docs/RULES.md) shows the shapes
-each rule looks for.
+GitHub runs the check on each pull request of a repository under the check's rule, against these
+rules. A rule that blocks fails the check, and a rule that warns is shown in the run's summary and
+does not block. The [reference](https://github.com/savannainstitute/.github/blob/main/docs/RULES.md)
+shows the shapes each rule looks for.
 
 ## Rules that block
 

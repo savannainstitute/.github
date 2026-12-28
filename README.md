@@ -14,7 +14,7 @@ file copied from this one.
 
 ## Where the check runs
 
-On GitHub's machines, on each pull request of a repository under the organization's rule.
+On GitHub's machines, on each pull request of a repository under the check's rule.
 `.github/workflows/checks.yml` is the check, kept here alone: it installs the package of this
 repository at the workflow's own commit, installs what the repository under check needs for its
 languages, and runs the check on the pull request's last commit. It reads the files git tracks,
@@ -57,10 +57,10 @@ Python, R and web projects.
 4. `.github/workflows/try.yml` runs on that pull request and writes to the run's summary what the
    change adds and removes in each public repository of the organization that is not archived. It
    runs the steps that need neither R, Node nor a repository's own packages: the secret scan, the
-   rules, the Python, YAML and Dockerfile lint, and the Python, Markdown and R format steps. It
-   reads each repository whole, with no pull request, so the rule `test-removed` and what the rule
-   `attribution` reads in a pull request's text have nothing to read there. A change to either of
-   those, or to any other step, is shown by the tests here. It shows nothing of a private
+   rules, the Python, YAML, Dockerfile and Markdown lint, and the Python, Markdown and R format
+   steps. It reads each repository whole, with no pull request, so the rule `test-removed` and what
+   the rule `attribution` reads in a pull request's text have nothing to read there. A change to
+   either of those, or to any other step, is shown by the tests here. It shows nothing of a private
    repository, which meets the change at its next pull request.
 
 A change to a setting in `src/standards/configs/` or to a tool's version goes the same way. A pull

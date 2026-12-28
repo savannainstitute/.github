@@ -12,8 +12,8 @@ person asks to run the work on this computer, as that page says.
 Where there is a test or code, tell the person each of these that applies, since no run on GitHub
 tests that work:
 
-- a repository the organization's rule leaves out gets no run, which step 6 of
-  `standards:send-change` shows how to tell
+- a repository the check's rule leaves out gets no run, which step 6 of `standards:send-change`
+  shows how to tell
 - a test marked `needs` is left out on GitHub
 
 ## Layout

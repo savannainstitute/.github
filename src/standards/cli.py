@@ -31,10 +31,11 @@ ignores are left alone. Look over the changes, then commit them."""
 TRY = """Run two versions of the check over the clones in a folder, and say
 what the new one finds that the old one does not, and the reverse.
 
-Only the steps that read files run: the secret scan, the rules, the Python
-lint, and the Python, Markdown, YAML, Dockerfile and R format steps. No code
-of a repository is started. It clones and installs nothing. It ends with 0
-when both versions read every clone, whatever they found, and 2 otherwise."""
+Only the steps that read files run: the secret scan, the rules, the Python,
+YAML, Dockerfile and Markdown lint, and the Python, Markdown and R format
+steps. No code of a repository is started. It clones and installs nothing.
+It ends with 0 when both versions read every clone, whatever they found,
+and 2 otherwise."""
 
 
 def parser():

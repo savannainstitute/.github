@@ -1,5 +1,7 @@
 """The files standards fix writes to, and what it says about them."""
 
+import os
+
 import pytest
 
 
@@ -145,3 +147,69 @@ def test_fix_formats_markdown_alone_as_the_oldest_python(
     older = standards(repository, "fix")
     assert older.returncode == 0, older.stdout
     assert changed(older.stdout) == ["a.md"]
+
+
+def test_a_symbolic_link_is_not_written_through(
+    repository, standards, tmp_path
+):
+    """Each formatter's kind of file has a link to a miss outside."""
+    # Without it, git on Windows takes a file in a link's place for the link.
+    repository.git("config", "core.symlinks", "true")
+    misses = {"py": "A = [1,2]\n", "md": "* one\n", "R": "x<-1\n"}
+    for suffix, text in misses.items():
+        outside = tmp_path / f"outside.{suffix}"
+        outside.write_text(text, encoding="utf-8", newline="\n")
+        os.symlink(outside, repository.folder / f"link.{suffix}")
+    repository.commit({"a.py": misses["py"]})
+    modes = repository.git("ls-files", "-s", "link.*").splitlines()
+    assert [line.split()[0] for line in modes] == ["120000"] * len(misses)
+    result = standards(repository, "fix")
+    assert result.returncode == 0, result.stdout
+    for suffix, text in misses.items():
+        assert (tmp_path / f"outside.{suffix}").read_text("utf-8") == text
+        assert (repository.folder / f"link.{suffix}").is_symlink()
+    assert changed(result.stdout) == ["a.py"]
+    # A file that takes a link's place is the person's own.
+    (repository.folder / "link.py").unlink()
+    repository.write({"link.py": misses["py"]})
+    result = standards(repository, "fix")
+    assert changed(result.stdout) == ["link.py"], result.stdout
+
+
+def test_a_file_in_a_linked_folder_is_not_written(
+    repository, standards, tmp_path
+):
+    miss = "A = [1,2]\n"
+    repository.commit({"d/a.py": miss})
+    moved = tmp_path / "moved"
+    (repository.folder / "d").rename(moved)
+    os.symlink(moved, repository.folder / "d", target_is_directory=True)
+    result = standards(repository, "fix")
+    assert result.returncode == 0, result.stdout
+    assert (moved / "a.py").read_text("utf-8") == miss
+
+
+def test_a_link_git_checks_out_as_text_is_not_written(repository, standards):
+    repository.git("config", "core.symlinks", "false")
+    repository.write({"CLAUDE.md": "AGENTS.md"})
+    blob = repository.git("hash-object", "-w", "CLAUDE.md")
+    entry = f"120000,{blob},CLAUDE.md"
+    repository.git("update-index", "--add", "--cacheinfo", entry)
+    repository.commit({"AGENTS.md": "# A\n"})
+    assert repository.git("ls-files", "-s", "CLAUDE.md").startswith("120000 ")
+    result = standards(repository, "fix")
+    assert result.returncode == 0, result.stdout
+    assert (repository.folder / "CLAUDE.md").read_bytes() == b"AGENTS.md"
+
+
+def test_fix_formats_beside_a_submodule_git_cannot_open(repository, standards):
+    """The submodule's .git file names a folder that is not there."""
+    held = repository.commit({"a.py": "A = [1, 2]\n"})
+    repository.git("update-index", "--add", "--cacheinfo", f"160000,{held},sm")
+    repository.git("commit", "-q", "-m", "Add a submodule")
+    repository.write(
+        {"sm/.git": "gitdir: ../nowhere\n", "a.py": "A = [1,2]\n"}
+    )
+    result = standards(repository, "fix")
+    assert result.returncode == 0, result.stdout
+    assert changed(result.stdout) == ["a.py"]

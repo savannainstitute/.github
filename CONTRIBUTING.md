@@ -1,8 +1,8 @@
 # What to do
 
 You need a GitHub account. A change reaches a repository through a pull request, which asks to merge
-it. GitHub runs the check on each pull request of a repository under the organization's rule, so
-there is nothing to install for the check.
+it. GitHub runs the check on each pull request of a repository under the check's rule, so there is
+nothing to install for the check.
 
 If you write code in the innovation program, use Claude Code with the organization's plugin. Claude
 Code and git have to be on your computer first: get them from
@@ -68,8 +68,8 @@ A test that needs a GPU, a licensed program or an outside service is marked with
 reason. The check leaves it out and says how many it left out. If you remove a test, a commit
 message of the change needs a line that begins `Tests removed or skipped:` and says why.
 
-In a repository under the organization's rule, a pull request merges only when the run of its newest
-commit passes. A pull request in a repository the rule leaves out gets no run.
+In a repository under the check's rule, a pull request merges only when the run of its newest commit
+passes. A pull request in a repository the rule leaves out gets no run.
 
 ## What to do when it fails
 

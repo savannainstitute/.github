@@ -737,7 +737,8 @@ def test_the_versions_ruff_accepts_are_the_ones_the_check_picks_from():
         re.S,
     )[1]
     known = [f"py3{minor}" for minor in python_steps.RUFF_MINORS]
-    assert listed.split(", ") == known
+    # ruff wraps the list where the terminal is narrow.
+    assert re.split(r",\s+", listed) == known
 
 
 def test_the_rule_page_says_which_python_the_lint_reads():

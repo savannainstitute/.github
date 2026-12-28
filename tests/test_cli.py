@@ -4,13 +4,15 @@ import pytest
 
 
 def test_help_says_what_each_subcommand_does(repository, standards):
-    result = standards(repository, "--help")
+    result = standards(repository, "--help", COLUMNS="40")
     assert result.returncode == 0, result.stdout
-    for line in (
+    # The help wraps its lines where the terminal is narrow.
+    text = " ".join(result.stdout.split())
+    for words in (
         "run the whole check on a commit",
         "format the files",
     ):
-        assert line in result.stdout
+        assert words in text
 
 
 @pytest.mark.parametrize("gone", ["send", "mark", "hook"])

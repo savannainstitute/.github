@@ -317,7 +317,7 @@ order of the imports are the ones for this Python.
 A project that states no `requires-python` under `[project]` is read as Python 3.13. The two steps
 fail where the line names no oldest Python, such as `<3.13`, where it allows no Python from 3.7 to
 3.15, and where it is no range of versions in quotes. They fail too where `pyproject.toml` cannot be
-read.
+read, and where `project` in it is no section of its own, written `[project]`.
 
 ## What the test steps read of a project
 

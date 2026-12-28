@@ -21,6 +21,10 @@ dependencies = [
     "yamllint==1.38.0",
 ]
 
+[project.optional-dependencies]
+# Not in dependencies: the check installs those on GitHub's machine for every repository.
+test = ["pytest-xdist==3.9.0"]
+
 [project.scripts]
 standards = "standards.cli:main"
 

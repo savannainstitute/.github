@@ -14,7 +14,7 @@ INTRO = [
     "Active repositories meet them by March 5, 2027.",
     "The check is required in a new repository from its first pull request, "
     "and in a repository that existed before the rule once its name is "
-    "taken off the list the rule leaves out. "
+    "taken off the list the check's rule leaves out. "
     "Each run reads the whole repository; rules identified as "
     "change-specific inspect the pull request's changes. The same "
     "requirements apply to all authors, including work produced with coding "
@@ -26,7 +26,7 @@ INTRO = [
     "illustrate detected patterns; they are not an exhaustive "
     "specification.",
     "GitHub runs the check on each pull request of a repository under the "
-    "organization's rule. Besides these rules it runs "
+    "check's rule. Besides these rules it runs "
     "language-specific formatting, static analysis, tests, coverage checks, "
     "and secret scanning. Those can fail independently of the rules below. "
     "See [CONTRIBUTING](https://github.com/savannainstitute/"
@@ -51,7 +51,7 @@ INTRO = [
 
 PLUGIN_INTRO = (
     "GitHub runs the check on each pull request of a repository under the "
-    "organization's rule, against these rules. A rule that blocks fails the "
+    "check's rule, against these rules. A rule that blocks fails the "
     "check, and a rule that warns is shown in the run's summary and does not "
     "block. The "
     "[reference](https://github.com/savannainstitute/"

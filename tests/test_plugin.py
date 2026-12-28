@@ -64,7 +64,7 @@ LONG_REFERENCES = [
     if len((PLUGIN / path).read_text(encoding="utf-8").splitlines()) > LONG
 ]
 # The one statement of which pull requests the check reads.
-COVERED = "each pull request of a repository under the organization's rule"
+COVERED = "each pull request of a repository under the check's rule"
 # Each of these is work on this repository itself.
 ALLOWED = {
     "README.md": {"fix", "try", "render-rules"},
@@ -91,7 +91,7 @@ WITHOUT_PROGRAM = (
     "Where it is not, tell the person, write the files and send the change: "
     "GitHub's run tests it.",
     "only when the person asks to run the work on this computer",
-    "a repository the organization's rule leaves out gets no run",
+    "a repository the check's rule leaves out gets no run",
     "a test marked `needs` is left out on GitHub",
 )
 # The policy sentences on where the check runs, before and now.

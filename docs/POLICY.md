@@ -140,9 +140,8 @@ and an isolation and recovery plan.
 
 A repository is cleaned first. The owner identifies the cleanup it needs, scientific reference cases
 where applicable, compute needs, and any access or deployment constraints. Then its name is taken
-off the list the organization's rule leaves out, and its owner removes what was copied from the
-standards. It has joined when the owner can make a normal change, read the result, and merge without
-help.
+off the list the check's rule leaves out, and its owner removes what was copied from the standards.
+It has joined when the owner can make a normal change, read the result, and merge without help.
 
 Current rules check the whole repository unless their scope explicitly limits them to changed files.
 Staging does not exempt old files automatically. Coordinate renaming, restructuring, data

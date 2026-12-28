@@ -117,8 +117,8 @@ below.
 
 ## 6. Wait for the check
 
-In a repository under the organization's rule, GitHub runs the check when a pull request is opened
-or reopened and at each push to it, and lists the run as `check`:
+In a repository under the check's rule, GitHub runs the check when a pull request is opened or
+reopened and at each push to it, and lists the run as `check`:
 
 ```text
 gh pr checks NUMBER
@@ -149,8 +149,8 @@ gh api "repos/{owner}/{repo}/rules/branches/DEFAULT" --jq ".[].type"
 
 Leave `{owner}` and `{repo}` as they are, since `gh` fills them in.
 
-- No line says `workflows`: the organization's rule does not require the check in this repository.
-  Say so to the person, and do not wait.
+- No line says `workflows`: the check's rule does not require the check in this repository. Say so
+  to the person, and do not wait.
 - A line says `workflows`: a run takes a few seconds to appear, so look once more. GitHub starts no
   run for a pull request that was open before the rule, or that a workflow opened with its own
   token. Close it and reopen it, which starts one:

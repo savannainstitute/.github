@@ -595,7 +595,7 @@ def test_nothing_is_installed_where_no_system_package_is_missing(
 
 
 @pytest.mark.parametrize(
-    "name", ["cmake --purge", "-y", "Cmake", "x", "a;b", "pkg=1.0"]
+    "name", ["cmake --purge", "-y", "Cmake", "x", "a;b", "pkg=1.0", "cmake-"]
 )
 def test_a_name_that_is_no_debian_package_name_is_refused(computer, name):
     computer.needs(f"cmake\n{name}\n")
@@ -700,3 +700,53 @@ def test_pak_installs_system_packages_only_with_install_r(
         script = "restore_lock.R"
     [installing] = computer.asked(script)
     assert installing["PKG_SYSREQS"] == told
+
+
+# What renv.lock may hold under Repositories beside a list of named addresses.
+OTHER_SHAPES = {
+    "a mapping of names to addresses": {"CRAN": CLOUD},
+    "a text": CLOUD,
+    "a number": 1,
+    "null": None,
+    "an entry that is no object": [CLOUD],
+    "no Name": [{"URL": CLOUD}],
+    "a null Name": [{"Name": None, "URL": CLOUD}],
+    "no URL": [{"Name": "CRAN"}],
+    "a URL that is no text": [{"Name": "CRAN", "URL": 1}],
+    "an address that does not parse": [{"Name": "CRAN", "URL": "http://[bad"}],
+    "a second entry with no Name": [
+        {"Name": "CRAN", "URL": CLOUD},
+        {"URL": PRIVATE},
+    ],
+}
+
+
+@pytest.mark.parametrize("on_linux", [True, False], ids=["Linux", "not Linux"])
+@pytest.mark.parametrize("held", OTHER_SHAPES.values(), ids=OTHER_SHAPES)
+def test_a_lock_file_of_another_shape_is_restored_with_no_repos(
+    computer, held, on_linux
+):
+    computer.restore(linux() if on_linux else None, {"Repositories": held})
+    [restore] = computer.asked("restore_lock.R")
+    assert restore["given"] == [str(computer.shared)]
+
+
+@NEEDS_R
+def test_a_lock_file_that_maps_names_to_addresses_ends_with_a_summary(
+    repository, standards
+):
+    """A shape of Repositories that renv reads too."""
+    held = {"Version": "4.6.1", "Repositories": {"CRAN": CLOUD}}
+    repository.commit(
+        {
+            "README.md": "# Planted\n\nA planted analysis.\n",
+            "renv.lock": json.dumps({"R": held, "Packages": {}}) + "\n",
+            "analysis/a.R": "values <- c(1, 2)\n",
+            "tests/testthat/test-a.R": 'test_that("a word has letters", {\n'
+            '  expect_identical(nchar("ab"), 2L)\n})\n',
+        }
+    )
+    result = standards(repository, "check", "--whole")
+    assert "== Summary" in result.stdout, result.stdout
+    assert "passed         R and its packages\n" in result.stdout
+    assert result.returncode == 0, result.stdout

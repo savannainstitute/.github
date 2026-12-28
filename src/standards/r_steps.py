@@ -29,12 +29,12 @@ TOOLS = ("lintr", "testthat", "covr", "pak", "renv")
 NONE = not_needed("no R file is tracked")
 ROXYGEN = re.compile(r"^(?:Config/roxygen2/version|RoxygenNote): *(\S+)", re.M)
 NO_COMPILER = re.compile(r"'make' not found|Rtools|tools necessary to compile")
-# The hosts of CRAN's own addresses, which serve Linux nothing ready-built.
+# Source: the design's list of CRAN's own, cloud, RStudio and country hosts.
 CRAN = re.compile(
     r"(?:cloud|cran|cran\.[a-z]{2})\.r-project\.org|cran\.rstudio\.com"
 )
-# Debian Policy 5.6.1: what the name of a package may hold.
-DEBIAN_NAME = re.compile(r"[a-z0-9][a-z0-9+.-]+")
+# Debian Policy 5.6.1's names, less a last "-", which apt-get takes as remove.
+DEBIAN_NAME = re.compile(r"[a-z0-9][a-z0-9+.-]*[a-z0-9+.]")
 
 
 @dataclass(frozen=True)
@@ -253,21 +253,28 @@ def package_library(run, path, shared):
 def restore_addresses(repositories, ready):
     """Return the name and address of each repository, in turns, or nothing.
 
-    repositories is renv.lock's list, and ready is the address that serves
-    this computer. An address of CRAN's own is replaced by ready. Where none
-    is, or ready serves no ready-built packages, nothing is returned.
+    repositories is what renv.lock holds under R.Repositories. An address of
+    CRAN's own is replaced by ready. Nothing is returned where none is, or
+    where repositories is not a list of entries that each hold a Name and a
+    URL as text, with an address that parses.
     """
-    own = [
-        CRAN.fullmatch(urlsplit(entry["URL"]).hostname or "") is not None
-        for entry in repositories
-    ]
-    if "/__linux__/" not in ready or not any(own):
+    if not isinstance(repositories, list):
         return []
-    return [
-        part
-        for entry, replaced in zip(repositories, own, strict=True)
-        for part in (entry["Name"], ready if replaced else entry["URL"])
-    ]
+    found, replaced = [], False
+    for entry in repositories:
+        if not isinstance(entry, dict):
+            return []
+        name, url = entry.get("Name"), entry.get("URL")
+        if not (isinstance(name, str) and isinstance(url, str)):
+            return []
+        try:
+            host = urlsplit(url).hostname or ""
+        except ValueError:
+            return []
+        own = CRAN.fullmatch(host) is not None
+        found += [name, ready if own else url]
+        replaced = replaced or own
+    return found if replaced else []
 
 
 def not_installed(names, why=""):
@@ -357,10 +364,12 @@ def restore_library(run, path, shared, env, linux):
     """Restore renv.lock into the run's library, system packages first."""
     system_packages(run, path, shared, linux)
     folder = run.checkout.folder
-    lock = json.loads((folder / "renv.lock").read_text("utf-8"))
-    addresses = restore_addresses(
-        lock["R"].get("Repositories") or [], server("latest", linux)
-    )
+    addresses = []
+    # No other computer has ready-built packages to name an address for.
+    if linux and linux.codename:
+        lock = json.loads((folder / "renv.lock").read_text("utf-8"))
+        held = lock["R"].get("Repositories")
+        addresses = restore_addresses(held, server("latest", linux))
     install(folder, path, env, "restore_lock.R", shared, *addresses)
 
 

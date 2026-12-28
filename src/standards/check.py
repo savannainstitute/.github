@@ -4,8 +4,9 @@ Every step runs after another fails, but for one that reads what the failed
 step should have made. A step that reads files reads the ones git tracks. The
 project's own tools run in the folder and leave there what they make; all
 else a run installs or downloads goes in a temporary folder, removed at the
-run's end. A run in which a step could not start, and none failed, is not
-finished.
+run's end, but for the R and the system packages that install_r allows, which
+stay on the computer. A run in which a step could not start, and none failed,
+is not finished.
 """
 
 import contextlib

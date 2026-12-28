@@ -17,7 +17,9 @@ linters and formatters, the rules, the tests and the coverage.
 It reads the folder it is started in, and of it the files git tracks, so
 commit the work first. The project's own tools run there too, and leave there
 what they make: npm ci replaces node_modules. All else the run installs or
-downloads goes in a temporary folder and is removed at the end."""
+downloads goes in a temporary folder and is removed at the end, but for the R
+and the system packages that --install-r lets it install, which stay on the
+computer."""
 CHECK_END = """It ends with 0 when the check passed, 1 when the work needs a
 correction, and 2 when the check could not finish, such as for a program that
 is not installed. The summary at the end says which step and what to do."""
@@ -79,7 +81,9 @@ def parser():
     checking.add_argument(
         "--install-r",
         action="store_true",
-        help="let rig install the R the repository needs on this computer",
+        help="let the check install, on this computer, the R the repository "
+        "needs and the system packages its R packages need, bringing up to "
+        "date those already there where a new one needs it",
     )
     checking.add_argument(
         "--files-only",

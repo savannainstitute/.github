@@ -96,3 +96,27 @@ def test_a_text_file_that_is_absent_ends_as_not_finished(
     assert result.returncode == 2
     assert "absent.txt" in result.stdout
     assert "Traceback" not in result.stdout
+
+
+def test_checks_help_says_what_install_r_lets_the_check_install(
+    repository, standards
+):
+    text = " ".join(standards(repository, "check", "--help").stdout.split())
+    said = (
+        "--install-r let the check install, on this computer, the R the "
+        "repository needs and the system packages its R packages need, "
+        "bringing up to date those already there where a new one needs it "
+    )
+    assert said in text
+
+
+def test_checks_description_says_what_stays_outside_the_temporary_folder(
+    repository, standards
+):
+    text = " ".join(standards(repository, "check", "--help").stdout.split())
+    said = (
+        "All else the run installs or downloads goes in a temporary folder "
+        "and is removed at the end, but for the R and the system packages "
+        "that --install-r lets it install, which stay on the computer."
+    )
+    assert said in text

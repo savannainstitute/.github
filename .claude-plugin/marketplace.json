@@ -1,7 +1,7 @@
 {
   "name": "savannainstitute",
   "owner": { "name": "Savanna Institute" },
-  "description": "The plugin of Savanna Institute's standards for the innovation program's code writers.",
+  "description": "The plugin of Savanna Institute's standards for the Innovation Program's code writers.",
   "plugins": [
     {
       "name": "standards",

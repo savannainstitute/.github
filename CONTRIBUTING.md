@@ -4,7 +4,7 @@ You need a GitHub account. A change reaches a repository through a pull request,
 it. GitHub runs the check on each pull request of a repository under the check's rule, so there is
 nothing to install for the check.
 
-If you write code in the innovation program, use Claude Code with the organization's plugin. Claude
+If you write code in the Innovation Program, use Claude Code with the organization's plugin. Claude
 Code and git have to be on your computer first: get them from
 [Claude Code's setup page](https://code.claude.com/docs/en/setup) and
 [git's download page](https://git-scm.com/downloads). Then install the plugin once, from a terminal:

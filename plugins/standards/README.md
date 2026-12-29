@@ -1,6 +1,6 @@
 # The standards plugin
 
-A Claude Code plugin for people who write code in the innovation program. With it you say what you
+A Claude Code plugin for people who write code in the Innovation Program. With it you say what you
 want, and Claude keeps to the organization's rules and sends each change to GitHub. GitHub runs the
 check on each pull request of a repository under the check's rule, and Claude fixes what it finds,
 so there is nothing to install for the check.

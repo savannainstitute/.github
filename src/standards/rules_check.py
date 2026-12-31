@@ -526,10 +526,10 @@ def check_path(report, path):
     """Apply the three path rules to one tracked path."""
     parts = PurePosixPath(path).parts
     name = parts[-1]
-    dated_code = (
-        DATE_FIRST.search(name)
-        and PurePosixPath(name).suffix.lower() in CODE_SUFFIXES | {".ipynb"}
-    )
+    suffix = PurePosixPath(name).suffix.lower()
+    dated_code = DATE_FIRST.search(name) and suffix in CODE_SUFFIXES | {
+        ".ipynb"
+    }
     if (COPY_SUFFIX.search(name) or dated_code) and not DATA_DIR.search(path):
         report.add("copy-suffix", path, 0)
     if any(
@@ -538,7 +538,7 @@ def check_path(report, path):
         for p in parts
     ):
         report.add("machine-file", path, 0)
-    if PurePosixPath(name).suffix.lower() in INSTALLER_SUFFIXES:
+    if suffix in INSTALLER_SUFFIXES:
         report.add("installer-committed", path, 0)
 
 

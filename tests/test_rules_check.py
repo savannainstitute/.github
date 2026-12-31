@@ -178,6 +178,29 @@ def test_every_rule_is_planted():
     assert planted == set(rules_check.rules.BY_ID)
 
 
+@pytest.mark.parametrize(
+    ("path", "found"),
+    [
+        ("run_20221108.R", True),
+        ("scripts/map_2026-08-24.py", True),
+        ("2026-08-24_map.py", True),
+        ("scripts/20221108-run.R", True),
+        ("20221108.R", True),
+        ("extdata/IA_CRP_SRR_20221110.txt", True),
+        ("inst/extdata/SRR/IA_CRP_SRR_20221110.txt", False),
+        ("data/2022-11-10_plots.R", False),
+        ("2025-01-01-report.Rmd", False),
+        ("db/20260824101500_add_plots.js", False),
+        ("2026-08-24/map.py", False),
+    ],
+)
+def test_a_date_in_a_filename(path, found):
+    """A date first counts in code alone, and dated source data is exempt."""
+    report = rules_check.Report()
+    rules_check.check_path(report, path)
+    assert ("copy-suffix" in {f.rule for f in report.findings}) is found
+
+
 def test_exempt_entry_removes_only_its_rule_on_its_path(tmp_path):
     """An exempt.yaml entry for README.md drops readme-path there only."""
     scenario, expected = load("a")

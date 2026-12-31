@@ -61,8 +61,9 @@ stop("not implemented")
 
 Scope: file paths.
 
-Version, new, final, backup, old, copy, and date suffixes in filenames are rejected. Files under
-data/ and raw_data/ are exempt. Maintain one current file and use Git history for earlier versions.
+Version, new, final, backup, old, copy, and date suffixes in filenames are rejected, and so is a
+date at the start of the name of a code file. Files under data/, raw_data/ and inst/extdata/ are
+exempt. Maintain one current file and use Git history for earlier versions.
 
 ```text
 analysis_v2.py
@@ -70,6 +71,7 @@ model_new.R
 report-new.Rmd
 run_20221108.R
 map_2026-08-24.py
+2026-08-24_map.py
 ```
 
 ### machine-file

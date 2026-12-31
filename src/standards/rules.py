@@ -51,7 +51,8 @@ RULES = (
         True,
         PATHS,
         'Version, new, final, backup, old, copy, and date suffixes in '
-        'filenames are rejected. Files under data/ and raw_data/ are '
+        'filenames are rejected, and so is a date at the start of the name '
+        'of a code file. Files under data/, raw_data/ and inst/extdata/ are '
         'exempt.',
         'Maintain one current file and use Git history for earlier versions.',
         (
@@ -60,6 +61,7 @@ RULES = (
             "report-new.Rmd",
             "run_20221108.R",
             "map_2026-08-24.py",
+            "2026-08-24_map.py",
         ),
     ),
     Rule(

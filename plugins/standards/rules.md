@@ -11,8 +11,8 @@ shows the shapes each rule looks for.
   placeholder comments, and function bodies that only raise NotImplementedError are rejected.
   Implement the missing behavior or remove the incomplete code.
 - `copy-suffix`: Version, new, final, backup, old, copy, and date suffixes in filenames are
-  rejected. Files under data/ and raw_data/ are exempt. Maintain one current file and use Git
-  history for earlier versions.
+  rejected, and so is a date at the start of the name of a code file. Files under data/, raw_data/
+  and inst/extdata/ are exempt. Maintain one current file and use Git history for earlier versions.
 - `machine-file`: Machine-specific files, caches, and build outputs must not be committed. Remove
   the tracked file and add its pattern to .gitignore where needed.
 - `notebook-output`: Committed Jupyter notebooks must have empty cell outputs. Clear the outputs

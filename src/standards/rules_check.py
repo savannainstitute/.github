@@ -67,7 +67,10 @@ COPY_SUFFIX = re.compile(
     r"\.[A-Za-z0-9]+$",
     re.I,
 )
-DATA_DIR = re.compile(r"(^|/)(data|raw_data)/")
+# More digits after the date make a tool's timestamp, as in a migration's name.
+DATE_FIRST = re.compile(r"^(\d{8}|\d{4}-\d{2}-\d{2})(?!\d)")
+# An R package keeps source files in inst/extdata, under their source's names.
+DATA_DIR = re.compile(r"(^|/)(data|raw_data|inst/extdata)/")
 # Someone else's software: an environment file names it and none is committed.
 INSTALLER_SUFFIXES = {".whl", ".exe", ".msi", ".dmg", ".pkg", ".deb", ".rpm"}
 # Kinds of file that go through Git LFS; the start-project skill lists them.
@@ -523,7 +526,11 @@ def check_path(report, path):
     """Apply the three path rules to one tracked path."""
     parts = PurePosixPath(path).parts
     name = parts[-1]
-    if COPY_SUFFIX.search(name) and not DATA_DIR.search(path):
+    dated_code = (
+        DATE_FIRST.search(name)
+        and PurePosixPath(name).suffix.lower() in CODE_SUFFIXES
+    )
+    if (COPY_SUFFIX.search(name) or dated_code) and not DATA_DIR.search(path):
         report.add("copy-suffix", path, 0)
     if any(
         p in MACHINE_COMPONENTS

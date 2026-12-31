@@ -528,7 +528,7 @@ def check_path(report, path):
     name = parts[-1]
     dated_code = (
         DATE_FIRST.search(name)
-        and PurePosixPath(name).suffix.lower() in CODE_SUFFIXES
+        and PurePosixPath(name).suffix.lower() in CODE_SUFFIXES | {".ipynb"}
     )
     if (COPY_SUFFIX.search(name) or dated_code) and not DATA_DIR.search(path):
         report.add("copy-suffix", path, 0)

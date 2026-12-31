@@ -186,6 +186,7 @@ def test_every_rule_is_planted():
         ("2026-08-24_map.py", True),
         ("scripts/20221108-run.R", True),
         ("20221108.R", True),
+        ("nb/2026-08-24_map.ipynb", True),
         ("extdata/IA_CRP_SRR_20221110.txt", True),
         ("inst/extdata/SRR/IA_CRP_SRR_20221110.txt", False),
         ("data/2022-11-10_plots.R", False),
